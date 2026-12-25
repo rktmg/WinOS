@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+<Product Id="*" Name="Sample MSI" Language="1033" Version="1.0.0" Manufacturer="WinOS project" UpgradeCode="7d0a4f3e-40b2-4c53-9c13-0d5c1a4a7711">
+<Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine"/><Media Id="1" Cabinet="a.cab" EmbedCab="yes"/>
+<Directory Id="TARGETDIR" Name="SourceDir"><Directory Id="ProgramFilesFolder"><Directory Id="INSTALLDIR" Name="Sample MSI">
+<Component Id="Main" Guid="7d0a4f3e-40b2-4c53-9c13-0d5c1a4a7712"><File Id="Exe" Source="/tmp/wtest/test32.exe" Name="msisample.exe" KeyPath="yes"/></Component>
+</Directory></Directory></Directory><Feature Id="F" Level="1"><ComponentRef Id="Main"/></Feature></Product></Wix>

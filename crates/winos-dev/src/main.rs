@@ -72,6 +72,11 @@ fn steps(s: &Session, list: &[String]) -> Res<()> {
                 s.x.input(Input::Key(c, true));
                 s.x.input(Input::Key(c, false));
             }
+            "combo" => {
+                let k = v.split(',').map(str::parse).collect::<Result<Vec<u8>, _>>()?;
+                k.iter().for_each(|k| s.x.input(Input::Key(*k, true)));
+                k.iter().rev().for_each(|k| s.x.input(Input::Key(*k, false)));
+            }
             "windows" => s.x.windows().iter().for_each(|w| println!("  window {:?} class={} {:?} focused={}", w.title, w.class, w.rect, w.focused)),
             "clip" => s.x.input(Input::Clipboard(v.into())),
             "clipget" => println!("  clipboard from guest: {:?}", s.x.take_clipboard()),

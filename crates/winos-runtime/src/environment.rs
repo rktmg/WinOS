@@ -18,6 +18,14 @@ const FONTS: [(&str, &str); 6] = [
     ("Segoe UI", "Liberation Sans"), ("MS Shell Dlg 2", "Tahoma"), ("Helvetica", "Liberation Sans"),
 ];
 
+/// System colours that go with the light theme.
+const COLORS: [(&str, &str); 14] = [
+    ("ActiveTitle", "245 245 245"), ("GradientActiveTitle", "245 245 245"), ("TitleText", "0 0 0"), ("InactiveTitle", "255 255 255"),
+    ("GradientInactiveTitle", "255 255 255"), ("InactiveTitleText", "132 132 132"), ("ButtonFace", "245 245 245"), ("Menu", "245 245 245"),
+    ("MenuBar", "245 245 245"), ("Hilight", "0 95 184"), ("MenuHilight", "0 95 184"), ("ActiveBorder", "245 245 245"),
+    ("InactiveBorder", "255 255 255"), ("AppWorkSpace", "171 171 171"),
+];
+
 pub fn create(p: &Paths, a: &Assets, id: &str) -> Result<()> {
     if !valid_id(id) {
         return invalid("Invalid environment name");
@@ -42,6 +50,14 @@ pub fn create(p: &Paths, a: &Assets, id: &str) -> Result<()> {
         let mut u = RegFile::open(&tmp.join("prefix/user.reg"))?;
         u.set_str("Software\\Wine\\Drivers", "Graphics", "x11");
         u.set_str("Software\\Wine\\Drivers", "Audio", "alsa");
+        // Wine's own flat "Light" theme instead of the classic grey look.
+        const THEME: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager";
+        for (n, v) in [("ThemeActive", "1"), ("ColorName", "Blue"), ("SizeName", "NormalSize"), ("DllName", "C:\\windows\\resources\\themes\\light\\light.msstyles")] {
+            u.set_str(THEME, n, v);
+        }
+        for (n, v) in COLORS {
+            u.set_str("Control Panel\\Colors", n, v);
+        }
         for (from, to) in FONTS {
             u.set_str("Software\\Wine\\Fonts\\Replacements", from, to);
         }
