@@ -32,5 +32,6 @@ click() { local b; b=$(ui | grep -F "text=\"$1\"" | tail -1 | grep -oE '\[[0-9]+
 echo "### SETUP"; tap 316 808 0
 for i in $(seq 60); do s "test -f $F/rootfs/.winos-version && test -f $F/envs/main/prefix/system.reg" && break; sleep 1; done; echo "setup finished after ~$i s"; sleep 4; shot setup
 s "ls -la $F $F/rootfs/usr/local/bin; cat $F/winos.json | head -c 1500"
-for f in test64.exe test32.exe; do sudo docker cp $f droid:/sdcard/Download/$f; done; s "cp $F/rootfs/opt/wine/lib/wine/x86_64-windows/notepad.exe /sdcard/Download/notepad.exe; chmod 666 /sdcard/Download/*.exe; ls -l /sdcard/Download"
-echo "### ADD"; tap 540 2120; shot add
+for f in test64.exe test32.exe; do sudo docker cp $f droid:/data/local/tmp/$f; s "mkdir -p /sdcard/Download; cp /data/local/tmp/$f /sdcard/Download/$f"; done; s "cp $F/rootfs/opt/wine/lib/wine/x86_64-windows/notepad.exe /sdcard/Download/notepad.exe; chmod 666 /sdcard/Download/*.exe; ls -l /sdcard/Download"
+echo "### ADD"; tap 540 2120; mark; tap 540 668 4; ui; shot picker
+click notepad.exe; ui | head; shot picked; logs 30
