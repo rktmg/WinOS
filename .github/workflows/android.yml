@@ -13,4 +13,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: { persist-credentials: false }
+      - uses: actions/checkout@v6
+        with: { ref: fix-0.1.1, path: winos, persist-credentials: false }
       - run: bash run.sh
