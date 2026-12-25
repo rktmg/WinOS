@@ -159,35 +159,33 @@ impl Canvas {
             }
         }
     }
+    /// Colour change from the top left to the bottom right corner.
     pub fn gradient(&mut self, a: R, rad: f32, from: Color, to: Color) {
-        self.paint(a, rad, |x, y| from.mix(to, ((x - a.x) / a.w * 0.5 + (y - a.y) / a.h * 0.5).clamp(0.0, 1.0)))
-    }
-    fn paint(&mut self, a: R, rad: f32, c: impl Fn(f32, f32) -> Color) {
         if a.w <= 0.0 || a.h <= 0.0 {
             return;
         }
         let rad = rad.min(a.w / 2.0).min(a.h / 2.0);
         let (x0, y0, x1, y1) = self.span(a);
-        if x0 >= x1 || y0 >= y1 {
-            return;
-        }
-        // Between these columns the shape is fully covered on inner rows.
-        let (ix0, ix1) = ((a.x + 1.0).ceil() as i32, (a.right() - 1.0).floor() as i32);
+        // Colours advance in fixed point along a row.
+        let fix = |f: u8, t: u8| (f as f32 * 65536.0, (t as f32 - f as f32) * 65536.0);
+        let ch = [fix(from.0, to.0), fix(from.1, to.1), fix(from.2, to.2), fix(from.3, to.3)];
+        let step = ch.map(|c| (c.1 * 0.5 / a.w) as i32);
         for y in y0..y1 {
             let fy = y as f32 + 0.5;
+            let at = ((x0 as f32 + 0.5 - a.x) / a.w * 0.5 + (fy - a.y) / a.h * 0.5).clamp(0.0, 1.0);
+            let mut c = ch.map(|c| (c.0 + c.1 * at) as i32 + 0x4000);
             let inner = fy > a.y + rad.max(1.0) && fy < a.bottom() - rad.max(1.0);
+            let (f0, f1) = Self::flat(&a, if inner { 1.0 } else { rad.max(1.0) }, x0, x1);
+            let flat = if inner { 255 } else { ((0.5 - Self::dist(&a, rad, a.x + a.w / 2.0, fy)).clamp(0.0, 1.0) * 255.0) as u32 };
             for (i, d) in self.row(y, x0, x1).iter_mut().enumerate() {
                 let x = x0 + i as i32;
-                let fx = x as f32 + 0.5;
-                let solid = inner && x >= ix0 && x < ix1;
-                let cover = if solid { 255 } else { ((0.5 - Self::dist(&a, rad, fx, fy)).clamp(0.0, 1.0) * 255.0) as u32 };
-                if cover > 0 {
-                    let c = c(fx, fy);
-                    if cover == 255 && c.3 == 255 {
-                        *d = [c.0, c.1, c.2, 255];
-                        continue;
-                    }
-                    over(d, c, cover);
+                let v = c.map(|v| (v >> 16).clamp(0, 255) as u8);
+                (0..4).for_each(|k| c[k] += step[k]);
+                let cover = if x >= f0 && x < f1 { flat } else { ((0.5 - Self::dist(&a, rad, x as f32 + 0.5, fy)).clamp(0.0, 1.0) * 255.0) as u32 };
+                if cover == 255 && v[3] == 255 {
+                    *d = v;
+                } else if cover > 0 {
+                    over(d, Color(v[0], v[1], v[2], v[3]), cover);
                 }
             }
         }
@@ -205,10 +203,11 @@ impl Canvas {
         };
         for y in y0..y1 {
             let fy = y as f32 + 0.5;
-            let (f0, f1) = Self::flat(&a, edge, x0, x1);
-            let row = self.row(y, x0, x1);
             // Between the corners only the two sides are touched.
-            if f0 < f1 && (fy < a.y + edge || fy > a.bottom() - edge) {
+            let mid = fy > a.y + edge && fy < a.bottom() - edge;
+            let (f0, f1) = Self::flat(&a, if mid { width + 2.0 } else { edge }, x0, x1);
+            let row = self.row(y, x0, x1);
+            if f0 < f1 && !mid {
                 over_run(&mut row[(f0 - x0) as usize..(f1 - x0) as usize], c, cover(a.x + a.w / 2.0, fy));
             }
             for x in (x0..f0).chain(f1..x1) {
@@ -216,14 +215,35 @@ impl Canvas {
             }
         }
     }
-    /// Backdrop of the main window: a slow vertical colour change, one colour per row.
-    pub fn backdrop(&mut self, from: Color, to: Color, reach: f32) {
-        let (w, end) = (self.w as usize, (self.h as f32 * reach).max(1.0));
-        for (y, row) in self.px.chunks_exact_mut(w).enumerate() {
-            let c = from.mix(to, (y as f32 / end).min(1.0));
-            row.fill([c.0, c.1, c.2, 255]);
-        }
+    /// Copies a picture of the canvas' own size, except where `cover` hides it.
+    pub fn blit(&mut self, img: &[[u8; 4]], cover: Option<R>) {
         self.clip.truncate(1);
+        let c = cover.map_or((0, 0, 0, 0), |a| self.span(a));
+        let w = self.w as usize;
+        for (y, (d, s)) in self.px.chunks_exact_mut(w).zip(img.chunks_exact(w)).enumerate() {
+            if (c.1..c.3).contains(&(y as i32)) {
+                d[..c.0 as usize].copy_from_slice(&s[..c.0 as usize]);
+                d[c.2 as usize..].copy_from_slice(&s[c.2 as usize..]);
+            } else {
+                d.copy_from_slice(s);
+            }
+        }
+    }
+    /// Opaque rounded panel with a slow vertical colour change over `reach` pixels, one colour per row.
+    pub fn panel(&mut self, a: R, rad: f32, from: Color, to: Color, reach: f32) {
+        let (x0, y0, x1, y1) = self.span(a);
+        for y in y0..y1 {
+            let fy = y as f32 + 0.5;
+            let c = from.mix(to, ((fy - a.y) / reach).clamp(0.0, 1.0));
+            let corner = fy < a.y + rad || fy > a.bottom() - rad;
+            let (f0, f1) = Self::flat(&a, if corner { rad.max(1.0) } else { 1.0 }, x0, x1);
+            let row = self.row(y, x0, x1);
+            let cover = |x: f32| ((0.5 - Self::dist(&a, rad, x, fy)).clamp(0.0, 1.0) * 255.0) as u32;
+            over_run(&mut row[(f0 - x0) as usize..(f1 - x0) as usize], c, cover(a.x + a.w / 2.0));
+            for x in (x0..f0).chain(f1..x1) {
+                over(&mut row[(x - x0) as usize], c, cover(x as f32 + 0.5));
+            }
+        }
     }
     /// Frosted glass: what is already drawn below `a`, blurred and tinted. The blur works on a small
     /// copy of the area, so it costs about as much as an ordinary translucent fill.
@@ -330,12 +350,22 @@ impl Canvas {
             let t = (1.0 - Self::dist(&s, rad, x, y) / blur).clamp(0.0, 1.0);
             (t * t * 255.0) as u32
         };
+        // Beside the card the shadow is the same in every row.
+        let my = s.y + s.h / 2.0;
+        let (h0, h1) = Self::flat(&s, 2.0, x0, x1);
+        let side: Vec<u32> = (x0..h0).chain(h1..x1).map(|x| cover(x as f32 + 0.5, my)).collect();
         for y in y0..y1 {
             let fy = y as f32 + 0.5;
-            let hidden = fy >= core.y && fy < core.bottom();
-            let (f0, f1) = Self::flat(&s, if hidden { 2.0 } else { rad.max(1.0) }, x0, x1);
+            let hidden = fy >= core.y.max(s.y + rad) && fy < core.bottom();
+            let (f0, f1) = Self::flat(&s, rad.max(1.0), x0, x1);
             let row = self.row(y, x0, x1);
-            if !hidden && f0 < f1 {
+            if hidden {
+                for (x, v) in (x0..h0).chain(h1..x1).zip(&side) {
+                    over(&mut row[(x - x0) as usize], c, *v);
+                }
+                continue;
+            }
+            if f0 < f1 {
                 over_run(&mut row[(f0 - x0) as usize..(f1 - x0) as usize], c, cover(s.x + s.w / 2.0, fy));
             }
             for x in (x0..f0).chain(f1..x1) {

@@ -2,6 +2,7 @@
 //! appearance cannot remove an action unnoticed. `docs/ui-inventory.txt` holds the actions of 0.1.2,
 //! recorded with this file before the redesign. `WINOS_INVENTORY=/tmp/list.txt` also saves the new list.
 use crate::app::{App, *};
+use crate::canvas::R;
 use crate::play::{Phase as P, Touch};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -107,7 +108,10 @@ impl Rig {
     }
     /// Long enough for every animation to finish.
     pub fn settle(&mut self) {
-        self.frames(vec![], 14);
+        for _ in 0..5 {
+            self.t += 0.1;
+            self.app.frame(vec![], 0.1);
+        }
     }
     pub fn tap(&mut self, x: f32, y: f32) {
         let t = |phase| HostEvent::Touch(Touch { finger: 0, phase, x, y, t: 0.0 });
@@ -203,7 +207,9 @@ fn dialog_name(d: &Option<Dialog>) -> String {
         Some(Dialog::NewEnv(_)) => "dialog NewEnv".into(),
         Some(Dialog::Pair { dll, app, name, .. }) => format!("dialog Pair {dll} {app:?} {name}"),
         Some(Dialog::Installed { list, .. }) => format!("dialog Installed {:?}", list.iter().map(|l| l.3).collect::<Vec<_>>()),
-        Some(Dialog::More) => "dialog More".into(),
+        // The Start menu took the place of the "More" panel.
+        Some(Dialog::Start) => "dialog More".into(),
+        Some(Dialog::Activity) => "dialog Activity".into(),
         Some(Dialog::Rename { id, .. }) => format!("dialog Rename {id}"),
     }
 }
@@ -301,10 +307,18 @@ fn replay(s: &Start, path: &[(f32, f32)]) -> Rig {
     r.app.take_cmds();
     r
 }
+/// The Start menu and the clock's panel are the same everywhere, so they are explored from Home.
+fn shell(name: &str, open: &str) -> bool {
+    ["dialog More", "dialog Activity"].contains(&open) && !name.contains(" Home")
+}
 fn explore(s: &Start, name: &str, path: Vec<(f32, f32)>, out: &mut BTreeSet<String>, done: &mut BTreeSet<String>) {
     let mut r = replay(s, &path);
     r.frames(vec![], 1);
-    let hits = r.app.hits();
+    let mut hits = r.app.hits();
+    // The desktop behind a window is the one that the Home page tests.
+    if let (Some(w), None) = (r.app.win, &r.app.dialog) {
+        hits.retain(|h| h.bottom() > 2400.0 - 56.0 || h.intersect(&w).w > 0.0 && h.intersect(&w).h > 0.0);
+    }
     drop(r);
     for h in hits {
         // Inner controls take the tap first; the free corner of a card reaches the card itself.
@@ -329,7 +343,7 @@ fn explore(s: &Start, name: &str, path: Vec<(f32, f32)>, out: &mut BTreeSet<Stri
                 Some(m) => format!("menu {m:?}"),
                 None => clean(&dialog_name(&r.app.dialog), &base),
             };
-            if !open.is_empty() && !e.is_empty() && path.len() < 3 && done.insert(format!("{name} > {open}")) {
+            if !open.is_empty() && !e.is_empty() && path.len() < 3 && !shell(name, &open) && done.insert(format!("{name} > {open}")) {
                 let next = path.iter().copied().chain([(x, y)]).collect();
                 explore(s, &format!("{name} > {open}"), next, out, done);
             }
@@ -356,7 +370,12 @@ fn inventory() -> BTreeSet<String> {
 
 /// A failed task shows a message with its name. How soon depends on the computer, so both mean the task.
 fn same(l: &str) -> String {
-    l.replace("| dialog Message ", "| job ")
+    let l = l.replace("| dialog Message ", "| job ");
+    match l.split_once(" > dialog More") {
+        // Fixture and width, then the menu itself.
+        Some((page, rest)) => format!("{} Home > dialog More{rest}", page.split(' ').take(2).collect::<Vec<_>>().join(" ")),
+        None => l,
+    }
 }
 /// Every action of 0.1.2 still exists. Two differences are known and checked here:
 /// - The ten settings categories were a strip on every settings page of a phone. Now they are a list, one step back.
@@ -406,7 +425,9 @@ fn every_screen_fits_and_scrolls_on_every_display() {
                     seen.insert(format!("{} on {w}: {hit:?} leaves the display", s.0));
                 }
                 // Rows at the end of the visible part are cut off until the page scrolls.
-                let cut = hit.y < 1.0 || hit.bottom() > h - 61.0 || r.app.dialog.is_some();
+                let desk = h - if h < 480.0 { 46.0 } else { 54.0 };
+                let ends = [desk, r.app.win.map_or(desk, |w| w.bottom() - 1.0)];
+                let cut = hit.y < 1.0 || ends.iter().any(|e| (hit.bottom() - e).abs() < 1.5) || r.app.dialog.is_some();
                 if hit.w < 32.0 || hit.h < 32.0 && !cut {
                     seen.insert(format!("{} on {w}: {hit:?} is too small to tap", s.0));
                 }
@@ -446,6 +467,7 @@ fn home_search_finds_programs_settings_and_tools() {
     for (q, n) in [("alp", 1), ("GRAPHICS", 1), ("registry", 1), ("no such thing", 0)] {
         let mut r = Rig::new(Fixture::Full, 400, 800, 1.0);
         r.app.find = q.into();
+        r.app.dialog = Some(Dialog::Start);
         r.settle();
         r.frames(vec![], 1);
         let rows: Vec<_> = r.app.hits().into_iter().filter(|h| h.w > 300.0 && h.h == 56.0).collect();
@@ -453,8 +475,62 @@ fn home_search_finds_programs_settings_and_tools() {
         if q == "alp" {
             r.tap(rows[0].center().0, rows[0].center().1);
             assert_eq!(r.app.page, Page::App("alpha".into()));
+            assert!(r.app.dialog.is_none(), "the menu closes");
             r.frames(vec![HostEvent::Back], 2);
             assert_eq!(r.app.page, Page::Home);
         }
     }
+}
+#[test]
+fn windows_minimize_restore_and_close() {
+    let mut r = Rig::new(Fixture::Full, 400, 800, 1.0);
+    r.app.open_section(3);
+    r.settle();
+    let w = r.app.win.unwrap();
+    let button = |i: f32| (w.right() - 2.0 - 44.0 * (3.0 - i) + 22.0, w.y + 20.0);
+    let (x, y) = button(0.0);
+    r.tap(x, y);
+    r.settle();
+    assert_eq!((r.app.page.clone(), r.app.mini.clone()), (Page::Home, Some(Page::Settings)));
+    // The button in the taskbar brings back the category that was open.
+    let bar: Vec<R> = r.app.hits().into_iter().filter(|h| h.y > 745.0 && h.h > 50.0).collect();
+    let settings = bar.iter().copied().filter(|h| h.right() < 400.0 - 72.0).max_by(|a, b| a.x.total_cmp(&b.x)).unwrap();
+    r.tap(settings.center().0, settings.center().1);
+    r.settle();
+    assert_eq!((r.app.page.clone(), r.app.settings_open, r.app.section), (Page::Settings, true, 3));
+    // Maximizing uses the whole desktop.
+    let (x, y) = button(1.0);
+    r.tap(x, y);
+    r.settle();
+    let full = r.app.win.unwrap();
+    assert!(full.w == 400.0 && full.y == 0.0, "{full:?}");
+    r.app.max = false;
+    r.settle();
+    let (x, y) = button(2.0);
+    r.tap(x, y);
+    r.settle();
+    assert_eq!((r.app.page.clone(), r.app.mini.clone()), (Page::Home, None));
+    // Back on the desktop leaves the app and does not open the closed window again.
+    r.app.take_cmds();
+    r.frames(vec![HostEvent::Back], 1);
+    assert!(r.app.take_cmds().contains(&HostCmd::Leave));
+}
+#[test]
+fn a_window_can_be_moved_on_a_wide_display_and_stays_inside() {
+    let mut r = Rig::new(Fixture::Full, 1200, 800, 1.0);
+    r.app.go(Page::Files);
+    r.settle();
+    let a = r.app.win.unwrap();
+    let t = |phase, x, y| HostEvent::Touch(Touch { finger: 0, phase, x, y, t: 0.0 });
+    let (x, y) = (a.x + 200.0, a.y + 18.0);
+    r.frames(vec![t(P::Down, x, y)], 1);
+    r.frames(vec![t(P::Move, x + 20.0, y)], 1);
+    r.frames(vec![t(P::Move, x + 60.0, y + 10.0)], 1);
+    r.settle();
+    let b = r.app.win.unwrap();
+    assert!(b.x > a.x + 30.0 && b.y > a.y, "{a:?} {b:?}");
+    r.frames(vec![t(P::Move, x + 5000.0, y - 5000.0)], 1);
+    r.frames(vec![t(P::Up, x + 5000.0, y - 5000.0)], 2);
+    let c = r.app.win.unwrap();
+    assert!(c.right() <= 1200.0 && c.y >= 0.0 && c.w == a.w, "{c:?}");
 }

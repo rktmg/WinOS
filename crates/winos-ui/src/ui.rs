@@ -165,8 +165,8 @@ pub struct Ui {
     /// Animated values: current value and the frame that last used it.
     anims: HashMap<u64, (f32, u32)>,
     frame: u32,
-    /// Area that belongs to something drawn later, on top of the page.
-    mask: Option<R>,
+    /// Areas that belong to something drawn later, on top of the current layer.
+    mask: Vec<R>,
     /// Height kept free for the taskbar when messages are placed.
     pub bottom: f32,
     /// Blur is on while frames are quick; slow devices get plain surfaces.
@@ -212,7 +212,7 @@ impl Ui {
             toasts: vec![],
             anims: HashMap::new(),
             frame: 0,
-            mask: None,
+            mask: vec![],
             bottom: 62.0,
             glass: true,
             began: None,
@@ -245,7 +245,7 @@ impl Ui {
         self.dt = dt.min(0.1);
         self.time += self.dt;
         self.frame += 1;
-        self.mask = None;
+        self.mask.clear();
         self.began = Some(std::time::Instant::now());
         let now = self.frame;
         self.anims.retain(|_, a| a.1 + 2 > now);
@@ -285,7 +285,8 @@ impl Ui {
         self.draw_popup();
         self.draw_toasts();
         // A device that needs long for a frame gets opaque surfaces instead of blurred ones.
-        let ms = self.began.take().map_or(0.0, |b| b.elapsed().as_secs_f32() * 1000.0);
+        // One long frame, such as the first one that computes the wallpaper, does not count for more.
+        let ms = self.began.take().map_or(0.0, |b| b.elapsed().as_secs_f32() * 1000.0).min(40.0);
         self.cost = self.cost * 0.9 + ms * 0.1;
         if self.cost > 14.0 {
             self.glass = false;
@@ -347,6 +348,21 @@ impl Ui {
         let tw = self.width(&t, size, w);
         self.label(&t, a.x + (a.w - tw) / 2.0, a.y + a.h / 2.0 + size * 0.36, size, w, c);
     }
+    /// Name below a desktop icon: white with a dark outline, on at most two lines.
+    pub fn desk_label(&mut self, s: &str, a: R) {
+        let mut lines = self.text.wrap(s, T_SMALL * self.s, Regular, a.w * self.s);
+        if lines.len() > 2 {
+            let rest = lines.split_off(1).join(" ");
+            lines.push(rest);
+        }
+        for (i, l) in lines.iter().enumerate() {
+            let at = r(a.x, a.y + i as f32 * 15.5, a.w, 16.0);
+            for (dx, dy, c) in [(0.0, 1.4, 70), (0.9, 0.9, 80), (-0.9, 0.9, 80), (0.0, 0.8, 120)] {
+                self.label_center(l, r(at.x + dx, at.y + dy, at.w, at.h), T_SMALL, Regular, Color(0, 10, 30, c));
+            }
+            self.label_center(l, at, T_SMALL, Regular, rgb(0xffffff));
+        }
+    }
     /// Wrapped paragraph; returns the height used.
     pub fn para(&mut self, s: &str, x: f32, y: f32, width: f32, size: f32, c: Color) -> f32 {
         let lines = self.text.wrap(s, size * self.s, Regular, width * self.s);
@@ -381,19 +397,41 @@ impl Ui {
         let i = a.w * 0.58;
         self.icon(icon, true, a.x + (a.w - i) / 2.0, a.y + (a.h - i) / 2.0, i, rgb(0xffffff));
     }
+    /// Icon of a section. Files get a folder, everything else a coloured tile.
+    pub fn section_icon(&mut self, icon: &str, a: R) {
+        if icon != "folder" {
+            let color = [("apps", 0), ("add", 3), ("runtime", 2), ("settings", 6), ("pulse", 4)].iter().find(|c| c.0 == icon).map_or(1, |c| c.1);
+            return self.tile(icon, color, a);
+        }
+        let (s, w, h) = (self.s, a.w, a.h);
+        self.fill(r(a.x + w * 0.04, a.y + h * 0.12, w * 0.44, h * 0.3), w * 0.08, rgb(0xd08a12));
+        self.fill(r(a.x + w * 0.04, a.y + h * 0.2, w * 0.92, h * 0.6), w * 0.09, rgb(0xe09c1c));
+        self.fill(r(a.x + w * 0.12, a.y + h * 0.26, w * 0.76, h * 0.3), w * 0.04, rgb(0xfdf6e3));
+        self.cv.gradient(r(a.x + w * 0.04, a.y + h * 0.36, w * 0.92, h * 0.52).scaled(s), w * 0.09 * s, rgb(0xffd866), rgb(0xf2ac24));
+    }
     /// Surface that floats above the page: shadow, blurred or plain fill, thin border.
     pub fn glass_panel(&mut self, a: R, rad: f32, shadow: bool) {
         if shadow {
             self.cv.shadow(a.scaled(self.s), rad * self.s, 20.0 * self.s, 7.0 * self.s, Color(0, 0, 0, if self.th.dark { 130 } else { 60 }));
         }
-        self.glass_fill(a, rad);
+        if self.glass {
+            self.glass_fill(a, rad);
+        } else {
+            self.fill(a, rad, self.th.popup);
+        }
         self.stroke(a, rad, self.th.border);
+    }
+    /// Panel that lies directly on the wallpaper, so it can stay translucent without blur.
+    pub fn wall_panel(&mut self, a: R) {
+        self.cv.shadow(a.scaled(self.s), R_OVER * self.s, 12.0 * self.s, 4.0 * self.s, Color(0, 10, 30, 70));
+        self.glass_fill(a, R_OVER);
+        self.stroke(a, R_OVER, self.th.border);
     }
     pub fn glass_fill(&mut self, a: R, rad: f32) {
         if self.glass {
             self.cv.acrylic(a.scaled(self.s), rad * self.s, self.th.acrylic, (7.0 * self.s) as i32);
         } else {
-            self.fill(a, rad, self.th.popup);
+            self.fill(a, rad, self.th.popup.a(236));
         }
     }
     /// Moves a value towards `target`. A value that was not used in the last frame starts at `from`.
@@ -411,12 +449,26 @@ impl Ui {
     }
 
     // ---- interaction -----------------------------------------------------
-    /// Reserves an area for a layer that is drawn after the page. `None` ends the reservation.
-    pub fn set_mask(&mut self, a: Option<R>) {
-        self.mask = a;
+    /// Reserves areas for layers that are drawn later. An empty list ends the reservation.
+    pub fn set_mask(&mut self, a: &[R]) {
+        self.mask = a.to_vec();
     }
     fn free(&self, x: f32, y: f32) -> bool {
-        self.mask.is_none_or(|m| !m.contains(x, y))
+        !self.mask.iter().any(|m| m.contains(x, y))
+    }
+    /// Movement of a drag that began in `a`. The owner of the area gets it, not the page.
+    pub fn grab(&mut self, a: R) -> Option<(f32, f32)> {
+        let mine = self.enabled && self.drag && self.start.is_some_and(|(x, y)| a.contains(x, y) && self.free(x, y));
+        mine.then(|| std::mem::take(&mut self.delta))
+    }
+    /// Whether a tap is waiting for a control.
+    pub fn clicked(&self) -> bool {
+        self.click.is_some()
+    }
+    /// Gives a text field the keyboard.
+    pub fn focus(&mut self, key: &str) {
+        (self.focus, self.keyboard) = (Some(id(key)), Some(true));
+        self.busy = true;
     }
     /// True once when `a` was tapped. Consumes the tap, so inner controls are asked first.
     pub fn tap(&mut self, a: R) -> bool {
@@ -432,7 +484,8 @@ impl Ui {
     #[cfg(test)]
     fn offer(&mut self, a: R) {
         let v = a.intersect(&self.clip_dp());
-        if self.enabled && v.w > 2.0 && v.h > 2.0 {
+        let (x, y) = v.center();
+        if self.enabled && v.w > 2.0 && v.h > 2.0 && self.free(x, y) {
             self.hits.push(v);
         }
     }

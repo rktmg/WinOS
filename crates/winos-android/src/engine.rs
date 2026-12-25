@@ -41,7 +41,7 @@ fn encode(c: &HostCmd) -> String {
         HostCmd::KeepAwake(v) => j(&["awake", b(*v)]),
         HostCmd::Landscape(v) => j(&["landscape", b(*v)]),
         HostCmd::CaptureMouse(v) => j(&["capture", b(*v)]),
-        HostCmd::Bars { dark } => j(&["bars", b(*dark)]),
+        HostCmd::Bars { dark, top } => j(&["bars", b(*dark), b(*top)]),
         HostCmd::Foreground(t) => j(&["foreground", t.as_deref().unwrap_or("")]),
         HostCmd::CopyText(t) => j(&["copy", t]),
         HostCmd::ShareText(t) => j(&["share", t]),

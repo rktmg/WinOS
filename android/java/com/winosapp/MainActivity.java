@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     private Screen screen;
     private SurfaceView guest;
     private String pickArg = "", saveFrom;
-    private boolean landscape, darkBars, ready, capture;
+    private boolean landscape, darkBars, darkTop, ready, capture;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -163,8 +163,10 @@ public class MainActivity extends Activity {
     private void bars() {
         int f = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
         if (landscape) f |= View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
-        // 0x10: dark navigation icons, Android 8.
-        else if (!darkBars) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10;
+        else {
+            if (!darkTop) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (!darkBars) f |= 0x10; // Dark navigation icons, Android 8.
+        }
         getWindow().getDecorView().setSystemUiVisibility(f);
     }
     private ClipboardManager clipboard() { return (ClipboardManager) getSystemService(CLIPBOARD_SERVICE); }
@@ -208,7 +210,7 @@ public class MainActivity extends Activity {
                 screen.requestApplyInsets();
                 break;
             case "capture": capture = on; Compat.capturePointer(screen, on); break;
-            case "bars": darkBars = on; bars(); break;
+            case "bars": darkBars = on; darkTop = c[2].equals("1"); bars(); break;
             case "foreground":
                 Intent s = new Intent(this, SessionService.class).putExtra("title", v);
                 if (v.isEmpty()) stopService(s); else Compat.startForeground(this, s);
