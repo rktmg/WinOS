@@ -10,4 +10,5 @@
 8. **Coloured cursors** appear in black and white.
 9. **DNS servers are fixed** to 8.8.8.8 and 8.8.4.4 in the runtime.
 10. **No screen reader support** and English only.
-11. **A crash in WinOS ends the whole app**, including the Windows program. The reason is saved for the next report.
+11. **Title buttons of Windows programs** react slightly beside where they are drawn, so the right edge of Maximize closes the window. **Modern Window Appearance** corrects this. The small close button of tool windows also reacts up to 10 pixels to its left, with and without the setting.
+12. **A crash in WinOS ends the whole app**, including the Windows program. The reason is saved for the next report.

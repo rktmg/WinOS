@@ -25,6 +25,10 @@ Windows programs run inside Wine's virtual desktop. WinOS hides the desktop itse
 
 Runtime binaries contain the package id. `archive::relocate` replaces it while unpacking. This works only because `com.winosapp` and `com.winlator` have the same length, which is checked at compile time. A different package id must also have 12 characters.
 
+## Window appearance
+
+Wine draws title bars itself, from the colours and sizes in the user registry. `window_look.rs` changes six of them while no Windows program runs. It writes a record of the exact earlier values first, then the registry. Turning it off restores a value only while it is still the one from WinOS, removes values that did not exist, and deletes the record last, so every step can be repeated after an interruption.
+
 ## Threads
 
 | Thread | Work |

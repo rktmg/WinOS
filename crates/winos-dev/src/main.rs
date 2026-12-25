@@ -47,6 +47,10 @@ fn shot(s: &Session, file: &str) -> Res<()> {
     let Some((_, (w, h, rgb))) = r else { return Err("no frame".into()) };
     save_png(file, w, h, &rgb)
 }
+fn focused(s: &Session) -> Res<winos_runtime::xserver::Rect> {
+    let l = s.x.windows();
+    Ok(l.iter().find(|w| w.focused).or(l.first()).ok_or("no window")?.rect)
+}
 fn steps(s: &Session, list: &[String]) -> Res<()> {
     let click = |v: &str, n: u8| -> Res<()> {
         let (x, y) = v.split_once(',').ok_or("click:X,Y")?;
@@ -76,6 +80,31 @@ fn steps(s: &Session, list: &[String]) -> Res<()> {
                 let k = v.split(',').map(str::parse).collect::<Result<Vec<u8>, _>>()?;
                 k.iter().for_each(|k| s.x.input(Input::Key(*k, true)));
                 k.iter().rev().for_each(|k| s.x.input(Input::Key(*k, false)));
+            }
+            // `button:close|max|min` clicks the middle of a title button of the focused window.
+            "button" => {
+                let r = focused(s)?;
+                let w = if std::env::var("WINOS_MODERN").as_deref() == Ok("1") { 25 } else { 18 };
+                let n = ["close", "max", "min"].iter().position(|b| *b == v).ok_or("close, max or min")? as i32;
+                click(&format!("{},{}", r.x + r.w - 5 - w / 2 - n * w, r.y + 4 + 12), 1)?;
+            }
+            // `corner:DX,DY` drags the lower right corner of the focused window.
+            "corner" => {
+                let (dx, dy) = v.split_once(',').ok_or("corner:DX,DY")?;
+                let (dx, dy, r) = (dx.parse::<i32>()?, dy.parse::<i32>()?, focused(s)?);
+                let (x, y) = (r.x + r.w - 2, r.y + r.h - 2);
+                s.x.input(Input::Move(x, y));
+                std::thread::sleep(Duration::from_millis(300));
+                s.x.input(Input::Button(1, true));
+                for i in 1..=10 {
+                    std::thread::sleep(Duration::from_millis(60));
+                    s.x.input(Input::Move(x + dx * i / 10, y + dy * i / 10));
+                }
+                // Slow computers handle the last movement late; it must come before the release.
+                std::thread::sleep(Duration::from_millis(700));
+                s.x.input(Input::Move(x + dx, y + dy));
+                std::thread::sleep(Duration::from_millis(500));
+                s.x.input(Input::Button(1, false));
             }
             "windows" => s.x.windows().iter().for_each(|w| println!("  window {:?} class={} {:?} focused={}", w.title, w.class, w.rect, w.focused)),
             "clip" => s.x.input(Input::Clipboard(v.into())),
@@ -215,6 +244,9 @@ fn main() -> Res<()> {
     svc.set_host(None, 9 * 3600);
     if let Ok(v) = std::env::var("WINOS_BOX64") {
         svc.update(|s| s.settings.box64 = v);
+    }
+    if let Ok(v) = std::env::var("WINOS_MODERN") {
+        println!("modern: {:?}", svc.set_modern_windows(v == "1"));
     }
     match args.first().map(String::as_str) {
         // Exercises environments, backups and components on real files: `selftest COMPONENT.tzst`.

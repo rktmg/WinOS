@@ -73,6 +73,15 @@ impl RegFile {
         std::fs::write(&tmp, self.lines.join("\n") + "\n").ctx("Could not write the registry")?;
         std::fs::rename(&tmp, &self.path).ctx("Could not write the registry")
     }
+    /// Like [`Self::save`], but the data is on the disk before the old file is replaced.
+    pub fn save_durable(&self) -> Result<()> {
+        const E: &str = "Could not write the registry";
+        let tmp = self.path.with_extension("reg.new");
+        let mut f = std::fs::File::create(&tmp).ctx(E)?;
+        std::io::Write::write_all(&mut f, (self.lines.join("\n") + "\n").as_bytes()).ctx(E)?;
+        f.sync_all().ctx(E)?;
+        std::fs::rename(&tmp, &self.path).ctx(E)
+    }
     fn header(key: &str) -> String {
         format!("[{}]", escape(key))
     }
@@ -127,6 +136,28 @@ impl RegFile {
         let l = &self.lines[self.find(key, name)?];
         u32::from_str_radix(l[Self::value_prefix(name).len()..].strip_prefix("dword:")?, 16).ok()
     }
+    /// A value exactly as it is stored, with its type. Long data keeps its line breaks.
+    pub fn raw(&self, key: &str, name: &str) -> Option<String> {
+        let i = self.find(key, name)?;
+        let all = self.lines[i..(i + self.span(i)).min(self.lines.len())].join("\n");
+        Some(all[Self::value_prefix(name).len()..].to_string())
+    }
+    /// Stores what [`Self::raw`] returned.
+    pub fn set_raw(&mut self, key: &str, name: &str, v: &str) {
+        self.put(key, name, v.into());
+    }
+    pub fn has_key(&self, key: &str) -> bool {
+        self.section(key).is_some()
+    }
+    /// Removes a key that holds no values and no other keys.
+    pub fn remove_empty_key(&mut self, key: &str) {
+        let Some((a, b)) = self.section(key) else { return };
+        if self.subkeys(key).is_empty() && self.lines[a..b].iter().all(|l| l.is_empty() || l.starts_with('#')) {
+            // The blank line before the header belongs to it.
+            let from = if a >= 2 && self.lines[a - 2].is_empty() { a - 2 } else { a - 1 };
+            self.lines.drain(from..b);
+        }
+    }
     pub fn remove(&mut self, key: &str, name: &str) {
         if let Some(i) = self.find(key, name) {
             let n = self.span(i);
@@ -178,5 +209,26 @@ mod tests {
         f.remove("New\\Key", "");
         assert_eq!(f.get_str("New\\Key", ""), None);
         assert_eq!(f.subkeys("Software\\Wine\\Fonts"), ["Sub"]);
+    }
+    #[test]
+    fn raw_values_and_new_keys_leave_no_trace() {
+        let mut f = file("raw");
+        std::fs::remove_file(&f.path).unwrap();
+        let before = f.lines.clone();
+        let k = "Software\\Wine\\Fonts";
+        let blob = f.raw(k, "Blob").unwrap();
+        assert_eq!(blob, "hex:01,02,\\\n  03,04");
+        assert_eq!(f.raw(k, "Nothing"), None);
+        f.set_str(k, "Blob", "x");
+        f.set_raw(k, "Blob", &blob);
+        assert_eq!(f.lines.join("\n"), before.join("\n"));
+        f.set_str("Control Panel\\New", "A", "1");
+        assert!(f.has_key("control panel\\new"));
+        f.remove_empty_key("Control Panel\\New");
+        assert!(f.has_key("Control Panel\\New"), "a key with values stays");
+        f.remove("Control Panel\\New", "A");
+        f.remove_empty_key("Control Panel\\New");
+        f.remove_empty_key(k);
+        assert_eq!(f.lines.join("\n"), before.join("\n"));
     }
 }

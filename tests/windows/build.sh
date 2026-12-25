@@ -13,3 +13,6 @@ x86_64-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/missingdll.exe" "missingdll.
 x86_64-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/crash.exe" "crash.c"
 x86_64-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/audiocaps64.exe" audiocaps.c -lole32 -lksuser
 i686-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/audiocaps32.exe" audiocaps.c -lole32 -lksuser
+# Title buttons: where they are drawn and where they react.
+x86_64-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/caption64.exe" captiontest.c
+i686-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/caption32.exe" captiontest.c

@@ -10,6 +10,7 @@ pub mod probe;
 pub mod process;
 pub mod service;
 pub mod session;
+pub mod window_look;
 
 pub use service::{Service, Snapshot};
 pub use winos_core as core;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-modern-test (26 December 2026, experiment, not a release)
+
+- New setting **Modern Window Appearance** (Settings > Appearance), off by default. It gives Windows programs light title bars and wider title buttons.
+- It changes six values in the user registry of each environment: five title bar colours and `CaptionWidth`. Wine, its theme, Box64 and the way programs start are unchanged. Values that somebody had changed are left alone.
+- The earlier values are kept in `window-look.json` beside the prefix and put back when the setting is turned off.
+- With the setting on, title buttons react exactly where they are drawn. With it off, the look and behaviour of 0.3.0 stay, including this fault: 5 of the 16 pixel columns of Maximize close the window, and 7 of Minimize maximize it.
+
 ## 0.3.0 (26 December 2026)
 
 - WinOS is now a desktop: wallpaper, icons, and a taskbar with Start, Search and a clock. The wallpaper is drawn by WinOS, with a day and a night version.

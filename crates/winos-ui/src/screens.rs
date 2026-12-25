@@ -53,7 +53,7 @@ const TOOLS: [(&str, usize, &str, &[&str]); 7] = [
 ];
 /// Settings categories: icon, tile colour, name, content.
 const SECTIONS: [(&str, usize, &str, &str); 10] = [
-    ("brush", 5, "Appearance", "Theme, list or grid"),
+    ("brush", 5, "Appearance", "Theme, list, Windows app look"),
     ("apps", 0, "Applications", "Sorting, screen stays on"),
     ("runtime", 2, "Runtime", "Wine, Box64, environments"),
     ("image", 1, "Graphics", "Screen size, Direct3D"),
@@ -1002,7 +1002,18 @@ impl App {
                     s.theme = Theme::ALL[i];
                 }
                 y += h;
-                y + ui.toggle_row(x, y, w, "list", "Show applications as a list", "", &mut s.list_view)
+                y += ui.toggle_row(x, y, w, "list", "Show applications as a list", "", &mut s.list_view);
+                let mut modern = s.modern_windows;
+                let sub = "Light title bars and wider window buttons in Windows apps. Turn off to get the original look back";
+                y += ui.toggle_row(x, y, w, "window", "Modern Window Appearance", sub, &mut modern);
+                if modern != s.modern_windows {
+                    let r = self.svc.set_modern_windows(modern);
+                    if let Some(text) = self.check(ui, r) {
+                        ui.toast(text, true);
+                        s.modern_windows = modern;
+                    }
+                }
+                y
             }
             1 => {
                 let (c, h) = ui.row(x, y, w, "sort", "Sort applications by", "", 190.0);

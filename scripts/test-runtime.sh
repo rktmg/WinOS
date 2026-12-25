@@ -25,6 +25,7 @@ check "Notepad opens" "class=notepad.exe" tool notepad wait:1500 windows
 check "64-bit program: typing, click, sound" "click 1 text=[ok]|audio streams=|$end" run "$w/test64.exe" wait:3000 type:ok wait:1000 click:140,180 wait:3000 windows audio
 check "32-bit program: typing, clipboard" "clipboard from guest: Some(\"copy me\")|$end" run "$w/test32.exe" wait:3000 "type:copy me" wait:1500 combo:50,110 wait:1500 combo:37,54 wait:3000 clipget windows
 check "controller through XInput" "result=0 buttons=1010 lx=16383 ly=32766|$end" run "$w/padtest.exe" pad:0,0,0 wait:5000 pad:129,0.5,-1 wait:4000 windows
+for n in 64 32; do check "$n-bit program: title buttons as in 0.3.0" "client 692x266|total 12" run "$w/caption$n.exe" wait:4500 windows; done
 for n in 64 32; do check "$n-bit program asks for 128 sound channels" "asked 128 supported few" run "$w/audiocaps$n.exe" wait:4000 windows; done
 check "missing library is named" "reason: nothere.dll is missing" run "$w/missingdll.exe"
 check "crash is reported" "reason: The program crashed" run "$w/crash.exe"

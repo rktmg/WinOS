@@ -7,6 +7,7 @@ description = "Installs and runs the Wine/Box64 runtime and exposes WinOS servic
 
 [dependencies]
 libc.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 winos-core = { path = "../winos-core" }
 winos-xserver = { path = "../winos-xserver" }

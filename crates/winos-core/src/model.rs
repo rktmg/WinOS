@@ -198,6 +198,8 @@ pub struct Settings {
     pub sort: SortBy,
     pub logging: bool,
     pub box64: String,
+    /// Light title bars in Windows programs. Off keeps Wine's own look.
+    pub modern_windows: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -212,6 +214,7 @@ impl Default for Settings {
             sort: SortBy::Recent,
             logging: false,
             box64: "0.4.4".into(),
+            modern_windows: false,
         }
     }
 }

@@ -552,7 +552,7 @@ dependencies = [
 
 [[package]]
 name = "winos-android"
-version = "0.3.0"
+version = "0.3.0-modern-test"
 dependencies = [
  "jni-sys 0.3.1",
  "libc",
@@ -562,7 +562,7 @@ dependencies = [
 
 [[package]]
 name = "winos-core"
-version = "0.3.0"
+version = "0.3.0-modern-test"
 dependencies = [
  "flate2",
  "libc",
@@ -576,7 +576,7 @@ dependencies = [
 
 [[package]]
 name = "winos-dev"
-version = "0.3.0"
+version = "0.3.0-modern-test"
 dependencies = [
  "png",
  "winos-runtime",
@@ -585,10 +585,11 @@ dependencies = [
 
 [[package]]
 name = "winos-runtime"
-version = "0.3.0"
+version = "0.3.0-modern-test"
 dependencies = [
  "flate2",
  "libc",
+ "serde",
  "serde_json",
  "winos-core",
  "winos-xserver",
@@ -597,7 +598,7 @@ dependencies = [
 
 [[package]]
 name = "winos-ui"
-version = "0.3.0"
+version = "0.3.0-modern-test"
 dependencies = [
  "ab_glyph",
  "libc",
@@ -609,7 +610,7 @@ dependencies = [
 
 [[package]]
 name = "winos-xserver"
-version = "0.3.0"
+version = "0.3.0-modern-test"
 dependencies = [
  "libc",
  "x11rb",

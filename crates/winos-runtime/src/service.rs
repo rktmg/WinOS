@@ -3,6 +3,7 @@ use crate::audio::Output;
 use crate::install::{self, Component};
 use crate::probe::Device;
 use crate::session::{self, Launch, Phase, Session};
+use crate::window_look::{self, Look};
 use crate::{environment, process};
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -613,6 +614,10 @@ impl Service {
         environment::link_drives(&self.paths, &env.id, phone.as_deref())?;
         environment::apply_registry(&self.paths, &env.id, &l.config, l.directx)?;
         self.apply_windows_version(&env)?;
+        // Decoration must not keep a program from starting, but a failure is not hidden.
+        if let Err(e) = window_look::apply(&self.paths, &env.id, snap.state.settings.modern_windows) {
+            self.update(|s| s.log(now(), false, format!("Window appearance was not changed: {e}")));
+        }
         let before = environment::programs(&self.paths, &env.id);
         let (app_id, title) = (l.app_id.clone(), l.title.clone());
         self.update(|s| {
@@ -630,6 +635,36 @@ impl Service {
         self.inner.lock().unwrap().session = Some(s);
         self.touch();
         Ok(())
+    }
+    /// Turns "Modern Window Appearance" on or off and returns what to tell the user. While something
+    /// runs only the setting is stored; the registry follows before the next program starts.
+    pub fn set_modern_windows(&self, on: bool) -> Result<&'static str> {
+        let snap = self.snapshot();
+        let busy = snap.job.is_some_and(|j| !j.done) || self.session().is_some_and(|s| s.phase() != Phase::Ended) || !process::list(&self.paths.rootfs()).is_empty();
+        if busy {
+            self.update(|s| s.settings.modern_windows = on);
+            return Ok("This applies when the next Windows app starts");
+        }
+        let mut looks = vec![];
+        for e in &snap.state.envs {
+            match window_look::apply(&self.paths, &e.id, on) {
+                Ok(l) => looks.push(l),
+                Err(err) => {
+                    // Not on in one environment and off in another.
+                    if on {
+                        snap.state.envs.iter().for_each(|e| drop(window_look::apply(&self.paths, &e.id, false)));
+                    }
+                    return Err(err);
+                }
+            }
+        }
+        self.update(|s| s.settings.modern_windows = on);
+        Ok(match on {
+            false => "Windows apps use the original look again",
+            true if looks.contains(&Look::KeptCustom) => "Modern look is on. Your own window colors or sizes were kept",
+            true if looks.contains(&Look::Later) || looks.is_empty() => "Modern look is on. A new environment shows it from its second start",
+            true => "Windows apps have the modern look from the next start",
+        })
     }
     fn apply_windows_version(&self, env: &Environment) -> Result<()> {
         let mut u = winos_core::registry::RegFile::open(&self.paths.prefix(&env.id).join("user.reg"))?;
@@ -969,5 +1004,36 @@ mod tests {
         let bad = make("bad.zip", "../../evil.exe");
         assert!(unzip(&bad, &s.paths.shared().join("bad"), &AtomicBool::new(false)).is_err());
         end(s);
+    }
+    #[test]
+    fn modern_windows_follow_the_setting_in_every_environment() {
+        const REG: &str = "WINE REGISTRY Version 2\n\n[Control Panel\\\\Colors] 1\n\"ActiveTitle\"=\"50 150 250\"\n\n[Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\ThemeManager] 1\n\"LoadedBefore\"=\"1\"\n\"ThemeActive\"=\"1\"\n";
+        let s = service("look");
+        assert!(!s.snapshot().state.settings.modern_windows, "off by default");
+        s.update(|st| st.envs.push(Environment { id: "two".into(), name: "Two".into(), ..Environment::default() }));
+        let reg = |id: &str| s.paths.prefix(id).join("user.reg");
+        let ids: Vec<String> = s.snapshot().state.envs.iter().map(|e| e.id.clone()).collect();
+        assert!(ids.len() > 1);
+        for id in &ids {
+            std::fs::create_dir_all(s.paths.prefix(id)).unwrap();
+            std::fs::write(reg(id), REG).unwrap();
+        }
+        let read = |id: &String| std::fs::read_to_string(reg(id)).unwrap();
+        s.set_modern_windows(true).unwrap();
+        assert!(s.snapshot().state.settings.modern_windows && ids.iter().all(|i| read(i).contains("\"ActiveTitle\"=\"245 245 245\"")));
+        s.set_modern_windows(false).unwrap();
+        assert!(!s.snapshot().state.settings.modern_windows && ids.iter().all(|i| read(i) == REG));
+        // A failure in one environment leaves none of them changed and the setting off.
+        std::fs::write(reg("two"), "not a registry").unwrap();
+        assert!(s.set_modern_windows(true).is_err());
+        assert!(!s.snapshot().state.settings.modern_windows);
+        assert_eq!(read(&DEFAULT_ENV.to_string()), REG);
+        end(s);
+    }
+    #[test]
+    fn state_of_0_3_0_loads_with_the_new_setting_off() {
+        let old = r#"{"schema":1,"settings":{"theme":"dark","list_view":true,"box64":"0.4.4"},"apps":[],"envs":[]}"#;
+        let st: State = serde_json::from_str(old).unwrap();
+        assert!(st.settings.list_view && st.settings.theme == Theme::Dark && !st.settings.modern_windows);
     }
 }
