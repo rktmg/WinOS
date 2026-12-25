@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (26 December 2026)
+
+- WinOS is now a desktop: wallpaper, icons, and a taskbar with Start, Search and a clock. The wallpaper is drawn by WinOS, with a day and a night version.
+- Every section opens in a window with minimize, maximize and close. On a tablet, windows can be moved and the desktop behind them can be used.
+- Start menu with search, pinned programs and sections, and the programs used last. The clock opens a panel with recent events and the state of the system.
+- The **More** panel and the side bar are gone; the Start menu and the taskbar lead to the same places. All 1,711 recorded actions of 0.1.2 still exist.
+- The layout follows the look of a desktop system in general. It contains no Microsoft logos, wallpapers or fonts, and no code or images from other projects.
+- Wine, Box64, setup, start, graphics, sound and the data format are unchanged.
+
 ## 0.2.0 (25 December 2026)
 
 - New look for every screen, dialog, menu and status view, with rounded cards, a translucent taskbar, short animations and new light and dark colours. Own artwork, Inter font and Fluent UI System Icons; no Microsoft logos or fonts.

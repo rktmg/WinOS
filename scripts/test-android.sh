@@ -30,7 +30,7 @@ echo "Android $(s 'getprop ro.build.version.release') $(s 'getprop ro.product.cp
 if [ -n "$old" ]; then
   install "$old"; open; tap ${OLD_SETUP:-330 1291} 0; until_ 120 "len(s['activity'])>0"; stop
   s "echo keep > $F/envs/main/prefix/drive_c/mine.txt; mkdir -p $F/shared; echo keep > $F/shared/mine.txt"
-  install "$apk"; open; tap 670 190 3; tap ${TEST_BUTTON:-400 1880} 0; until_ 120 "s.get('start_check') is not None"; shot updated
+  install "$apk"; open; tap 670 190 3; tap 400 1880 0; until_ 120 "s.get('start_check') is not None"; shot updated
   check "update keeps files, environment and settings" "keep keep 1" "$(s "cat $F/envs/main/prefix/drive_c/mine.txt $F/shared/mine.txt" | tr '\n' ' ')$(state "len(s['envs'])")"
   check "an existing installation gets the Wine correction" "ebe29090" "$(s "sync; xxd -s 0x75d0 -l 4 -p $F/rootfs/opt/wine/lib/wine/x86_64-unix/winealsa.so")"
   stop; s 'pm uninstall com.winosapp >/dev/null'
@@ -58,7 +58,7 @@ gcc -static -nostdlib -ffreestanding -fno-stack-protector -mno-outline-atomics -
 stop; sudo docker cp -q "$tmp/filter" droid:/data/local/tmp/filter
 s "cd $bin; u=\$(stat -c %u box64); mv box64 box64.real; cp /data/local/tmp/filter box64; chown \$u:\$u box64; chmod 700 box64"
 sudo dmesg -C; t="$(state "s['start_check']['time']")"; open; tap 670 190 3; shot diagnostics
-tap ${TEST_BUTTON:-400 1880} 0; until_ 120 "s['start_check']['time']!=$t"; sleep 2; shot retest
+tap 400 1880 0; until_ 120 "s['start_check']['time']!=$t"; sleep 2; shot retest
 check "Windows starts under Android's system-call filter" "True True" "$(state "s['start_check']['ok'], s['start_check']['time']!=$t" | tr -d '(),')"
 pick() { stop; s 'rm -f /sdcard/Download/*; mkdir -p /sdcard/Download'; sudo docker cp -q "$w/$1" droid:/data/local/tmp/p.exe; s "cp /data/local/tmp/p.exe /sdcard/Download/$1"
   open; tap 507 2134; tap 540 815 4; tap 76 132 2; tap 272 604 4; tap 295 906 4; tap 247 1925 "$2"; shot "$1"; }

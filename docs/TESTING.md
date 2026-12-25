@@ -1,10 +1,10 @@
 # Testing
 
-## Results for 0.2.0
+## Results for 0.3.0
 
 | Check | Result |
 |---|---|
-| `cargo test --workspace` | 72 passed |
+| `cargo test --workspace` | 75 passed |
 | Random requests to the X server | 60 seeds, no crash (two bugs found and fixed) |
 | `cargo clippy --workspace --all-targets` | no warnings |
 | Imports of `libwinos.so` against Android 8 | 136 checked, none missing |
@@ -45,10 +45,11 @@ The first start takes about 25 seconds in emulation. This says nothing about the
 |---|---|
 | Actions of 0.1.2 that still exist | 1,711 of 1,711 |
 | Every screen at five display sizes, both themes, scrolled | nothing leaves the display, no crash |
-| Drawing one full screen at 1080 x 2340 on a computer | 6 to 17 ms, 0.1.2 needed 17 to 40 ms |
+| Windows: minimize, restore, maximize, close, move | passed |
+| Drawing one full screen at 1080 x 2340 on a computer | 5 to 18 ms, 0.1.2 needed 17 to 40 ms |
 | Every section opened by touch in Android 15, light and dark | passed |
 
-On a phone the ten settings categories were a strip above every category. They are now a list one step back, which is the only change of position the test allows.
+On a phone the ten settings categories were a strip above every category. They are now a list one step back. The **More** panel became the Start menu. These are the only changes of position the test allows.
 
 ## Android
 
