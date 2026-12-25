@@ -43,10 +43,8 @@ notepad() { tap 970 2120 2; tap 321 1008 3; s 'input swipe 540 1700 540 700 600'
 s 'settings put secure immersive_mode_confirmations confirmed'
 stopall() { s 'am force-stop com.winosapp; pkill -9 -f wineserver; pkill -9 -f "[.]exe"; pkill -9 -f box64'; sleep 1; s 'am start -W -n com.winosapp/.MainActivity >/dev/null'; sleep 4; }
 stopall
-echo "### ENFORCED"; sudo dmesg -C; mark; notepad; s 'input text "Android"'; sleep 2; report enforced; s 'for p in $(ps -A -o PID,NAME | grep -E "notepad|explorer|wineserver" | cut -c1-8); do grep -E "Name|Seccomp:" /proc/$p/status | tr "\n" " "; done'; audit
-stopall
-
-stopall
-echo "### PICK 64"; tap 540 2120; tap 540 668 4; tap 76 132 2; tap 272 604 4; tap 295 1530 4; sudo dmesg -C; tap 270 1840 14; shot program64; s "cat $F/logs/last-run.log | tail -5; grep -A6 activity $F/winos.json"; audit
-stopall
-echo "### PICK 32"; tap 540 2120; tap 540 668 4; tap 76 132 2; tap 272 604 4; tap 780 906 4; tap 270 1840 14; shot program32; s "cat $F/logs/last-run.log | tail -5; grep -A6 activity $F/winos.json"; audit
+echo "### SELINUX"; C=/system/etc/selinux/plat_sepolicy.cil; s "grep -E 'allow untrusted_app_27(_[0-9]+)? .*(app_data_file|tmpfs|ashmem|appdomain_tmpfs|self)' $C | head -40; grep -E 'untrusted_app_27' $C | grep -E 'execute_no_trans|typeattributeset' | head; grep -n untrusted_app /system/etc/selinux/plat_seapp_contexts"
+echo "### PROMPT"; s 'pm revoke com.winosapp android.permission.POST_NOTIFICATIONS; pm clear-permission-flags com.winosapp android.permission.POST_NOTIFICATIONS user-set user-fixed review-required; dumpsys package com.winosapp | grep -A1 POST_NOT'
+stopall; notepad; shot prompt; ps_ | wc -l; s 'dumpsys activity activities | grep -E "ResumedActivity|topResumed"'
+stopall; echo "### HOME WHILE STARTING"; tap 970 2120 2; tap 321 1008 3; s 'input swipe 540 1700 540 700 600'; sleep 2; tap 748 1069 1; s 'input keyevent 3'; sleep 6; ps_; s 'am start -n com.winosapp/.MainActivity >/dev/null'; sleep 12; shot resumed; ps_ | wc -l
+stopall; echo "### LOCK WHILE RUNNING"; notepad; s 'input keyevent 223'; sleep 5; s 'input keyevent 224; wm dismiss-keyguard'; sleep 4; s 'input text back'; sleep 3; shot unlocked
