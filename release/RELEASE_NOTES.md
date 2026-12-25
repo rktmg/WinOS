@@ -1,6 +1,6 @@
 # WinOS 0.1.0
 
-First build. **It has not been tested on a phone.** Windows programs were run with the same ARM64 runtime in emulation on a computer.
+First build. **It has not been tested on a phone.** Windows programs were run with the same ARM64 runtime in emulation on a computer and on an ARM64 Linux server.
 
 ## Install
 
