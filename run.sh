@@ -40,6 +40,9 @@ audit() { echo "--- denied system calls"; sudo dmesg | grep 'type=1326' | grep -
 sudo docker cp box64w droid:/data/local/tmp/box64w; s "cd $F/rootfs/usr/local/bin; mv box64 box64.real; cp /data/local/tmp/box64w box64; chown u0_a87:u0_a87 box64; chmod 700 box64; ls -l"
 sudo sysctl -w kernel.printk_ratelimit=0; cat /proc/sys/kernel/seccomp/actions_logged
 notepad() { tap 970 2120 2; tap 321 1008 3; s 'input swipe 540 1700 540 700 600'; sleep 2; tap 748 1069 2; sleep 12; }
-echo "### LOG ONLY"; s 'touch /data/local/tmp/log-only; chmod 644 /data/local/tmp/log-only'; sudo dmesg -C; notepad; report logonly; s 'for p in $(pgrep -f explorer.exe); do grep Seccomp: /proc/$p/status; done'; audit
-s 'am force-stop com.winosapp; pkill -9 -f box64; pkill -9 -f wineserver'; sleep 2; s 'rm /data/local/tmp/log-only; am start -W -n com.winosapp/.MainActivity >/dev/null'; sleep 4
-echo "### ENFORCED"; sudo dmesg -C; notepad; report enforced; audit
+s 'settings put secure immersive_mode_confirmations confirmed'
+stopall() { s 'am force-stop com.winosapp; pkill -9 -f wineserver; pkill -9 -f "[.]exe"; pkill -9 -f box64'; sleep 1; s 'am start -W -n com.winosapp/.MainActivity >/dev/null'; sleep 4; }
+stopall
+echo "### ENFORCED"; sudo dmesg -C; mark; notepad; s 'input text "Android"'; sleep 2; report enforced; s 'for p in $(ps -A -o PID,NAME | grep -E "notepad|explorer|wineserver" | cut -c1-8); do grep -E "Name|Seccomp:" /proc/$p/status | tr "\n" " "; done'; audit
+stopall
+echo "### PICK 64"; tap 540 2120; tap 540 668 4; tap 76 132 2; tap 272 604 4; tap 1080 0 0; tap 295 1530 4; shot draft

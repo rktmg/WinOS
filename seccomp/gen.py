@@ -5,11 +5,12 @@ def names(f):
     out = set()
     for l in open(os.path.join(d, f)):
         l = re.sub(r"/\*.*?\*/", "", l.split("#")[0]).strip()
-        m = re.match(r"(?:.*?[\s*])??([\w:]+)\s*\((.*)\)\s*(\S+)\s*$", l)
+        m = re.match(r"(?:.*[\s*])?([\w:|]+)\s*\((.*)\)\s*(\S+)\s*$", l)
         if not m: continue
         a = m[3].split(",")
         if not {"all", "lp64", "arm64"} & set(a): continue
-        out.add(m[1].split(":")[1] if ":" in m[1] else m[1])
+        n = m[1].split(":")
+        out.add((n[1] if len(n) > 1 else n[0].split("|")[0]))
     return out
 ok = names("SYSCALLS.TXT") | names("SECCOMP_ALLOWLIST_COMMON.TXT") | names("SECCOMP_ALLOWLIST_APP.TXT")
 ok -= names("SECCOMP_BLOCKLIST_COMMON.TXT") | names("SECCOMP_BLOCKLIST_APP.TXT")
