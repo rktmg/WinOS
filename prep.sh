@@ -4,7 +4,7 @@ for a in json.load(sys.stdin)['assets']: print(a['name'],a['size'],a['browser_do
 curl -sSfL -o NextStudio_0.06_win64.exe "$(grep -iE 'win.*\.exe' assets.txt | awk '{print $NF}' | head -1)"; ls -l *.exe; sha256sum NextStudio_0.06_win64.exe
 command -v rustup >/dev/null || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal >/dev/null; . ~/.cargo/env; }
 cd winos; r=$(cat toolchain/rust-version.txt); rustup toolchain install $r --profile minimal >/dev/null 2>&1; rustup default $r >/dev/null 2>&1; cargo build -q --release --locked -p winos-dev; cd ..
-sudo install -d -o $USER /data/data/com.winosapp; export WINOS_ASSETS=$PWD/winos/release/WinOS-0.1.1-arm64.apk; D=$PWD/winos/target/release/winos-dev
+sudo install -d -o $USER /data/data/com.winosapp; export WINOS_ASSETS=$PWD/winos/release/WinOS-0.1.2-arm64.apk; D=$PWD/winos/target/release/winos-dev
 pip install -q pillow --break-system-packages
 F=/data/data/com.winosapp/files; P=$F/envs/main/prefix
 shot() { python3 -c "
