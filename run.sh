@@ -13,7 +13,7 @@ boot() {
   echo "NO BOOT $1"; s 'logcat -d -b all | grep -E " F |FATAL|abort|iptables.*(rror|fail)|received signal|netd" | grep -v "signal 9" | head -30'; return 1
 }
 set +x
-boot 16.0.0_64only-latest || boot 15.0.0_64only-latest || boot 14.0.0_64only-latest || boot 13.0.0_64only-latest || boot 12.0.0_64only-latest || exit 1
+boot 15.0.0_64only-latest || boot 14.0.0_64only-latest || boot 13.0.0_64only-latest || boot 12.0.0_64only-latest || exit 1
 set -x
 s 'getprop ro.build.version.release; getprop ro.product.cpu.abilist; getenforce; id'
 sudo docker logs droid | tail -5; sudo dmesg | tail -5
@@ -21,4 +21,16 @@ sudo docker cp w.apk droid:/data/local/tmp/w.apk; s 'pm install -r /data/local/t
 s 'logcat -c; am start -W -n com.winosapp/.MainActivity'; sleep 6
 shot() { s 'screencap -p /data/local/tmp/s.png'; sudo docker cp droid:/data/local/tmp/s.png . ; sudo chmod 644 s.png; python3 -c 'import PIL' 2>/dev/null || pip install -q pillow --break-system-packages; python3 -c "
 from PIL import Image;im=Image.open('s.png').convert('RGB');print(im.size);im.thumbnail((620,620));im.save('s.jpg',quality=60)"; set +x; echo "SHOT $1 $(base64 -w0 s.jpg)"; set -x; }
-shot first; s 'logcat -d | tail -150'; s 'ps -A | grep -E "winos|app"'; s 'P=$(pidof com.winosapp); grep -E "Seccomp|NoNewPrivs|Sig" /proc/$P/status'
+set +x
+tap() { s "input tap $1 $2"; sleep ${3:-1.5}; }
+ps_() { s 'ps -A -o USER,PID,PPID,S,NAME,ARGS | grep -E "u0_a87|USER" | grep -v " ps "' | cut -c1-200; }
+F=/data/data/com.winosapp/files
+mark() { s 'logcat -c'; }
+logs() { echo "--- logcat"; s 'logcat -d -b all' | grep -iE 'winos|box64|wine|SIGSYS|seccomp|avc|tombston|DEBUG  |libc    |lowmemory|phantom|ForegroundService|FATAL|AndroidRuntime' | grep -v SELinux | tail -${1:-60} | cut -c1-260; }
+ui() { s 'uiautomator dump /data/local/tmp/u.xml >/dev/null; cat /data/local/tmp/u.xml' | grep -oE 'text="[^"]+"[^>]*bounds="[^"]+"' | sed -E 's/ resource-id.*bounds=/ /' ; }
+click() { local b; b=$(ui | grep -F "text=\"$1\"" | tail -1 | grep -oE '\[[0-9]+,[0-9]+\]' | tr -d '[]' | tr ',\n' '  '); echo "click $1 at $b"; set -- $b; [ -n "$4" ] && tap $((($1+$3)/2)) $((($2+$4)/2)) 3; }
+echo "### SETUP"; tap 316 808 0
+for i in $(seq 60); do s "test -f $F/rootfs/.winos-version && test -f $F/envs/main/prefix/system.reg" && break; sleep 1; done; echo "setup finished after ~$i s"; sleep 4; shot setup
+s "ls -la $F $F/rootfs/usr/local/bin; cat $F/winos.json | head -c 1500"
+for f in test64.exe test32.exe; do sudo docker cp $f droid:/sdcard/Download/$f; done; s "cp $F/rootfs/opt/wine/lib/wine/x86_64-windows/notepad.exe /sdcard/Download/notepad.exe; chmod 666 /sdcard/Download/*.exe; ls -l /sdcard/Download"
+echo "### ADD"; tap 540 2120; shot add
