@@ -1,0 +1,82 @@
+# Tests and builds WinOS, then runs Windows programs with the built APK's runtime on a real ARM64 machine.
+# No signing key is stored here: the APK built here has a throwaway signature.
+name: Build and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash   # with pipefail
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy clang lld llvm aapt apksigner zipalign dalvik-exchange libandroid-23-java openjdk-21-jdk-headless \
+            zstd gcc-mingw-w64 g++-mingw-w64 nsis wixl
+          echo /usr/lib/jvm/java-21-openjdk-amd64/bin >> "$GITHUB_PATH"
+          rust="$(cat toolchain/rust-version.txt)"
+          rustup toolchain install "$rust" --profile minimal -c rust-src -c clippy -c rustfmt
+          rustup default "$rust"
+      - name: Search for keys and passwords
+        run: scripts/check-secrets.sh
+      - name: Format and Clippy
+        run: cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Unit and protocol tests
+        run: cargo test --workspace --locked
+      - name: Build APK
+        run: |
+          mkdir -p "$RUNNER_TEMP/bionic"
+          for l in c m dl; do
+            curl -sSf --retry 3 -o "$RUNNER_TEMP/bionic/lib$l.map.txt" \
+              "https://raw.githubusercontent.com/aosp-mirror/platform_bionic/731631f300090436d7f5df80d50b6275c8c60a93/lib$l/lib$l.map.txt"
+          done
+          BIONIC_MAPS="$RUNNER_TEMP/bionic" scripts/build-apk.sh
+      - name: Verify APK
+        run: python3 scripts/verify-apk.py target/apk/WinOS.apk
+      - name: Compare with the released APK and pack the ZIP
+        run: |
+          if python3 scripts/verify-apk.py target/apk/WinOS.apk release/WinOS-*-arm64.apk; then
+            (cd release && sha256sum -c SHA256SUMS)
+            echo "::notice title=APK::Every file in the released APK matches this build"
+            scripts/package.sh
+          else
+            echo "::warning title=APK::Source changed since the released APK. The ZIP contains this build with a throwaway signature"
+            scripts/package.sh target/apk/WinOS.apk
+          fi
+          echo "::notice title=ZIP SHA-256::$(sha256sum dist/*.zip)"
+      - name: Build Windows test programs
+        run: tests/windows/build.sh && mkdir -p out && cp -r /tmp/wtest out/ && cp target/apk/WinOS.apk out/
+      - uses: actions/upload-artifact@v7
+        with: { name: windows-test-input, path: out, retention-days: 3, compression-level: 0, if-no-files-found: error }
+      - uses: actions/upload-artifact@v7
+        with: { name: WinOS, path: dist/*.zip, archive: false, if-no-files-found: error }
+  windows-programs:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v7
+        with: { name: windows-test-input, path: out }
+      - name: Build the test harness
+        run: |
+          command -v rustup || { curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"; export PATH="$HOME/.cargo/bin:$PATH"; }
+          rust="$(cat toolchain/rust-version.txt)"
+          rustup toolchain install "$rust" --profile minimal && rustup default "$rust"
+          cargo build --release --locked -p winos-dev
+          sudo install -d -o "$USER" /data/data/com.winosapp
+      - name: Run Windows programs
+        run: |
+          scripts/test-runtime.sh out/WinOS.apk out/wtest | tee result.txt
+          echo "::notice title=Windows programs on $(uname -m)::$(grep -E '^(Processor|ok|FAIL)' result.txt | sed ':a;N;$!ba;s/\n/%0A/g')"

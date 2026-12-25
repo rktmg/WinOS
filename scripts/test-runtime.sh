@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Runs real Windows programs with the runtime from an APK and checks what they do.
+# usage: test-runtime.sh WinOS.apk [folder with the programs from tests/windows/build.sh]
+# Needs an ARM64 computer, or QEMU user mode with binfmt. Writes to /data/data/com.winosapp.
+set -uo pipefail
+apk="$(realpath "${1:?APK}")"; w="${2:-/tmp/wtest}"; cd "$(dirname "$0")/.."
+dev="${WINOS_DEV:-target/release/winos-dev}"; [ -x "$dev" ] || cargo build --release --locked -q -p winos-dev || exit 1
+export WINOS_ASSETS="$apk"; data=/data/data/com.winosapp/files
+[ ! -e "$data/rootfs" ] || [ "${WINOS_FRESH:-}" = 1 ] || { echo "$data is in use. Set WINOS_FRESH=1 to delete it."; exit 1; }
+rm -rf "${data:?}"; mkdir -p "$data"; failed=0; tmp="$(mktemp -d)"; log="$tmp/log"
+cp resources/runtime/box64-0.4.4.tzst "$tmp/box64-0.4.4-copy.tzst"
+check() { # name, texts that must appear (separated by |), command
+  local name="$1" want="$2" t ok=1; shift 2
+  timeout 300 "$dev" "$@" > "$log" 2>&1 || ok=0
+  while IFS= read -r t; do grep -qF -- "$t" "$log" || { ok=0; echo "     missing: $t"; }; done < <(tr '|' '\n' <<<"$want")
+  if [ "$ok" = 1 ]; then echo "ok   $name"; else
+    failed=1; echo "FAIL $name"; tail -40 "$log"
+    [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=$name::$(tail -c 1500 "$log" | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+  fi
+}
+end='ended, exit Some(0), left over: []'
+echo "Processor: $(uname -m), page size $(getconf PAGESIZE)"
+check "runtime installs from the APK" "missing: []" setup
+check "Notepad opens" "class=notepad.exe" tool notepad wait:1500 windows
+check "64-bit program: typing, click, sound" "click 1 text=[ok]|audio streams=|$end" run "$w/test64.exe" wait:3000 type:ok wait:1000 click:140,180 wait:3000 windows audio
+check "32-bit program: typing, clipboard" "clipboard from guest: Some(\"copy me\")|$end" run "$w/test32.exe" wait:3000 "type:copy me" wait:1500 combo:50,110 wait:1500 combo:37,54 wait:3000 clipget windows
+check "controller through XInput" "result=0 buttons=1010 lx=16383 ly=32766|$end" run "$w/padtest.exe" pad:0,0,0 wait:5000 pad:129,0.5,-1 wait:4000 windows
+check "NSIS installer" 'Sample App\\sample.exe' run "$w/SampleSetup.exe" wait:4000 key:36 wait:8000 key:36 wait:4000
+check "MSI installer" 'Sample MSI\\msisample.exe' run "$w/sample.msi"
+check "environments, backup, restore, components" "backup restores as a new environment|component imported|a fake component is refused" selftest "$tmp/box64-0.4.4-copy.tzst"
+rm -rf "$tmp"; exit "$failed"

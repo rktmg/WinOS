@@ -43,6 +43,12 @@ scripts/collect-runtime.sh ../winlator
 - `toolchain/make-sysroot.sh` creates empty stand-ins for Android's system libraries, so the linker can record them. Set `BIONIC_MAPS` to a folder with `libc.map.txt`, `libm.map.txt` and `libdl.map.txt` from AOSP to verify that every imported function exists on Android 8.
 - The Rust standard library is built from source with `-Zbuild-std`. The script sets `RUSTC_BOOTSTRAP=1` for this.
 
+## GitHub Actions
+
+`.github/workflows/build.yml` runs on every push to `main`: secret scan, lints, tests, APK build, comparison with the released APK, and then real Windows programs on an ARM64 machine. Download the ZIP from the **WinOS** artifact at the bottom of a run. If the source has changed since the released APK, that ZIP holds a build with a throwaway signature, which does not install over an earlier version. The signing key is never stored on GitHub.
+
+`scripts/package.sh` creates the same ZIP on your computer.
+
 ## Running without a phone
 
 `winos-dev` uses QEMU to run the ARM64 runtime. It writes to `/data/data/com.winosapp`, so run it as root in a disposable machine or container.
@@ -54,4 +60,5 @@ target/release/winos-dev setup
 tests/windows/build.sh
 target/release/winos-dev run /tmp/wtest/test32.exe wait:1500 "type:hello" shot:/tmp/a.png
 target/release/winos-dev ui 1080x2340@2.75 page:runtime shot:/tmp/ui.png
+scripts/test-runtime.sh target/apk/WinOS.apk    # all Windows program checks at once
 ```

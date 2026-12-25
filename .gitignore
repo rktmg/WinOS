@@ -1,5 +1,7 @@
 # Build output
 target/
+dist/
+out/
 .gradle/
 build/
 *.apk
