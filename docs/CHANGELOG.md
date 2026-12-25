@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 (25 December 2026)
+
+- New look for every screen, dialog, menu and status view, with rounded cards, a translucent taskbar, short animations and new light and dark colours. Own artwork, Inter font and Fluent UI System Icons; no Microsoft logos or fonts.
+- Home: search over programs, settings and Windows tools, the program used last, installed programs, state of Windows support, shortcuts to Runtime and Diagnostics.
+- Programs have a menu with Open, Details, Rename, Add to home screen, Change icon and Remove. A program whose file is gone shows **File missing** in every list.
+- Settings on a phone are a list of categories. Wide displays show the list and the category side by side.
+- Drawing takes about half the time of 0.1.2, measured on a computer. The blur switches itself off when a device is too slow for it.
+- Fixed: text cut off by a scrolling area could close the app at some display densities.
+- Nothing was removed. A test compares the interface with the 1,711 actions recorded from 0.1.2 (`docs/ui-inventory.txt`). Wine, Box64, setup, start, graphics, sound and the data format are unchanged.
+
 ## 0.1.2 (25 December 2026)
 
 - Fixed: programs that ask for more than 32 sound channels crashed at start. This is a fault in Wine 10.10's ALSA driver and affects programs made with JUCE. Found with NextStudio 0.06, which now opens on a device without 3D. An existing installation is corrected at the next start of a program.

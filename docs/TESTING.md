@@ -1,10 +1,10 @@
 # Testing
 
-## Results for 0.1.2
+## Results for 0.2.0
 
 | Check | Result |
 |---|---|
-| `cargo test --workspace` | 66 passed |
+| `cargo test --workspace` | 72 passed |
 | Random requests to the X server | 60 seeds, no crash (two bugs found and fixed) |
 | `cargo clippy --workspace --all-targets` | no warnings |
 | Imports of `libwinos.so` against Android 8 | 136 checked, none missing |
@@ -39,9 +39,20 @@ The first start takes about 25 seconds in emulation. This says nothing about the
 5. On Adreno 6xx or 7xx: a small Direct3D 9 or 11 game.
 6. Diagnostics > Share report, and record the results in `COMPATIBILITY.md`.
 
-## Android (0.1.1)
+## Interface
 
-`scripts/test-android.sh` installs the APK in Android 15 (redroid, ARM64) and uses the real interface: setup, Diagnostics test, Downloads, 64-bit and 32-bit programs, and a program with a missing DLL. GitHub Actions runs it on every push.
+| Check | Result |
+|---|---|
+| Actions of 0.1.2 that still exist | 1,711 of 1,711 |
+| Every screen at five display sizes, both themes, scrolled | nothing leaves the display, no crash |
+| Drawing one full screen at 1080 x 2340 on a computer | 6 to 17 ms, 0.1.2 needed 17 to 40 ms |
+| Every section opened by touch in Android 15, light and dark | passed |
+
+On a phone the ten settings categories were a strip above every category. They are now a list one step back, which is the only change of position the test allows.
+
+## Android
+
+`scripts/test-android.sh` installs the APK in Android 15 (redroid, ARM64) and uses the real interface: setup, Diagnostics test, Downloads, 64-bit and 32-bit programs, a program with a missing DLL, and every section in both themes. GitHub Actions runs it on every push.
 
 Differences from a phone: no SELinux, no vendor changes (such as HyperOS battery rules), software graphics, no sound hardware. The system-call filter of Android 16 is added by the test (`tests/android`).
 

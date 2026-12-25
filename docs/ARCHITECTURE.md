@@ -13,7 +13,7 @@ Java bridge ── events ──▶ winos-android ──▶ winos-ui ──▶ w
 
 ## Interface
 
-`winos-ui` is an immediate-mode toolkit on a software canvas. The same code runs on a phone and in `winos-dev`, so screens can be rendered and driven without a device. Colours, radii and type sizes come from one `Palette` and a few constants in `ui.rs`. A frame is drawn only after input, a state change or during animation.
+`winos-ui` is an immediate-mode toolkit on a software canvas. The same code runs on a phone and in `winos-dev`, so screens can be rendered and driven without a device. Colours, radii and type sizes come from one `Palette` and a few constants in `ui.rs`. A frame is drawn only after input, a state change or during animation. `audit.rs` taps every control and compares the effects with `docs/ui-inventory.txt`.
 
 ## Display
 

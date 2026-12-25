@@ -11,4 +11,4 @@ Expected limits: programs with kernel drivers or anti-cheat do not run. OpenGL p
 |---|---|---|---|
 | NextStudio 0.06 installer | Xiaomi 2404ARN45A, Mali-G52, Android 16 | 0.1.1 | Installs the program |
 | NextStudio 0.06 | same phone | 0.1.1 | Crashed at start (Wine sound driver, corrected in 0.1.2) |
-| NextStudio 0.06 | Android 15 in a container on an ARM64 server, no 3D | 0.1.2 | Main window opens, sound stream runs |
+| NextStudio 0.06 | Android 15 in a container on an ARM64 server, no 3D | 0.1.2, 0.2.0 | Main window opens (sound stream checked with 0.1.2) |

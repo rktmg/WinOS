@@ -58,8 +58,8 @@
 | ZIP import | Verified by unit tests | |
 | BAT files | Unverified | |
 | .NET programs | Not implemented | Detected and explained; Wine Mono must be installed by hand |
-| Library: search, sort, filter, favorites, grid, list, rename, icon | Unverified | Rendered; not every control was driven |
-| Per-app settings | Unverified | |
+| Library: search, sort, filter, favorites, grid, list, rename, icon | Verified by automated test | Every control is tapped and its effect compared with 0.1.2 |
+| Per-app settings | Verified by automated test | Values are saved; their effect on programs was not observed |
 | Home screen shortcuts | Unverified | |
 | Create, reset, delete environments | Verified | `winos-dev selftest` |
 | Backup and restore | Verified | `winos-dev selftest` |
@@ -73,7 +73,7 @@
 
 | Feature | Status | Evidence or gap |
 |---|---|---|
-| Seven sections, light and dark, phone and landscape | Verified | Rendered at phone sizes |
+| Seven sections, light and dark | Verified | Opened in Android 15; rendered and scrolled at five sizes from 320 x 480 to 1280 x 800 dp |
 | Settings survive a damaged file | Verified by unit test | |
 | Log, report, crash record | Unverified | |
 | Component import with validation | Verified | Fake file refused |
