@@ -34,4 +34,12 @@ for i in $(seq 60); do s "test -f $F/rootfs/.winos-version && test -f $F/envs/ma
 s "ls -la $F $F/rootfs/usr/local/bin; cat $F/winos.json | head -c 1500"
 for f in test64.exe test32.exe; do sudo docker cp $f droid:/data/local/tmp/$f; s "mkdir -p /sdcard/Download; cp /data/local/tmp/$f /sdcard/Download/$f"; done; s "cp $F/rootfs/opt/wine/lib/wine/x86_64-windows/notepad.exe /sdcard/Download/notepad.exe; chmod 666 /sdcard/Download/*.exe; ls -l /sdcard/Download"
 report() { shot $1; echo "--- ps"; ps_; echo "--- box64 status"; s 'for p in $(pgrep -f box64); do echo "$p $(tr "\0" " " </proc/$p/cmdline | cut -c1-120)"; grep -E "State|SigBlk|SigIgn|Seccomp:" /proc/$p/status | tr "\n" " "; echo; done'; echo "--- last-run.log"; s "tail -c 3000 $F/logs/last-run.log; tail -c 800 $F/logs/crash.log"; echo "--- activity"; s "grep -A60 activity $F/winos.json"; logs; }
-echo "### NOTEPAD"; tap 970 2120 2; tap 321 1008 3; s 'input swipe 540 1700 540 700 600'; sleep 2; mark; tap 748 1069 2; shot starting; sleep 6; report notepad8s; sleep 20; report notepad28s
+sed 's/.*/#ifdef __NR_&\n__NR_&,\n#endif/' seccomp/allowed.txt > seccomp/allowed.h; gcc -static -O1 -o box64w seccomp/box64.c || exit 1
+tap 540 1500 1; report() { shot $1; ps_ | wc -l; echo "--- last-run.log"; s "tail -c 3000 $F/logs/last-run.log"; echo "--- activity"; s "grep -A12 activity $F/winos.json"; }
+audit() { echo "--- denied system calls"; sudo dmesg | grep 'type=1326' | grep -oE 'comm="[^"]*"|syscall=[0-9]+|sig=[0-9]+' | paste - - - | sort | uniq -c | sort -rn | head -40; }
+sudo docker cp box64w droid:/data/local/tmp/box64w; s "cd $F/rootfs/usr/local/bin; mv box64 box64.real; cp /data/local/tmp/box64w box64; chown u0_a87:u0_a87 box64; chmod 700 box64; ls -l"
+sudo sysctl -w kernel.printk_ratelimit=0; cat /proc/sys/kernel/seccomp/actions_logged
+notepad() { tap 970 2120 2; tap 321 1008 3; s 'input swipe 540 1700 540 700 600'; sleep 2; tap 748 1069 2; sleep 12; }
+echo "### LOG ONLY"; s 'touch /data/local/tmp/log-only; chmod 644 /data/local/tmp/log-only'; sudo dmesg -C; notepad; report logonly; s 'for p in $(pgrep -f explorer.exe); do grep Seccomp: /proc/$p/status; done'; audit
+s 'am force-stop com.winosapp; pkill -9 -f box64; pkill -9 -f wineserver'; sleep 2; s 'rm /data/local/tmp/log-only; am start -W -n com.winosapp/.MainActivity >/dev/null'; sleep 4
+echo "### ENFORCED"; sudo dmesg -C; notepad; report enforced; audit
