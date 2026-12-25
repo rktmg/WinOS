@@ -3,6 +3,7 @@ target/
 .gradle/
 build/
 *.apk
+!release/WinOS-*-arm64.apk
 *.aab
 *.idsig
 

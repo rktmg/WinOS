@@ -22,7 +22,7 @@ An Android app that installs and runs Windows programs with Wine and Box64. The 
 | `android/` | Manifest, resources and the Java bridge |
 | `resources/runtime` | Bundled Wine, Box64 and drivers with checksums |
 | `third_party/` | License texts and LGPL sources |
-| `release/` | Release notes and checksum. The APK itself is on the Releases page |
+| `release/` | The finished APK, its checksum and release notes |
 | `docs/` | Audit, architecture, licenses, building, testing |
 
 Start with [docs/BUILDING.md](docs/BUILDING.md).
