@@ -8,10 +8,18 @@ use Weight::{Regular, Semibold};
 #[derive(Clone, Copy)]
 pub struct Palette {
     pub dark: bool,
+    /// Window backdrop, tinted at the top.
+    pub bg_top: Color,
     pub bg: Color,
+    /// Tint of translucent bars, menus and dialogs. Alpha applies where the backdrop is blurred.
+    pub acrylic: Color,
     pub nav: Color,
     pub card: Color,
+    /// Recessed areas: the footer of a dialog, the track of a segmented control.
+    pub inset: Color,
     pub border: Color,
+    /// Lower edge of controls, which makes them look slightly raised.
+    pub edge: Color,
     pub text: Color,
     pub text2: Color,
     pub accent: Color,
@@ -26,47 +34,77 @@ pub struct Palette {
 }
 pub const LIGHT: Palette = Palette {
     dark: false,
-    bg: rgb(0xf3f5f5),
-    nav: rgb(0xeaeeee),
-    card: rgb(0xffffff),
-    border: Color(16, 40, 40, 24),
-    text: rgb(0x16201f),
-    text2: rgb(0x566463),
-    accent: rgb(0x0b6b64),
+    bg_top: rgb(0xe3edf8),
+    bg: rgb(0xf3f3f4),
+    acrylic: Color(246, 248, 251, 196),
+    nav: rgb(0xeef2f7),
+    card: rgb(0xfdfdfe),
+    inset: rgb(0xeff0f2),
+    border: Color(0, 0, 0, 20),
+    edge: Color(0, 0, 0, 44),
+    text: rgb(0x1b1b1c),
+    text2: rgb(0x5a5c60),
+    accent: rgb(0x005fb8),
     on_accent: rgb(0xffffff),
-    soft: rgb(0xd9ebe8),
-    hover: Color(16, 40, 40, 14),
+    soft: rgb(0xdbe9f7),
+    hover: Color(0, 0, 0, 12),
     field: rgb(0xffffff),
-    ok: rgb(0x1f7a3d),
+    ok: rgb(0x0f7b0f),
     warn: rgb(0x9a5b00),
-    bad: rgb(0xb3261e),
-    popup: rgb(0xffffff),
+    bad: rgb(0xc02b1c),
+    popup: rgb(0xfafbfc),
 };
 pub const DARK: Palette = Palette {
     dark: true,
-    bg: rgb(0x151b1c),
-    nav: rgb(0x101516),
-    card: rgb(0x1f2728),
-    border: Color(255, 255, 255, 22),
-    text: rgb(0xeef3f2),
-    text2: rgb(0xa3b1af),
-    accent: rgb(0x62d2c5),
-    on_accent: rgb(0x06302c),
-    soft: rgb(0x1d3f3c),
+    bg_top: rgb(0x1a2532),
+    bg: rgb(0x1f1f21),
+    acrylic: Color(34, 37, 43, 196),
+    nav: rgb(0x20242b),
+    card: rgb(0x2b2c2f),
+    inset: rgb(0x222326),
+    border: Color(255, 255, 255, 20),
+    edge: Color(255, 255, 255, 30),
+    text: rgb(0xf7f7f8),
+    text2: rgb(0xb9bcc2),
+    accent: rgb(0x60cdff),
+    on_accent: rgb(0x00243a),
+    soft: rgb(0x263c4e),
     hover: Color(255, 255, 255, 16),
-    field: rgb(0x182021),
-    ok: rgb(0x7bd694),
-    warn: rgb(0xf2bd6b),
-    bad: rgb(0xffa39b),
-    popup: rgb(0x283233),
+    field: rgb(0x26272a),
+    ok: rgb(0x6ccb5f),
+    warn: rgb(0xf5c35b),
+    bad: rgb(0xff99a4),
+    popup: rgb(0x2a2c31),
 };
-/// Corner radii and type sizes in dp.
+/// Two-colour tiles behind section icons.
+pub const TILES: [[Color; 2]; 8] = [
+    [rgb(0x2b8be6), rgb(0x0a56ab)],
+    [rgb(0x8a6be0), rgb(0x5836ad)],
+    [rgb(0x17a596), rgb(0x0a6a68)],
+    [rgb(0xe8853a), rgb(0xb24f12)],
+    [rgb(0x45a84b), rgb(0x23702f)],
+    [rgb(0xd95c8c), rgb(0x9a2f5f)],
+    [rgb(0x6f7f93), rgb(0x475263)],
+    [rgb(0xdba428), rgb(0x97650a)],
+];
+/// Corner radii in dp: controls, cards, windows that float above the page.
+pub const R_CTRL: f32 = 6.0;
 pub const RADIUS: f32 = 8.0;
-pub const T_TITLE: f32 = 26.0;
-pub const T_HEAD: f32 = 17.0;
+pub const R_OVER: f32 = 10.0;
+/// Type scale in dp.
+pub const T_TITLE: f32 = 27.0;
+pub const T_SUB: f32 = 19.0;
+pub const T_HEAD: f32 = 16.5;
 pub const T_BODY: f32 = 14.5;
 pub const T_SMALL: f32 = 12.5;
+pub const T_CAP: f32 = 11.5;
+/// Spacing in dp: between cards, between rows of one group, control height.
 pub const GAP: f32 = 12.0;
+pub const GAP_ROW: f32 = 4.0;
+pub const H_CTRL: f32 = 38.0;
+/// Icon sizes in dp.
+pub const I_S: f32 = 18.0;
+pub const I_M: f32 = 22.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
@@ -124,12 +162,28 @@ pub struct Ui {
     popup: Option<Popup>,
     picked: Option<(u64, usize)>,
     toasts: Vec<Toast>,
+    /// Animated values: current value and the frame that last used it.
+    anims: HashMap<u64, (f32, u32)>,
+    frame: u32,
+    /// Area that belongs to something drawn later, on top of the page.
+    mask: Option<R>,
+    /// Height kept free for the taskbar when messages are placed.
+    pub bottom: f32,
+    /// Blur is on while frames are quick; slow devices get plain surfaces.
+    pub glass: bool,
+    began: Option<std::time::Instant>,
+    cost: f32,
     pub time: f32,
     dt: f32,
     /// Another frame is needed soon.
     pub busy: bool,
     /// Requests for the soft keyboard: `Some(true)` show, `Some(false)` hide.
     pub keyboard: Option<bool>,
+    /// What the last frame offered for tapping, and the texts and icons it drew.
+    #[cfg(test)]
+    pub hits: Vec<R>,
+    #[cfg(test)]
+    pub marks: Vec<(String, R)>,
 }
 pub fn id(s: &str) -> u64 {
     s.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
@@ -156,23 +210,45 @@ impl Ui {
             popup: None,
             picked: None,
             toasts: vec![],
+            anims: HashMap::new(),
+            frame: 0,
+            mask: None,
+            bottom: 62.0,
+            glass: true,
+            began: None,
+            cost: 0.0,
             time: 0.0,
             dt: 0.0,
             busy: false,
             keyboard: None,
+            #[cfg(test)]
+            hits: vec![],
+            #[cfg(test)]
+            marks: vec![],
         }
     }
     pub fn resize(&mut self, w: i32, h: i32, s: f32) {
         self.cv = Canvas::new(w, h);
         self.s = s;
+        (self.glass, self.cost) = (true, 0.0);
     }
     pub fn size(&self) -> (f32, f32) {
         (self.cv.w as f32 / self.s, self.cv.h as f32 / self.s)
     }
     pub fn begin(&mut self, events: &[Event], dt: f32) {
         (self.click, self.wheel, self.delta, self.busy) = (None, 0.0, (0.0, 0.0), false);
+        #[cfg(test)]
+        {
+            self.hits.clear();
+            self.marks.clear();
+        }
         self.dt = dt.min(0.1);
         self.time += self.dt;
+        self.frame += 1;
+        self.mask = None;
+        self.began = Some(std::time::Instant::now());
+        let now = self.frame;
+        self.anims.retain(|_, a| a.1 + 2 > now);
         self.enabled = self.popup.is_none();
         self.focus_seen = false;
         for e in events {
@@ -208,6 +284,12 @@ impl Ui {
     pub fn end(&mut self) {
         self.draw_popup();
         self.draw_toasts();
+        // A device that needs long for a frame gets opaque surfaces instead of blurred ones.
+        let ms = self.began.take().map_or(0.0, |b| b.elapsed().as_secs_f32() * 1000.0);
+        self.cost = self.cost * 0.9 + ms * 0.1;
+        if self.cost > 14.0 {
+            self.glass = false;
+        }
         self.typed.clear();
         if self.focus.is_some() && !self.focus_seen {
             self.blur();
@@ -249,6 +331,8 @@ impl Ui {
     }
     pub fn label(&mut self, s: &str, x: f32, baseline: f32, size: f32, w: Weight, c: Color) -> f32 {
         let k = self.s;
+        #[cfg(test)]
+        self.mark(s, r(x, baseline - size, 1.0, size));
         self.text.draw(&mut self.cv, s, x * k, baseline * k, size * k, w, c) / k
     }
     pub fn label_fit(&mut self, s: &str, x: f32, baseline: f32, size: f32, w: Weight, c: Color, max: f32) -> f32 {
@@ -279,29 +363,100 @@ impl Ui {
     }
     pub fn icon(&mut self, name: &str, filled: bool, x: f32, y: f32, size: f32, c: Color) {
         let k = self.s;
+        #[cfg(test)]
+        self.mark(&format!("#{name}"), r(x, y, size, size));
         self.text.icon(&mut self.cv, name, filled, x * k, y * k, size * k, c);
     }
     pub fn image(&mut self, i: &Image, a: R, rad: f32) {
         self.cv.image(i, a.scaled(self.s), rad * self.s);
     }
 
+    /// Square with a colour gradient and a white icon.
+    pub fn tile(&mut self, icon: &str, color: usize, a: R) {
+        if !self.visible(a) {
+            return;
+        }
+        let [from, to] = TILES[color % TILES.len()];
+        self.cv.gradient(a.scaled(self.s), a.w * 0.24 * self.s, from, to);
+        let i = a.w * 0.58;
+        self.icon(icon, true, a.x + (a.w - i) / 2.0, a.y + (a.h - i) / 2.0, i, rgb(0xffffff));
+    }
+    /// Surface that floats above the page: shadow, blurred or plain fill, thin border.
+    pub fn glass_panel(&mut self, a: R, rad: f32, shadow: bool) {
+        if shadow {
+            self.cv.shadow(a.scaled(self.s), rad * self.s, 20.0 * self.s, 7.0 * self.s, Color(0, 0, 0, if self.th.dark { 130 } else { 60 }));
+        }
+        self.glass_fill(a, rad);
+        self.stroke(a, rad, self.th.border);
+    }
+    pub fn glass_fill(&mut self, a: R, rad: f32) {
+        if self.glass {
+            self.cv.acrylic(a.scaled(self.s), rad * self.s, self.th.acrylic, (7.0 * self.s) as i32);
+        } else {
+            self.fill(a, rad, self.th.popup);
+        }
+    }
+    /// Moves a value towards `target`. A value that was not used in the last frame starts at `from`.
+    pub fn ease_from(&mut self, key: &str, from: f32, target: f32) -> f32 {
+        let (k, f) = (id(key), self.frame);
+        let v = self.anims.get(&k).map_or(from, |a| a.0);
+        let n = v + (target - v) * (1.0 - (-18.0 * self.dt).exp());
+        let n = if (n - target).abs() < 0.01 { target } else { n };
+        self.busy |= n != target;
+        self.anims.insert(k, (n, f));
+        n
+    }
+    pub fn ease(&mut self, key: &str, target: f32) -> f32 {
+        self.ease_from(key, target, target)
+    }
+
     // ---- interaction -----------------------------------------------------
+    /// Reserves an area for a layer that is drawn after the page. `None` ends the reservation.
+    pub fn set_mask(&mut self, a: Option<R>) {
+        self.mask = a;
+    }
+    fn free(&self, x: f32, y: f32) -> bool {
+        self.mask.is_none_or(|m| !m.contains(x, y))
+    }
     /// True once when `a` was tapped. Consumes the tap, so inner controls are asked first.
     pub fn tap(&mut self, a: R) -> bool {
-        let hit = self.enabled && self.click.is_some_and(|(x, y)| a.contains(x, y) && self.clip_dp().contains(x, y));
+        #[cfg(test)]
+        self.offer(a);
+        let hit = self.enabled && self.click.is_some_and(|(x, y)| a.contains(x, y) && self.free(x, y) && self.clip_dp().contains(x, y));
         if hit {
             self.click = None;
             self.busy = true;
         }
         hit
     }
+    #[cfg(test)]
+    fn offer(&mut self, a: R) {
+        let v = a.intersect(&self.clip_dp());
+        if self.enabled && v.w > 2.0 && v.h > 2.0 {
+            self.hits.push(v);
+        }
+    }
+    #[cfg(test)]
+    fn mark(&mut self, s: &str, a: R) {
+        if self.visible(a) {
+            self.marks.push((s.into(), a));
+        }
+    }
+    #[cfg(test)]
+    pub fn state(&self) -> (Option<u64>, Option<Vec<String>>, Vec<String>) {
+        (self.focus, self.popup.as_ref().map(|p| p.items.iter().map(|i| i.0.clone()).collect()), self.toasts.iter().map(|t| t.text.clone()).collect())
+    }
+    /// Whether this frame's tap lies in `a`. Leaves the tap for the control that owns the area.
+    pub fn touches(&self, a: R) -> bool {
+        self.click.is_some_and(|(x, y)| a.contains(x, y))
+    }
     pub fn held(&self, a: R) -> bool {
-        self.enabled && !self.drag && self.start.is_some_and(|(x, y)| a.contains(x, y) && self.clip_dp().contains(x, y))
+        self.enabled && !self.drag && self.start.is_some_and(|(x, y)| a.contains(x, y) && self.free(x, y) && self.clip_dp().contains(x, y))
     }
     /// Starts a scroll area; returns the content's y offset. Pair with [`Ui::end_scroll`].
     pub fn begin_scroll(&mut self, key: &str, a: R) -> f32 {
         let mut s = self.scrolls.get(&id(key)).copied().unwrap_or_default();
-        let mine = self.enabled && self.start.is_some_and(|(x, y)| a.contains(x, y));
+        let mine = self.enabled && self.start.is_some_and(|(x, y)| a.contains(x, y) && self.free(x, y));
         if mine && self.drag {
             s.off -= self.delta.1;
             s.vel = s.vel * 0.4 + -self.delta.1 / self.dt.max(0.004) * 0.6;
@@ -345,11 +500,11 @@ impl Ui {
 
     // ---- components ------------------------------------------------------
     pub fn card(&mut self, a: R) {
-        if !self.visible(a.inset(-8.0)) {
+        if !self.visible(a.inset(-6.0)) {
             return;
         }
         if !self.th.dark {
-            self.cv.shadow(a.scaled(self.s), RADIUS * self.s, 5.0 * self.s, 1.0 * self.s, Color(10, 40, 38, 16));
+            self.cv.shadow(a.scaled(self.s), RADIUS * self.s, 4.0 * self.s, 1.0 * self.s, Color(20, 40, 70, 14));
         }
         self.fill(a, RADIUS, self.th.card);
         self.stroke(a, RADIUS, self.th.border);
@@ -363,6 +518,12 @@ impl Ui {
         }
         hit
     }
+    /// Raised surface of buttons and drop-down lists.
+    fn control(&mut self, a: R, bg: Color, border: Color, edge: Color) {
+        self.fill(a, R_CTRL, bg);
+        self.stroke(a, R_CTRL, border);
+        self.fill(r(a.x + R_CTRL, a.bottom() - 1.0, a.w - 2.0 * R_CTRL, 1.0), 0.0, edge);
+    }
     pub fn button_width(&mut self, icon: &str, text: &str) -> f32 {
         self.width(text, T_BODY, Semibold) + 32.0 + if icon.is_empty() { 0.0 } else { 26.0 }
     }
@@ -375,28 +536,38 @@ impl Ui {
             return hit;
         }
         let t = self.th;
-        let (bg, fg) = match kind {
-            Kind::Primary => (Some(t.accent), t.on_accent),
-            Kind::Secondary => (Some(t.card), t.text),
-            Kind::Subtle => (None, t.accent),
-            Kind::Danger => (Some(t.card), t.bad),
-        };
         let fade = |c: Color| if on { c } else { c.a((c.3 as u32 * 110 / 255) as u8) };
-        if let Some(b) = bg {
-            self.fill(a, 6.0, fade(b));
-            if kind != Kind::Primary {
-                self.stroke(a, 6.0, t.border);
+        let fg = match kind {
+            Kind::Primary => {
+                self.control(a, fade(t.accent), Color(255, 255, 255, 20), Color(0, 0, 0, if on { 70 } else { 20 }));
+                t.on_accent
             }
-        }
+            Kind::Danger => {
+                self.control(a, fade(if t.dark { rgb(0xff99a4) } else { t.bad }), Color(255, 255, 255, 20), Color(0, 0, 0, 60));
+                if t.dark {
+                    rgb(0x3d0a10)
+                } else {
+                    rgb(0xffffff)
+                }
+            }
+            Kind::Secondary => {
+                self.control(a, if t.dark { rgb(0x34363a) } else { t.field }, t.border, t.edge);
+                t.text
+            }
+            Kind::Subtle => t.accent,
+        };
         if held {
-            self.fill(a, 6.0, if kind == Kind::Primary { Color(0, 0, 0, 40) } else { t.hover });
+            let solid = matches!(kind, Kind::Primary | Kind::Danger);
+            self.fill(a, R_CTRL, if solid { Color(255, 255, 255, 46) } else { t.hover });
         }
+        // A narrow button keeps its text rather than its icon.
+        let icon = if self.width(text, T_BODY, Semibold) + 38.0 > a.w { "" } else { icon };
         let ic = if icon.is_empty() { 0.0 } else { 26.0 };
         let shown = self.text.fit(text, T_BODY * self.s, Semibold, (a.w - ic - 12.0).max(0.0) * self.s);
         let tw = self.width(&shown, T_BODY, Semibold);
         let x = a.x + (a.w - tw - ic) / 2.0;
         if !icon.is_empty() {
-            self.icon(icon, false, x, a.y + (a.h - 20.0) / 2.0, 20.0, fade(fg));
+            self.icon(icon, kind == Kind::Primary, x, a.y + (a.h - I_S) / 2.0, I_S, fade(fg));
         }
         self.label(&shown, x + ic, a.y + a.h / 2.0 + T_BODY * 0.36, T_BODY, Semibold, fade(fg));
         hit
@@ -404,41 +575,51 @@ impl Ui {
     pub fn icon_button(&mut self, a: R, icon: &str, filled: bool, c: Color) -> bool {
         let (hit, held) = (self.tap(a), self.held(a));
         if held {
-            self.fill(a, 6.0, self.th.hover);
+            self.fill(a, R_CTRL, self.th.hover);
         }
         self.icon(icon, filled, a.x + (a.w - 20.0) / 2.0, a.y + (a.h - 20.0) / 2.0, 20.0, c);
         hit
     }
-    pub fn toggle(&mut self, x: f32, cy: f32, on: bool) {
+    /// Switch, 40 by 20 dp. `key` names it, so the knob can slide.
+    pub fn toggle(&mut self, key: &str, x: f32, cy: f32, on: bool) {
         let t = self.th;
-        let a = r(x, cy - 11.0, 42.0, 22.0);
-        if on {
-            self.fill(a, 11.0, t.accent);
-            self.fill(r(a.x + 23.0, a.y + 4.0, 14.0, 14.0), 7.0, t.on_accent);
-        } else {
-            self.stroke(a, 11.0, t.text2);
-            self.fill(r(a.x + 5.0, a.y + 5.0, 12.0, 12.0), 6.0, t.text2);
-        }
+        let v = self.ease(&format!("toggle-{key}"), on as u8 as f32);
+        let a = r(x, cy - 10.0, 40.0, 20.0);
+        self.fill(a, 10.0, if t.dark { t.field } else { rgb(0xf6f6f7) }.mix(t.accent, v));
+        self.stroke(a, 10.0, t.text2.mix(t.accent, v));
+        let d = 12.0 + 2.0 * v;
+        self.fill(r(a.x + 10.0 + 20.0 * v - d / 2.0, cy - d / 2.0, d, d), d / 2.0, t.text2.mix(t.on_accent, v));
     }
     pub fn progress(&mut self, a: R, v: f32) {
-        self.fill(a, a.h / 2.0, self.th.hover);
-        let w = (a.w * v.clamp(0.0, 1.0)).max(a.h);
+        let v = self.ease("progress", v.clamp(0.0, 1.0));
+        self.fill(a, a.h / 2.0, self.th.text2.a(60));
+        let w = (a.w * v).max(a.h);
         self.fill(r(a.x, a.y, w, a.h), a.h / 2.0, self.th.accent);
     }
+    /// Ring that turns while something is working.
     pub fn spinner(&mut self, cx: f32, cy: f32, rad: f32) {
         self.busy = true;
-        for i in 0..8 {
-            let t = i as f32 / 8.0;
-            let an = (self.time * 0.9 + t) * std::f32::consts::TAU;
-            let d = rad * 0.16;
-            self.fill(r(cx + an.cos() * rad - d, cy + an.sin() * rad - d, d * 2.0, d * 2.0), d, self.th.accent.a((40.0 + 215.0 * t) as u8));
-        }
+        let k = self.s;
+        let swing = (self.time * 2.2).sin() * 0.5 + 0.5;
+        self.cv.arc(cx * k, cy * k, rad * k, rad * 0.24 * k, self.time * 4.6, 0.6 + 3.6 * swing, self.th.accent);
     }
-    pub fn chip(&mut self, x: f32, y: f32, text: &str, c: Color) -> f32 {
-        let w = self.width(text, T_SMALL, Semibold) + 16.0;
-        self.fill(r(x, y, w, 22.0), 11.0, c.a(if self.th.dark { 46 } else { 30 }));
-        self.label(text, x + 8.0, y + 15.5, T_SMALL, Semibold, c);
+    /// Small rounded label with a status dot. Returns its width.
+    pub fn status_pill(&mut self, x: f32, y: f32, text: &str, c: Color) -> f32 {
+        let w = self.width(text, T_SMALL, Semibold) + 32.0;
+        self.fill(r(x, y, w, 24.0), 12.0, c.a(if self.th.dark { 40 } else { 26 }));
+        self.fill(r(x + 10.0, y + 8.0, 8.0, 8.0), 4.0, c);
+        self.label(text, x + 23.0, y + 16.5, T_SMALL, Semibold, c);
         w
+    }
+    /// Coloured bar with an icon and a text. Returns its height.
+    pub fn info_bar(&mut self, x: f32, y: f32, w: f32, icon: &str, c: Color, text: &str) -> f32 {
+        let h = (self.para_height(text, w - 64.0, T_BODY) + 24.0).max(46.0);
+        let a = r(x, y, w, h);
+        self.fill(a, RADIUS, self.th.card.mix(c.a(255), if self.th.dark { 0.16 } else { 0.10 }));
+        self.stroke(a, RADIUS, c.a(70));
+        self.icon(icon, true, x + 16.0, y + 13.0, 20.0, c);
+        self.para(text, x + 48.0, y + 12.0, w - 64.0, T_BODY, self.th.text);
+        h
     }
     /// Button that opens a menu. Returns the chosen index.
     pub fn menu_button(&mut self, key: &str, a: R, icon: &str, items: &[(String, bool)]) -> Option<usize> {
@@ -459,10 +640,9 @@ impl Ui {
             self.popup = Some(Popup { id: id(key), at: a, items: items.iter().enumerate().map(|(i, s)| (s.to_string(), i == sel)).collect() });
         }
         let t = self.th;
-        self.fill(a, 6.0, t.field);
-        self.stroke(a, 6.0, t.border);
+        self.control(a, if t.dark { rgb(0x34363a) } else { t.field }, t.border, t.edge);
         if held {
-            self.fill(a, 6.0, t.hover);
+            self.fill(a, R_CTRL, t.hover);
         }
         self.label_fit(items.get(sel).unwrap_or(&""), a.x + 12.0, a.y + a.h / 2.0 + 5.0, T_BODY, Regular, t.text, a.w - 40.0);
         self.icon("down", false, a.right() - 26.0, a.y + (a.h - 16.0) / 2.0, 16.0, t.text2);
@@ -478,14 +658,12 @@ impl Ui {
             w = w.max(self.width(&i.0, T_BODY, Regular) + 48.0);
         }
         let w = w.min(sw - 16.0);
-        let row = 42.0;
+        let row = 40.0;
         let h = (p.items.len() as f32 * row + 8.0).min(sh - 32.0);
         let x = (p.at.right() - w).clamp(8.0, (sw - w - 8.0).max(8.0));
         let y = if p.at.bottom() + h + 8.0 < sh { p.at.bottom() + 4.0 } else { (p.at.y - h - 4.0).max(16.0) };
         let a = r(x, y, w, h);
-        self.cv.shadow(a.scaled(self.s), RADIUS * self.s, 18.0 * self.s, 6.0 * self.s, Color(0, 0, 0, 90));
-        self.fill(a, RADIUS, t.popup);
-        self.stroke(a, RADIUS, t.border);
+        self.glass_panel(a, RADIUS, true);
         let key = format!("popup{}", p.id);
         let inner = a.inset(4.0);
         let mut cy = self.begin_scroll(&key, inner);
@@ -493,9 +671,12 @@ impl Ui {
         for (i, (s, sel)) in p.items.iter().enumerate() {
             let ir = r(inner.x, cy, inner.w, row);
             if self.held(ir) || *sel {
-                self.fill(ir.inset(1.0), 5.0, if *sel { t.soft } else { t.hover });
+                self.fill(ir.inset(1.0), R_CTRL, t.hover);
             }
-            self.label_fit(s, ir.x + 14.0, ir.y + 26.0, T_BODY, Regular, t.text, ir.w - 24.0);
+            if *sel {
+                self.fill(r(ir.x + 1.0, ir.y + row / 2.0 - 8.0, 3.0, 16.0), 1.5, t.accent);
+            }
+            self.label_fit(s, ir.x + 14.0, ir.y + 25.0, T_BODY, Regular, t.text, ir.w - 24.0);
             if self.tap(ir) {
                 self.picked = Some((p.id, i));
                 done = true;
@@ -512,6 +693,10 @@ impl Ui {
     }
     /// Single-line input. Returns true when the text changed.
     pub fn text_field(&mut self, key: &str, a: R, v: &mut String, hint: &str) -> bool {
+        self.text_input(key, a, 12.0, 12.0, v, hint)
+    }
+    /// Text field whose text keeps `lead` and `tail` dp free at its ends.
+    fn text_input(&mut self, key: &str, a: R, lead: f32, tail: f32, v: &mut String, hint: &str) -> bool {
         let i = id(key);
         if self.tap(a) {
             self.focus = Some(i);
@@ -537,19 +722,18 @@ impl Ui {
             }
         }
         let t = self.th;
-        self.fill(a, 6.0, t.field);
-        self.stroke(a, 6.0, if on { t.accent } else { t.border });
-        if on {
-            self.fill(r(a.x + 4.0, a.bottom() - 2.0, a.w - 8.0, 2.0), 1.0, t.accent);
-        }
-        self.cv.push_clip(a.inset(4.0).scaled(self.s));
+        self.fill(a, R_CTRL, t.field);
+        self.stroke(a, R_CTRL, t.border);
+        let line = self.ease(&format!("focus-{key}"), on as u8 as f32);
+        self.fill(r(a.x + 4.0, a.bottom() - 1.0 - line, a.w - 8.0, 1.0 + line), 0.5, t.text2.a(150).mix(t.accent, line));
+        self.cv.push_clip(r(a.x + lead - 6.0, a.y + 4.0, a.w - lead - tail + 12.0, a.h - 8.0).scaled(self.s));
         let base = a.y + a.h / 2.0 + 5.0;
         if v.is_empty() && !on {
-            self.label(hint, a.x + 12.0, base, T_BODY, Regular, t.text2);
+            self.label_fit(hint, a.x + lead, base, T_BODY, Regular, t.text2, a.w - lead - tail);
         } else {
             let w = self.width(v, T_BODY, Regular);
             // Long text keeps its end, where typing happens, in view.
-            let x = if on { a.x + 12.0 - (w - a.w + 28.0).max(0.0) } else { a.x + 12.0 };
+            let x = a.x + lead - if on { (w - a.w + lead + tail + 4.0).max(0.0) } else { 0.0 };
             self.label(v, x, base, T_BODY, Regular, t.text);
             if on {
                 self.busy = true;
@@ -561,10 +745,26 @@ impl Ui {
         self.cv.pop_clip();
         changed
     }
+    /// Text field for searching, with an icon and a button that empties it.
+    pub fn search_field(&mut self, key: &str, a: R, v: &mut String, hint: &str) -> bool {
+        let clear = !v.is_empty() && self.tap(r(a.right() - 42.0, a.y, 42.0, a.h));
+        if clear {
+            v.clear();
+        }
+        let t = self.th;
+        self.text_input(key, a, 42.0, 42.0, v, hint);
+        self.icon("search", false, a.x + 13.0, a.y + (a.h - I_S) / 2.0, I_S, t.text2);
+        if !v.is_empty() {
+            self.icon("close", false, a.right() - 30.0, a.y + (a.h - 16.0) / 2.0, 16.0, t.text2);
+        }
+        clear
+    }
     /// Horizontal slider with steps. Returns the new value while dragging or tapping.
     pub fn slider(&mut self, a: R, v: u32, min: u32, max: u32, step: u32) -> Option<u32> {
         let hot = r(a.x - 8.0, a.y - 6.0, a.w + 16.0, a.h + 12.0);
-        let grab = self.enabled && self.start.is_some_and(|(x, y)| hot.contains(x, y) && self.clip_dp().contains(x, y));
+        #[cfg(test)]
+        self.offer(hot);
+        let grab = self.enabled && self.start.is_some_and(|(x, y)| hot.contains(x, y) && self.free(x, y) && self.clip_dp().contains(x, y));
         let x = if grab { Some(self.ptr.0) } else { self.click.map(|c| c.0).filter(|_| self.tap(hot)) };
         if grab {
             // The slider owns this drag; the page must not scroll with it.
@@ -579,37 +779,43 @@ impl Ui {
         let t = self.th;
         self.fill(r(a.x, cy - 2.0, a.w, 4.0), 2.0, t.text2.a(90));
         self.fill(r(a.x, cy - 2.0, a.w * f, 4.0), 2.0, t.accent);
-        self.fill(r(a.x + a.w * f - 9.0, cy - 9.0, 18.0, 18.0), 9.0, t.card);
-        self.stroke(r(a.x + a.w * f - 9.0, cy - 9.0, 18.0, 18.0), 9.0, t.border);
-        self.fill(r(a.x + a.w * f - 5.0, cy - 5.0, 10.0, 10.0), 5.0, t.accent);
+        let d = 5.0 + 1.5 * self.ease("slider", grab as u8 as f32);
+        self.fill(r(a.x + a.w * f - 10.0, cy - 10.0, 20.0, 20.0), 10.0, if t.dark { rgb(0x454548) } else { rgb(0xffffff) });
+        self.stroke(r(a.x + a.w * f - 10.0, cy - 10.0, 20.0, 20.0), 10.0, t.edge);
+        self.fill(r(a.x + a.w * f - d, cy - d, d * 2.0, d * 2.0), d, t.accent);
         new.filter(|n| *n != v)
     }
-    /// Tab strip; returns the tapped tab.
-    pub fn tabs(&mut self, x: f32, y: f32, width: f32, items: &[&str], sel: usize) -> Option<usize> {
+    /// Segmented control; returns the tapped segment.
+    pub fn tabs(&mut self, key: &str, x: f32, y: f32, width: f32, items: &[&str], sel: usize) -> Option<usize> {
         let mut hit = None;
-        let mut cx = x;
         let t = self.th;
-        let natural: f32 = items.iter().map(|s| self.width(s, T_BODY, Semibold) + 24.0).sum();
-        let k = (width / natural).min(1.0);
+        let natural: Vec<f32> = items.iter().map(|s| self.width(s, T_BODY, Semibold) + 26.0).collect();
+        let sum: f32 = natural.iter().sum();
+        // Fills a phone's width and keeps its natural size on a wide page.
+        let k = ((width - 6.0) / sum).min(1.35);
+        self.fill(r(x, y, sum * k + 6.0, 40.0), RADIUS, t.inset);
+        self.stroke(r(x, y, sum * k + 6.0, 40.0), RADIUS, t.border);
+        let left = |i: usize| natural[..i].iter().sum::<f32>() * k + x + 3.0;
+        let (at, w) = (self.ease(&format!("{key}-x"), left(sel) - x), self.ease(&format!("{key}-w"), natural[sel] * k));
+        let on = r(x + at, y + 3.0, w, 34.0);
+        self.control(on, if t.dark { rgb(0x3a3c41) } else { rgb(0xffffff) }, t.border, t.border);
+        self.fill(r(on.x + w / 2.0 - 8.0, on.bottom() - 3.0, 16.0, 3.0), 1.5, t.accent);
         for (i, s) in items.iter().enumerate() {
-            let w = (self.width(s, T_BODY, Semibold) + 24.0) * k;
-            let a = r(cx, y, w, 38.0);
+            let a = r(left(i), y, natural[i] * k, 40.0);
             if self.tap(a) {
                 hit = Some(i);
             }
             let on = i == sel;
-            let label = self.text.fit(s, T_BODY * self.s, Semibold, (w - 6.0) * self.s);
+            let label = self.text.fit(s, T_BODY * self.s, Semibold, (a.w - 6.0) * self.s);
             self.label_center(&label, a, T_BODY, if on { Semibold } else { Regular }, if on { t.text } else { t.text2 });
-            if on {
-                self.fill(r(cx + w / 2.0 - 10.0, y + 34.0, 20.0, 3.0), 1.5, t.accent);
-            }
-            cx += w;
         }
         hit
     }
     /// Settings row: icon, title and description on the left. Returns the area for a control on the right.
     pub fn row(&mut self, x: f32, y: f32, w: f32, icon: &str, title: &str, sub: &str, control: f32) -> (R, f32) {
-        let stacked = control > 140.0 && w < 420.0;
+        // Small phones have no room for a title and a wide control on one line.
+        let tight = control > 90.0 && self.width(title, T_BODY, Regular) > w - control - 84.0;
+        let stacked = tight || control > 140.0 && w < 420.0;
         let tw = w - 60.0 - if stacked { 12.0 } else { control + 24.0 };
         let sh = if sub.is_empty() { 0.0 } else { self.para_height(sub, tw, T_SMALL) };
         let text_h = 20.0 + sh;
@@ -620,40 +826,71 @@ impl Ui {
             let t = self.th;
             let body = if stacked { h - 46.0 } else { h };
             let ty = y + (body - text_h) / 2.0;
-            self.icon(icon, false, x + 18.0, y + (body - 22.0) / 2.0, 22.0, t.accent);
+            self.icon(icon, false, x + 18.0, y + (body - I_M) / 2.0, I_M, t.text);
             self.label_fit(title, x + 56.0, ty + 15.0, T_BODY, Regular, t.text, tw);
             if !sub.is_empty() {
                 self.para(sub, x + 56.0, ty + 20.0, tw, T_SMALL, t.text2);
             }
         }
         let c = if stacked { r(x + 56.0, y + h - 48.0, w - 72.0, 36.0) } else { r(a.right() - control - 16.0, y + (h - 36.0) / 2.0, control, 36.0) };
-        (c, h + 6.0)
+        (c, h + GAP_ROW)
     }
     pub fn toggle_row(&mut self, x: f32, y: f32, w: f32, icon: &str, title: &str, sub: &str, v: &mut bool) -> f32 {
-        let (c, h) = self.row(x, y, w, icon, title, sub, 42.0);
-        self.toggle(c.x, c.y + c.h / 2.0, *v);
-        if self.tap(r(x, y, w, h - 6.0)) {
+        let (c, h) = self.row(x, y, w, icon, title, sub, 40.0);
+        self.toggle(title, c.x, c.y + c.h / 2.0, *v);
+        if self.tap(r(x, y, w, h - GAP_ROW)) {
             *v = !*v;
         }
         h
     }
-    /// Dimmed backdrop with a centred panel. Returns the panel's content area.
-    pub fn dialog(&mut self, title: &str, w: f32, body_h: f32) -> R {
+    /// Dimmed page with a centred window. Returns the areas for the content and for the buttons below it.
+    pub fn dialog(&mut self, title: &str, icon: Option<(&str, Color)>, w: f32, body_h: f32) -> (R, R) {
         let (sw, sh) = self.size();
         self.enabled = self.popup.is_none();
-        self.fill(r(0.0, 0.0, sw, sh), 0.0, Color(0, 0, 0, 110));
-        let w = w.min(sw - 32.0);
-        let h = (body_h + 68.0).min(sh - 32.0);
-        let a = r((sw - w) / 2.0, (sh - h) / 2.0, w, h);
-        self.cv.shadow(a.scaled(self.s), 10.0 * self.s, 24.0 * self.s, 8.0 * self.s, Color(0, 0, 0, 90));
-        self.fill(a, 10.0, self.th.popup);
-        self.stroke(a, 10.0, self.th.border);
-        self.label_fit(title, a.x + 24.0, a.y + 38.0, 19.0, Semibold, self.th.text, w - 48.0);
-        r(a.x + 24.0, a.y + 54.0, w - 48.0, h - 68.0)
+        let v = self.ease_from("dialog", 0.0, 1.0);
+        self.fill(r(0.0, 0.0, sw, sh), 0.0, Color(0, 0, 0, (if self.th.dark { 130.0 } else { 80.0 } * v) as u8));
+        let w = w.min(sw - 24.0);
+        let (top, foot) = (58.0, 70.0);
+        let h = (body_h + top + 16.0 + foot).min(sh - 24.0);
+        let a = r((sw - w) / 2.0, (sh - h) / 2.0 + (1.0 - v) * 14.0, w, h);
+        let t = self.th;
+        self.cv.shadow(a.scaled(self.s), R_OVER * self.s, 28.0 * self.s, 10.0 * self.s, Color(0, 0, 0, (90.0 * v) as u8));
+        self.fill(a, R_OVER, t.inset);
+        // Rounded at the top, straight where the button area begins.
+        self.cv.push_clip(r(a.x, a.y, w, h - foot).scaled(self.s));
+        self.fill(r(a.x, a.y, w, h - foot + 20.0), R_OVER, t.popup);
+        self.cv.pop_clip();
+        self.fill(r(a.x, a.bottom() - foot, w, 1.0), 0.0, t.border);
+        self.stroke(a, R_OVER, t.border);
+        let mut x = a.x + 24.0;
+        if let Some((i, c)) = icon {
+            self.icon(i, true, x, a.y + 21.0, 24.0, c);
+            x += 34.0;
+        }
+        self.label_fit(title, x, a.y + 40.0, T_SUB, Semibold, t.text, a.right() - 24.0 - x);
+        (r(a.x + 24.0, a.y + top, w - 48.0, h - top - foot - 16.0), r(a.x + 24.0, a.bottom() - foot + 16.0, w - 48.0, H_CTRL))
+    }
+    /// Buttons of a dialog, equally wide. A single button takes the right half. Returns the tapped one.
+    pub fn dialog_buttons(&mut self, a: R, items: &[(&str, Kind, bool)]) -> Option<usize> {
+        let w = (a.w - 8.0) / 2.0;
+        let first = 2 - items.len().min(2);
+        let mut hit = None;
+        for (i, (text, kind, on)) in items.iter().enumerate() {
+            if self.button_on(r(a.x + (first + i) as f32 * (w + 8.0), a.y, w, a.h), "", text, *kind, *on) {
+                hit = Some(i);
+            }
+        }
+        hit
+    }
+    /// Paragraph that scrolls when the dialog is too small for it.
+    pub fn dialog_text(&mut self, a: R, s: &str) {
+        let y = self.begin_scroll("dialog-text", a);
+        let h = self.para(s, a.x, y, a.w - 6.0, T_BODY, self.th.text2);
+        self.end_scroll("dialog-text", a, y + h);
     }
     fn draw_toasts(&mut self) {
         let (sw, sh) = self.size();
-        let mut y = sh - 84.0;
+        let mut y = sh - self.bottom - 12.0;
         for i in (0..self.toasts.len()).rev() {
             self.toasts[i].left -= self.dt;
             let (text, ok, left) = (self.toasts[i].text.clone(), self.toasts[i].ok, self.toasts[i].left);
@@ -662,11 +899,11 @@ impl Ui {
             y -= h + 8.0;
             let a = r((sw - w) / 2.0, y, w, h);
             let t = self.th;
-            self.cv.shadow(a.scaled(self.s), RADIUS * self.s, 12.0 * self.s, 4.0 * self.s, Color(0, 0, 0, 70));
-            self.fill(a, RADIUS, t.popup);
-            self.stroke(a, RADIUS, t.border);
-            self.icon(if ok { "check" } else { "error" }, true, a.x + 16.0, a.y + 12.0, 20.0, if ok { t.ok } else { t.bad });
-            self.para(&text, a.x + 46.0, a.y + 11.0, w - 60.0, T_BODY, t.text);
+            let c = if ok { t.ok } else { t.bad };
+            self.glass_panel(a, RADIUS, true);
+            self.fill(r(a.x + 5.0, a.y + 10.0, 3.0, h - 20.0), 1.5, c);
+            self.icon(if ok { "check" } else { "error" }, true, a.x + 18.0, a.y + 12.0, 20.0, c);
+            self.para(&text, a.x + 48.0, a.y + 11.0, w - 62.0, T_BODY, t.text);
             if left <= 0.0 {
                 self.toasts.remove(i);
             }

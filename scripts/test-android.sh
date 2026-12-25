@@ -28,26 +28,38 @@ for i in $(seq 60); do [ "$(s 'getprop sys.boot_completed' 2>/dev/null)" = 1 ] &
 echo "Android $(s 'getprop ro.build.version.release') $(s 'getprop ro.product.cpu.abilist')"; s 'settings put secure immersive_mode_confirmations confirmed'
 
 if [ -n "$old" ]; then
-  install "$old"; open; tap 316 808 0; until_ 120 "len(s['activity'])>0"; stop
+  install "$old"; open; tap ${OLD_SETUP:-316 808} 0; until_ 120 "len(s['activity'])>0"; stop
   s "echo keep > $F/envs/main/prefix/drive_c/mine.txt; mkdir -p $F/shared; echo keep > $F/shared/mine.txt"
-  install "$apk"; open; tap 970 2120 2; tap 321 1295 3; tap ${TEST_BUTTON:-400 1770} 0; until_ 120 "s.get('start_check') is not None"; shot updated
+  install "$apk"; open; tap 970 2120 2; tap 856 1805 3; tap ${TEST_BUTTON:-400 1704} 0; until_ 120 "s.get('start_check') is not None"; shot updated
   check "update keeps files, environment and settings" "keep keep 1" "$(s "cat $F/envs/main/prefix/drive_c/mine.txt $F/shared/mine.txt" | tr '\n' ' ')$(state "len(s['envs'])")"
   check "an existing installation gets the Wine correction" "ebe29090" "$(s "sync; xxd -s 0x75d0 -l 4 -p $F/rootfs/opt/wine/lib/wine/x86_64-unix/winealsa.so")"
   stop; s 'pm uninstall com.winosapp >/dev/null'
 fi
-install "$apk"; open; shot first; tap 316 808 0; until_ 300 "s.get('start_check') is not None or not s['activity'][0]['ok']"; sleep 2; shot setup
+install "$apk"; open; shot first; tap 330 1291 0; until_ 300 "s.get('start_check') is not None or not s['activity'][0]['ok']"; sleep 2; shot setup
 check "setup opens a real Windows program" "True" "$(state "s['start_check']['ok']")"; state "s['start_check']['text']"
+
+# Every section in both themes. The app must stay the same process.
+pid="$(s 'pidof com.winosapp')"
+for night in no yes; do
+  s "cmd uimode night $night >/dev/null"; sleep 2
+  tap 110 2120; shot "home-$night"; tap 324 2120; shot "apps-$night"; tap 540 2120; shot "add-$night"; tap 757 2120; shot "files-$night"
+  tap 970 2120; shot "more-$night"; tap 222 1805; shot "runtime-$night"; s 'input swipe 540 1600 540 300 300'; sleep 1; shot "runtime2-$night"
+  tap 970 2120; tap 538 1805; shot "settings-$night"; tap 540 780; shot "graphics-$night"; s 'input keyevent 4'; sleep 1; tap 540 1700; shot "about-$night"; s 'input keyevent 4'; sleep 1
+  tap 970 2120; tap 856 1805; shot "diagnostics-$night"; s 'input swipe 540 1600 540 300 300'; sleep 1
+done
+s 'cmd uimode night no >/dev/null'; sleep 1
+check "every section opens in light and dark" "$pid" "$(s 'pidof com.winosapp')"
 
 # From here every guest process runs under Android's own list of allowed system calls.
 sed 's/.*/#ifdef __NR_&\n__NR_&,\n#endif/' tests/android/allowed.txt > "$tmp/allowed.h"
 gcc -static -nostdlib -ffreestanding -fno-stack-protector -mno-outline-atomics -O1 -DDENY=SECCOMP_RET_KILL_PROCESS -I"$tmp" -o "$tmp/filter" tests/android/filter.c || exit 1
 stop; sudo docker cp -q "$tmp/filter" droid:/data/local/tmp/filter
 s "cd $bin; u=\$(stat -c %u box64); mv box64 box64.real; cp /data/local/tmp/filter box64; chown \$u:\$u box64; chmod 700 box64"
-sudo dmesg -C; t="$(state "s['start_check']['time']")"; open; tap 970 2120 2; tap 321 1295 3; shot diagnostics
-tap ${TEST_BUTTON:-400 1770} 0; until_ 120 "s['start_check']['time']!=$t"; sleep 2; shot retest
+sudo dmesg -C; t="$(state "s['start_check']['time']")"; open; tap 970 2120 2; tap 856 1805 3; shot diagnostics
+tap ${TEST_BUTTON:-400 1704} 0; until_ 120 "s['start_check']['time']!=$t"; sleep 2; shot retest
 check "Windows starts under Android's system-call filter" "True True" "$(state "s['start_check']['ok'], s['start_check']['time']!=$t" | tr -d '(),')"
 pick() { stop; s 'rm -f /sdcard/Download/*; mkdir -p /sdcard/Download'; sudo docker cp -q "$w/$1" droid:/data/local/tmp/p.exe; s "cp /data/local/tmp/p.exe /sdcard/Download/$1"
-  open; tap 540 2120; tap 540 668 4; tap 76 132 2; tap 272 604 4; tap 295 906 4; tap 270 1840 "$2"; shot "$1"; }
+  open; tap 540 2120; tap 540 705 4; tap 76 132 2; tap 272 604 4; tap 295 906 4; tap 270 1813 "$2"; shot "$1"; }
 running() { s 'ps -A -o NAME' | grep -c "^$1"; }
 for p in test64.exe test32.exe audiocaps64.exe ${EXTRA_PROGRAMS:-}; do pick $p 20; check "$p from Downloads opens and stays open" "1 True" "$(running $p) $(state "s['activity'][0]['text'].startswith('Started')")"; done
 pick missingdll.exe 15; check "a missing library is named" "True" "$(state "'nothere.dll is missing' in s['activity'][0]['text']")"

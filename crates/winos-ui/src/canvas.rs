@@ -69,6 +69,22 @@ fn over(d: &mut [u8; 4], c: Color, cover: u32) {
     *d = [f(c.0, d[0]), f(c.1, d[1]), f(c.2, d[2]), (a + (d[3] as u32 * inv + 127) / 255).min(255) as u8];
 }
 
+/// The same as `over` for a run of pixels with one colour and coverage.
+fn over_run(run: &mut [[u8; 4]], c: Color, cover: u32) {
+    let a = c.3 as u32 * cover / 255;
+    match a {
+        0 => {}
+        255 => run.fill([c.0, c.1, c.2, 255]),
+        _ => {
+            let (inv, s) = (255 - a, [c.0 as u32 * a, c.1 as u32 * a, c.2 as u32 * a]);
+            for d in run {
+                let f = |k: usize| ((s[k] + d[k] as u32 * inv + 127) / 255) as u8;
+                *d = [f(0), f(1), f(2), (a + (d[3] as u32 * inv + 127) / 255).min(255) as u8];
+            }
+        }
+    }
+}
+
 impl Canvas {
     pub fn new(w: i32, h: i32) -> Self {
         let (w, h) = (w.max(1), h.max(1));
@@ -95,6 +111,10 @@ impl Canvas {
     /// Pixel bounds of `a` within the clip.
     fn span(&self, a: R) -> (i32, i32, i32, i32) {
         let c = a.intersect(&self.clip());
+        // An empty area at a fractional position would otherwise round to one row or column.
+        if c.w <= 0.0 || c.h <= 0.0 {
+            return (0, 0, 0, 0);
+        }
         (c.x.floor() as i32, c.y.floor() as i32, (c.right().ceil() as i32).min(self.w), (c.bottom().ceil() as i32).min(self.h))
     }
     fn row(&mut self, y: i32, x0: i32, x1: i32) -> &mut [[u8; 4]] {
@@ -105,35 +125,39 @@ impl Canvas {
     fn dist(a: &R, rad: f32, x: f32, y: f32) -> f32 {
         let (cx, cy) = a.center();
         let (qx, qy) = ((x - cx).abs() - a.w / 2.0 + rad, (y - cy).abs() - a.h / 2.0 + rad);
-        qx.max(0.0).hypot(qy.max(0.0)) + qx.max(qy).min(0.0) - rad
+        let (ox, oy) = (qx.max(0.0), qy.max(0.0));
+        (ox * ox + oy * oy).sqrt() + qx.max(qy).min(0.0) - rad
+    }
+    /// Columns of `x0..x1` at least `side` away from the left and right edges of `a`. A row that
+    /// is nearer than that to the top or bottom edge has one distance for all of them.
+    fn flat(a: &R, side: f32, x0: i32, x1: i32) -> (i32, i32) {
+        let from = ((a.x + side).ceil() as i32).clamp(x0, x1);
+        (from, ((a.right() - side).floor() as i32).clamp(from, x1))
     }
     pub fn fill(&mut self, a: R, rad: f32, c: Color) {
-        let rad = rad.min(a.w / 2.0).min(a.h / 2.0);
-        // Opaque interiors are written directly; only the rim needs blending.
-        let edge = rad.max(1.0).ceil();
-        let inner = r((a.x + 1.0).ceil(), (a.y + edge).ceil(), 0.0, 0.0);
-        let (ir, ib) = ((a.right() - 1.0).floor(), (a.bottom() - edge).floor());
-        if c.3 == 255 && ir - inner.x > 8.0 && ib - inner.y > 2.0 {
-            let core = r(inner.x, inner.y, ir - inner.x, ib - inner.y);
-            let (x0, y0, x1, y1) = self.span(core);
-            if x0 < x1 {
-                for y in y0..y1 {
-                    self.row(y, x0, x1).fill([c.0, c.1, c.2, 255]);
-                }
-            }
-            for part in [
-                r(a.x, a.y, a.w, core.y - a.y),
-                r(a.x, core.bottom(), a.w, a.bottom() - core.bottom()),
-                r(a.x, core.y, core.x - a.x, core.h),
-                r(core.right(), core.y, a.right() - core.right(), core.h),
-            ] {
-                self.push_clip(part);
-                self.paint(a, rad, |_, _| c);
-                self.pop_clip();
-            }
+        if a.w <= 0.0 || a.h <= 0.0 {
             return;
         }
-        self.paint(a, rad, |_, _| c)
+        let rad = rad.min(a.w / 2.0).min(a.h / 2.0);
+        let (x0, y0, x1, y1) = self.span(a);
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        let cover = |x: f32, y: f32| ((0.5 - Self::dist(&a, rad, x, y)).clamp(0.0, 1.0) * 255.0) as u32;
+        for y in y0..y1 {
+            let fy = y as f32 + 0.5;
+            // Rows between the corners are solid up to the last pixel.
+            let inner = fy > a.y + rad.max(1.0) && fy < a.bottom() - rad.max(1.0);
+            let (f0, f1) = Self::flat(&a, if inner { 1.0 } else { rad.max(1.0) }, x0, x1);
+            let row = self.row(y, x0, x1);
+            if f0 < f1 {
+                let v = if inner { 255 } else { cover(a.x + a.w / 2.0, fy) };
+                over_run(&mut row[(f0 - x0) as usize..(f1 - x0) as usize], c, v);
+            }
+            for x in (x0..f0).chain(f1..x1) {
+                over(&mut row[(x - x0) as usize], c, cover(x as f32 + 0.5, fy));
+            }
+        }
     }
     pub fn gradient(&mut self, a: R, rad: f32, from: Color, to: Color) {
         self.paint(a, rad, |x, y| from.mix(to, ((x - a.x) / a.w * 0.5 + (y - a.y) / a.h * 0.5).clamp(0.0, 1.0)))
@@ -158,33 +182,138 @@ impl Canvas {
                 let solid = inner && x >= ix0 && x < ix1;
                 let cover = if solid { 255 } else { ((0.5 - Self::dist(&a, rad, fx, fy)).clamp(0.0, 1.0) * 255.0) as u32 };
                 if cover > 0 {
-                    over(d, c(fx, fy), cover);
+                    let c = c(fx, fy);
+                    if cover == 255 && c.3 == 255 {
+                        *d = [c.0, c.1, c.2, 255];
+                        continue;
+                    }
+                    over(d, c, cover);
                 }
             }
         }
     }
     pub fn stroke(&mut self, a: R, rad: f32, width: f32, c: Color) {
         let (x0, y0, x1, y1) = self.span(a);
+        if x0 >= x1 {
+            return;
+        }
         let rad = rad.min(a.w / 2.0).min(a.h / 2.0);
-        let edge = (width + rad).ceil() as i32 + 1;
+        let edge = width + rad + 2.0;
+        let cover = |x: f32, y: f32| {
+            let d = Self::dist(&a, rad, x, y);
+            ((0.5 - d).clamp(0.0, 1.0) * (d + width + 0.5).clamp(0.0, 1.0) * 255.0) as u32
+        };
         for y in y0..y1 {
-            let mid = (y as f32) > a.y + edge as f32 && (y as f32) < a.bottom() - edge as f32;
-            let mut x = x0;
-            while x < x1 {
-                // Rows between the corners only touch the two sides.
-                if mid && x == (a.x.floor() as i32 + edge).max(x0) {
-                    x = x.max(a.right().floor() as i32 - edge);
-                    if x >= x1 {
-                        break;
+            let fy = y as f32 + 0.5;
+            let (f0, f1) = Self::flat(&a, edge, x0, x1);
+            let row = self.row(y, x0, x1);
+            // Between the corners only the two sides are touched.
+            if f0 < f1 && (fy < a.y + edge || fy > a.bottom() - edge) {
+                over_run(&mut row[(f0 - x0) as usize..(f1 - x0) as usize], c, cover(a.x + a.w / 2.0, fy));
+            }
+            for x in (x0..f0).chain(f1..x1) {
+                over(&mut row[(x - x0) as usize], c, cover(x as f32 + 0.5, fy));
+            }
+        }
+    }
+    /// Backdrop of the main window: a slow vertical colour change, one colour per row.
+    pub fn backdrop(&mut self, from: Color, to: Color, reach: f32) {
+        let (w, end) = (self.w as usize, (self.h as f32 * reach).max(1.0));
+        for (y, row) in self.px.chunks_exact_mut(w).enumerate() {
+            let c = from.mix(to, (y as f32 / end).min(1.0));
+            row.fill([c.0, c.1, c.2, 255]);
+        }
+        self.clip.truncate(1);
+    }
+    /// Frosted glass: what is already drawn below `a`, blurred and tinted. The blur works on a small
+    /// copy of the area, so it costs about as much as an ordinary translucent fill.
+    pub fn acrylic(&mut self, a: R, rad: f32, tint: Color, cell: i32) {
+        let (x0, y0, x1, y1) = self.span(a);
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        let cell = cell.max(2);
+        let (gw, gh) = (((x1 - x0) / cell + 2) as usize, ((y1 - y0) / cell + 2) as usize);
+        let mut g = vec![[0i32; 3]; gw * gh];
+        let tap = (cell / 4).max(1) as usize;
+        for (i, c) in g.iter_mut().enumerate() {
+            let (cx, cy) = (x0 + (i % gw) as i32 * cell - cell / 2, y0 + (i / gw) as i32 * cell - cell / 2);
+            let (mut sum, mut n) = ([0i32; 3], 0);
+            for y in (cy..cy + cell).step_by(tap) {
+                for x in (cx..cx + cell).step_by(tap) {
+                    let p = self.px[(y.clamp(y0, y1 - 1) * self.w + x.clamp(x0, x1 - 1)) as usize];
+                    (0..3).for_each(|k| sum[k] += p[k] as i32);
+                    n += 1;
+                }
+            }
+            *c = sum.map(|v| v * 16 / n);
+        }
+        for _ in 0..2 {
+            for (step, len, lines) in [(1, gw, gh), (gw, gh, gw)] {
+                let other = if step == 1 { gw } else { 1 };
+                for l in 0..lines {
+                    let at = |i: usize| l * other + i * step;
+                    let line: Vec<[i32; 3]> = (0..len).map(|i| g[at(i)]).collect();
+                    for i in 0..len {
+                        let mut s = [0; 3];
+                        for d in -2i32..=2 {
+                            let v = line[(i as i32 + d).clamp(0, len as i32 - 1) as usize];
+                            (0..3).for_each(|k| s[k] += v[k]);
+                        }
+                        g[at(i)] = s.map(|v| v / 5);
                     }
                 }
-                let d = Self::dist(&a, rad, x as f32 + 0.5, y as f32 + 0.5);
-                let cover = (0.5 - d).clamp(0.0, 1.0) * (d + width + 0.5).clamp(0.0, 1.0);
-                if cover > 0.0 {
-                    let o = (y * self.w + x) as usize;
-                    over(&mut self.px[o], c, (cover * 255.0) as u32);
+            }
+        }
+        let (ta, inv) = (tint.3 as i32, 255 - tint.3 as i32);
+        let t = [tint.0 as i32 * ta, tint.1 as i32 * ta, tint.2 as i32 * ta];
+        let rad = rad.min(a.w / 2.0).min(a.h / 2.0);
+        for y in y0..y1 {
+            let v = y - y0;
+            let (gy, fy) = ((v / cell) as usize, v % cell);
+            let mid: Vec<[i32; 3]> = (0..gw).map(|i| [0, 1, 2].map(|k| (g[gy * gw + i][k] * (cell - fy) + g[(gy + 1) * gw + i][k] * fy) / cell)).collect();
+            let square = y as f32 >= a.y + rad && (y as f32) < a.bottom() - rad;
+            for (u, d) in self.row(y, x0, x1).iter_mut().enumerate() {
+                let (gx, fx) = (u / cell as usize, u as i32 % cell);
+                let cover = if square { 255 } else { ((0.5 - Self::dist(&a, rad, (x0 + u as i32) as f32 + 0.5, y as f32 + 0.5)).clamp(0.0, 1.0) * 255.0) as i32 };
+                if cover == 0 {
+                    continue;
                 }
-                x += 1;
+                for k in 0..3 {
+                    let b = (mid[gx][k] * (cell - fx) + mid[gx + 1][k] * fx) / cell / 16;
+                    let c = (t[k] + b * inv) / 255;
+                    d[k] = (d[k] as i32 + (c - d[k] as i32) * cover / 255) as u8;
+                }
+                d[3] = 255;
+            }
+        }
+    }
+    /// Part of a ring from angle `from` over `len` radians, with round ends.
+    pub fn arc(&mut self, cx: f32, cy: f32, rad: f32, width: f32, from: f32, len: f32, c: Color) {
+        let tau = std::f32::consts::TAU;
+        let ends = [from, from + len].map(|a| (cx + a.cos() * rad, cy + a.sin() * rad));
+        self.paint_with(
+            r(cx - rad - width, cy - rad - width, 2.0 * (rad + width), 2.0 * (rad + width)),
+            |x, y| {
+                let (dx, dy) = (x - cx, y - cy);
+                let at = (dy.atan2(dx) - from).rem_euclid(tau);
+                let d = if at <= len { (dx.hypot(dy) - rad).abs() } else { ends.iter().map(|e| (x - e.0).hypot(y - e.1)).fold(f32::MAX, f32::min) };
+                (width / 2.0 + 0.5 - d).clamp(0.0, 1.0)
+            },
+            c,
+        )
+    }
+    fn paint_with(&mut self, a: R, cover: impl Fn(f32, f32) -> f32, c: Color) {
+        let (x0, y0, x1, y1) = self.span(a);
+        if x0 >= x1 {
+            return;
+        }
+        for y in y0..y1 {
+            for (i, d) in self.row(y, x0, x1).iter_mut().enumerate() {
+                let v = cover((x0 + i as i32) as f32 + 0.5, y as f32 + 0.5);
+                if v > 0.0 {
+                    over(d, c, (v * 255.0) as u32);
+                }
             }
         }
     }
@@ -192,22 +321,25 @@ impl Canvas {
     pub fn shadow(&mut self, a: R, rad: f32, blur: f32, dy: f32, c: Color) {
         let s = r(a.x, a.y + dy, a.w, a.h);
         let (x0, y0, x1, y1) = self.span(s.inset(-blur));
+        if x0 >= x1 {
+            return;
+        }
         // The card covers this part, so it is skipped.
         let core = r(a.x + 2.0, a.y + rad, a.w - 4.0, a.h - 2.0 * rad);
+        let cover = |x: f32, y: f32| {
+            let t = (1.0 - Self::dist(&s, rad, x, y) / blur).clamp(0.0, 1.0);
+            (t * t * 255.0) as u32
+        };
         for y in y0..y1 {
-            let mut x = x0 - 1;
-            while x + 1 < x1 {
-                x += 1;
-                let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
-                if core.contains(fx, fy) {
-                    x = (core.right() as i32).max(x);
-                    continue;
-                }
-                let t = (1.0 - Self::dist(&s, rad, fx, fy) / blur).clamp(0.0, 1.0);
-                if t > 0.0 {
-                    let o = (y * self.w + x) as usize;
-                    over(&mut self.px[o], c, (t * t * 255.0) as u32);
-                }
+            let fy = y as f32 + 0.5;
+            let hidden = fy >= core.y && fy < core.bottom();
+            let (f0, f1) = Self::flat(&s, if hidden { 2.0 } else { rad.max(1.0) }, x0, x1);
+            let row = self.row(y, x0, x1);
+            if !hidden && f0 < f1 {
+                over_run(&mut row[(f0 - x0) as usize..(f1 - x0) as usize], c, cover(s.x + s.w / 2.0, fy));
+            }
+            for x in (x0..f0).chain(f1..x1) {
+                over(&mut row[(x - x0) as usize], c, cover(x as f32 + 0.5, fy));
             }
         }
     }
@@ -329,6 +461,54 @@ mod tests {
             c.fill(a, 2.0, rgb(1));
             c.stroke(a, 2.0, 1.0, rgb(1));
             c.shadow(a, 2.0, 4.0, 1.0, rgb(1));
+        }
+    }
+    /// A glyph just outside a clip that ends between two pixels once read past its mask.
+    #[test]
+    fn nothing_is_drawn_outside_a_fractional_clip() {
+        let glyph = [255u8; 36];
+        let img = Image::from_rgba(2, 2, &[255; 16]).unwrap();
+        for clip in [r(0.0, 0.0, 40.0, 20.4), r(0.0, 20.4, 40.0, 19.6), r(20.4, 0.0, 19.6, 40.0), r(0.0, 0.0, 20.4, 40.0)] {
+            for (x, y) in [(5, 1), (5, 14), (5, 15), (5, 20), (5, 21), (5, 38), (14, 5), (15, 5), (20, 5), (21, 5), (-9, 5), (60, 60)] {
+                let mut c = Canvas::new(40, 40);
+                c.push_clip(clip);
+                let a = r(x as f32, y as f32, 6.0, 6.0);
+                c.mask(&glyph, 6, 6, x, y, rgb(1));
+                c.fill(a, 2.0, rgb(1));
+                c.gradient(a, 2.0, rgb(1), rgb(2));
+                c.stroke(a, 2.0, 1.0, rgb(1));
+                c.shadow(a, 2.0, 3.0, 1.0, rgb(1));
+                c.acrylic(a, 2.0, rgb(1).a(90), 4);
+                c.arc(a.x + 3.0, a.y + 3.0, 2.0, 1.0, 0.0, 3.0, rgb(1));
+                c.image(&img, a, 1.0);
+                for (i, p) in c.px.iter().enumerate() {
+                    let at = r((i % 40) as f32, (i / 40) as f32, 1.0, 1.0).intersect(&clip);
+                    assert!(*p == [0; 4] || at.w > 0.0 && at.h > 0.0, "{clip:?} {x} {y} pixel {i}");
+                }
+            }
+        }
+    }
+    /// Straight parts of a shape are drawn in runs. The result must equal the plain formula.
+    #[test]
+    fn runs_match_the_formula_for_every_pixel() {
+        let c = Color(200, 90, 20, 160);
+        for (a, rad) in
+            [(r(4.0, 5.0, 40.0, 30.0), 6.0), (r(3.3, 4.7, 41.2, 29.9), 8.5), (r(10.5, 10.5, 9.0, 31.0), 20.0), (r(6.0, 20.0, 30.0, 1.0), 0.0), (r(5.2, 5.2, 12.0, 12.0), 6.0)]
+        {
+            let mut got = [Canvas::new(50, 50), Canvas::new(50, 50)];
+            got[0].fill(a, rad, c);
+            got[1].stroke(a, rad, 1.5, c);
+            let rad = rad.min(a.w / 2.0).min(a.h / 2.0);
+            for i in 0..2500 {
+                let d = Canvas::dist(&a, rad, (i % 50) as f32 + 0.5, (i / 50) as f32 + 0.5);
+                let fill = (0.5 - d).clamp(0.0, 1.0);
+                for (g, cover) in got.iter().zip([fill, fill * (d + 2.0).clamp(0.0, 1.0)]) {
+                    let mut want = [0; 4];
+                    over(&mut want, c, (cover * 255.0) as u32);
+                    let near = g.px[i].iter().zip(want).all(|(a, b)| a.abs_diff(b) <= 1);
+                    assert!(near, "{a:?} {rad} pixel {i}: {:?} {want:?}", g.px[i]);
+                }
+            }
         }
     }
 }

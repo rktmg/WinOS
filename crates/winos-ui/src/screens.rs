@@ -1,5 +1,5 @@
 //! The seven sections and the app details page. Each draws at `(x, y)` and returns its bottom edge.
-use crate::app::{letter_icon, logo, Act, App, Dialog, HostCmd, Page, Pick};
+use crate::app::{letter_icon, logo, Act, App, Dialog, HostCmd, Page, Pick, NAV};
 use crate::canvas::*;
 use crate::text::Weight::{Regular, Semibold};
 use crate::ui::*;
@@ -34,13 +34,36 @@ fn at<T: PartialEq>(all: &[T], v: &T) -> usize {
     all.iter().position(|x| x == v).unwrap_or(0)
 }
 fn head(ui: &mut Ui, x: f32, y: f32, w: f32, s: &str) -> f32 {
-    ui.label_fit(s, x, y + 26.0, T_TITLE, Semibold, ui.th.text, w);
+    ui.label_fit(s, x, y + 27.0, T_TITLE, Semibold, ui.th.text, w);
     y + 46.0
 }
 fn group(ui: &mut Ui, x: f32, y: f32, s: &str) -> f32 {
-    ui.label(s, x, y + 18.0, T_BODY, Semibold, ui.th.text);
+    ui.label(s, x + 2.0, y + 18.0, T_BODY, Semibold, ui.th.text);
     y + 30.0
 }
+/// Windows tools that WinOS can open.
+const TOOLS: [(&str, usize, &str, &[&str]); 7] = [
+    ("wrench", 3, "Uninstall programs", &["uninstaller"]),
+    ("settings", 6, "Wine settings", &["winecfg"]),
+    ("list", 1, "Registry editor", &["regedit"]),
+    ("folder", 7, "File explorer", &["winefile"]),
+    ("pulse", 4, "Task manager", &["taskmgr"]),
+    ("doc", 0, "Notepad", &["notepad"]),
+    ("window", 6, "Command prompt", &["wineconsole", "cmd"]),
+];
+/// Settings categories: icon, tile colour, name, content.
+const SECTIONS: [(&str, usize, &str, &str); 10] = [
+    ("brush", 5, "Appearance", "Theme, list or grid"),
+    ("apps", 0, "Applications", "Sorting, screen stays on"),
+    ("runtime", 2, "Runtime", "Wine, Box64, environments"),
+    ("image", 1, "Graphics", "Screen size, Direct3D"),
+    ("speaker", 3, "Audio", "Sound, delay"),
+    ("cursor", 0, "Input", "Touch, pointer, controls"),
+    ("storage", 7, "Storage", "Temporary files, backups"),
+    ("speed", 4, "Performance", "CPU preset, synchronization"),
+    ("tune", 6, "Advanced", "Log, variables, DLL overrides"),
+    ("info", 2, "About WinOS", "Version, licenses"),
+];
 
 impl App {
     // ---- Home ------------------------------------------------------------
@@ -48,102 +71,229 @@ impl App {
         let t = ui.th;
         let snap = self.snap.clone();
         logo(ui, r(x, y, 40.0, 40.0));
-        ui.label("WinOS", x + 54.0, y + 19.0, 21.0, Semibold, t.text);
-        ui.label_fit("Windows apps on your phone", x + 54.0, y + 38.0, T_SMALL + 0.5, Regular, t.text2, w - 60.0);
-        y += 62.0;
+        ui.label("WinOS", x + 52.0, y + 19.0, 21.0, Semibold, t.text);
+        ui.label_fit("Windows apps on your phone", x + 52.0, y + 37.0, T_SMALL, Regular, t.text2, w - 60.0);
+        y += 58.0;
         if !snap.ready {
             return self.setup_card(ui, x, y, w);
         }
+        let mut q = std::mem::take(&mut self.find);
+        ui.search_field("home-search", r(x, y, w, 42.0), &mut q, "Search apps, settings and tools");
+        self.find = q;
+        y += 56.0;
+        if !self.find.trim().is_empty() {
+            return self.results(ui, x, y, w);
+        }
+        // Wide pages show programs and system state side by side.
+        if w >= 660.0 {
+            let side = 300.0;
+            let left = self.home_apps(ui, x, y, w - side - GAP * 2.0, &snap);
+            let mut right = self.home_system(ui, x + w - side, y, side, &snap);
+            if !snap.state.activity.is_empty() {
+                right = group(ui, x + w - side, right + 4.0, "Recent activity");
+                right = self.activity(ui, x + w - side, right, side, 4);
+            }
+            return left.max(right);
+        }
+        y = self.home_apps(ui, x, y, w, &snap);
+        y = self.home_system(ui, x, y, w, &snap);
+        if !snap.state.activity.is_empty() {
+            y = group(ui, x, y + 4.0, "Recent activity");
+            y = self.activity(ui, x, y, w, 4);
+        }
+        y
+    }
+    /// The program used last and the library as a grid of icons.
+    fn home_apps(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32, snap: &winos_runtime::service::Snapshot) -> f32 {
+        let t = ui.th;
         let mut apps: Vec<App_> = snap.state.apps.clone();
         apps.sort_by_key(|a| std::cmp::Reverse((a.last_run, a.added)));
         if apps.is_empty() {
-            let a = r(x, y, w, 188.0);
+            let a = r(x, y, w, 204.0);
             ui.card(a);
-            ui.icon("add", false, x + w / 2.0 - 18.0, y + 24.0, 36.0, t.accent);
-            ui.label_center("Add your first Windows app", r(x + 12.0, y + 68.0, w - 24.0, 24.0), T_HEAD, Semibold, t.text);
-            ui.label_center("Pick an EXE, MSI or ZIP file from your phone", r(x + 12.0, y + 92.0, w - 24.0, 22.0), T_BODY, Regular, t.text2);
-            if ui.button(r(x + w / 2.0 - 84.0, y + 128.0, 168.0, 40.0), "folder", "Choose file", Kind::Primary) {
+            ui.tile("add", 0, r(x + w / 2.0 - 24.0, y + 22.0, 48.0, 48.0));
+            ui.label_center("Add your first Windows app", r(x + 12.0, y + 82.0, w - 24.0, 24.0), T_HEAD, Semibold, t.text);
+            ui.label_center("Pick an EXE, MSI or ZIP file from your phone", r(x + 12.0, y + 106.0, w - 24.0, 22.0), T_BODY, Regular, t.text2);
+            if ui.button(r(x + w / 2.0 - 84.0, y + 144.0, 168.0, 40.0), "folder", "Choose file", Kind::Primary) {
                 self.cmds.push(HostCmd::PickFile(Pick::Program));
             }
-            y += 204.0;
-        } else {
-            y = group(ui, x, y, "Continue");
-            // The most recent app gets the prominent spot, the rest a compact grid.
-            let a = apps[0].clone();
-            let c = r(x, y, w, 92.0);
-            let play = ui.tap(r(c.right() - 116.0, y + 26.0, 100.0, 40.0));
-            if ui.tap_card(c) {
-                self.go(Page::App(a.id.clone()));
-            }
-            self.app_icon(ui, &a.id, &a.name, r(x + 16.0, y + 16.0, 60.0, 60.0));
-            ui.label_fit(&a.name, x + 92.0, y + 42.0, T_HEAD, Semibold, t.text, w - 216.0);
-            ui.label_fit(&ago(a.last_run), x + 92.0, y + 63.0, T_SMALL, Regular, t.text2, w - 216.0);
-            ui.button(r(c.right() - 116.0, y + 26.0, 100.0, 40.0), "play", "Open", Kind::Primary);
-            if play {
-                self.launch(ui, &a.id);
-            }
-            y += 104.0;
-            let mut rest: Vec<App_> = apps.iter().skip(1).filter(|a| a.favorite).cloned().collect();
-            rest.extend(apps.iter().skip(1).filter(|a| !a.favorite).cloned());
-            rest.truncate(if w > 600.0 { 6 } else { 4 });
-            if !rest.is_empty() {
-                y = self.tiles(ui, x, y, w, &rest, true);
-            }
-            if ui.button(r(x, y, 170.0, 40.0), "add", "Add application", Kind::Secondary) {
-                self.go(Page::Add);
-            }
-            if ui.button(r(x + 182.0, y, 130.0, 40.0), "", "All apps", Kind::Subtle) {
-                self.go(Page::Apps);
-            }
-            y += 56.0;
+            return y + 218.0;
         }
-        // Status: runtime, graphics, storage.
-        let cols = if w > 640.0 { 3 } else { 1 };
-        let cw = (w - GAP * (cols - 1) as f32) / cols as f32;
+        y = group(ui, x, y, "Recently used");
+        let a = apps[0].clone();
+        let c = r(x, y, w, 88.0);
+        let main = if a.kind == AppKind::Installer { "Install" } else { "Open" };
+        let bw = ui.button_width("play", main);
+        let b = r(c.right() - bw - 16.0, y + 24.0, bw, 40.0);
+        let play = ui.tap(b);
+        if ui.tap_card(c) {
+            self.go(Page::App(a.id.clone()));
+        }
+        self.app_icon(ui, &a.id, &a.name, r(x + 16.0, y + 16.0, 56.0, 56.0));
+        ui.label_fit(&a.name, x + 86.0, y + 41.0, T_HEAD, Semibold, t.text, b.x - x - 98.0);
+        let (s, col) = self.app_status(&a, t.bad);
+        ui.label_fit(&s, x + 86.0, y + 61.0, T_SMALL, Regular, col.unwrap_or(t.text2), b.x - x - 98.0);
+        ui.button(b, "play", main, Kind::Primary);
+        if play {
+            self.launch(ui, &a.id);
+        }
+        y += 100.0;
+        // Favourites first, then the most recent.
+        apps.sort_by_key(|a| !a.favorite);
+        let link = ui.button_width("", "All apps");
+        if ui.button(r(x + w - link + 8.0, y - 4.0, link, 34.0), "", "All apps", Kind::Subtle) {
+            self.go(Page::Apps);
+        }
+        y = group(ui, x, y, "Installed");
+        let cols = ((w - 16.0) / 84.0).floor().max(3.0);
+        let rows = if w > 500.0 { 3.0 } else { 2.0 };
+        let cw = (w - 16.0) / cols;
+        let shown = apps.len().min((cols * rows) as usize - 1);
+        let used = ((shown + 1) as f32 / cols).ceil();
+        ui.card(r(x, y, w, used * 92.0 + 16.0));
+        for i in 0..=shown {
+            let c = r(x + 8.0 + (i as f32 % cols) * cw, y + 8.0 + (i as f32 / cols).floor() * 92.0, cw, 92.0);
+            let hit = ui.tap(c);
+            if ui.held(c) {
+                ui.fill(c.inset(2.0), R_CTRL, t.hover);
+            }
+            let ic = r(c.x + (cw - 46.0) / 2.0, c.y + 10.0, 46.0, 46.0);
+            let text = r(c.x + 3.0, c.y + 62.0, cw - 6.0, 16.0);
+            if let Some(a) = apps.get(i).filter(|_| i < shown) {
+                self.app_icon(ui, &a.id, &a.name, ic);
+                if a.last_error.is_some() || !self.svc.app_exists(a) {
+                    ui.fill(r(ic.right() - 9.0, ic.y - 5.0, 14.0, 14.0), 7.0, t.card);
+                    ui.fill(r(ic.right() - 7.0, ic.y - 3.0, 10.0, 10.0), 5.0, t.bad);
+                }
+                ui.label_center(&a.name, text, T_SMALL, Regular, t.text);
+                if hit {
+                    let id = a.id.clone();
+                    self.launch(ui, &id);
+                }
+            } else {
+                ui.fill(ic, 11.0, t.inset);
+                ui.stroke(ic, 11.0, t.border);
+                ui.icon("plus", false, ic.x + 12.0, ic.y + 12.0, 22.0, t.accent);
+                ui.label_center("Add", text, T_SMALL, Regular, t.text);
+                if hit {
+                    self.go(Page::Add);
+                }
+            }
+        }
+        y + used * 92.0 + 32.0
+    }
+    /// Windows support, quick access and storage.
+    fn home_system(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32, snap: &winos_runtime::service::Snapshot) -> f32 {
+        let t = ui.th;
+        y = group(ui, x, y, "Windows support");
         let missing = self.svc_missing();
-        let st = snap.storage;
+        let (text, c) = match &snap.state.start_check {
+            _ if missing > 0 => (format!("{missing} files missing"), t.bad),
+            Some(c) if c.ok => ("Ready".to_string(), t.ok),
+            Some(_) => ("Installed, but programs do not start".into(), t.bad),
+            None => ("Installed, not tested yet".into(), t.warn),
+        };
+        let a = r(x, y, w, 72.0);
+        if ui.tap_card(a) {
+            self.go(Page::Runtime);
+        }
+        ui.tile("box", 0, r(x + 16.0, y + 16.0, 40.0, 40.0));
+        ui.label_fit(&format!("Wine {}", install::WINE_VERSION), x + 70.0, y + 32.0, T_BODY, Semibold, t.text, w - 110.0);
+        ui.fill(r(x + 70.0, y + 43.0, 8.0, 8.0), 4.0, c);
+        ui.label_fit(&text, x + 84.0, y + 51.0, T_SMALL, Regular, t.text2, w - 124.0);
+        ui.icon("right", false, a.right() - 32.0, y + 28.0, 16.0, t.text2);
+        y += 72.0 + 8.0;
         let turnip = snap.device.turnip();
-        let check = self.snap.state.start_check.clone();
-        let cards = [
-            (
-                "runtime",
-                "Windows support",
-                match &check {
-                    _ if missing > 0 => format!("{missing} files missing"),
-                    Some(c) if c.ok => "Ready".to_string(),
-                    Some(_) => "Installed, but programs do not start".into(),
-                    None => "Installed, not tested yet".into(),
-                },
-                match &check {
-                    _ if missing > 0 => t.bad,
-                    Some(c) => [t.bad, t.ok][c.ok as usize],
-                    None => t.warn,
-                },
-                Page::Runtime,
-            ),
-            ("speed", "3D graphics", if turnip { "Vulkan available".into() } else { "Not available on this device".into() }, if turnip { t.ok } else { t.warn }, Page::Diagnostics),
-            (
-                "storage",
-                "Storage",
-                format!("{} used, {} free", size_text(st.runtime + st.envs + st.shared + st.backups), size_text(st.free)),
-                if st.free > 2_000_000_000 { t.ok } else { t.warn },
-                Page::Files,
-            ),
+        let st = snap.storage;
+        let quick = [
+            ("runtime", 2, "Runtime", "Wine and tools".to_string(), None, Page::Runtime),
+            ("pulse", 4, "Diagnostics", "Check this phone".into(), None, Page::Diagnostics),
+            ("speed", 1, "3D graphics", if turnip { "Vulkan available".into() } else { "Not available".into() }, Some(if turnip { t.ok } else { t.warn }), Page::Diagnostics),
+            ("storage", 7, "Storage", format!("{} free", size_text(st.free)), Some(if st.free > 2_000_000_000 { t.ok } else { t.warn }), Page::Files),
         ];
-        for (i, (icon, name, text, c, page)) in cards.into_iter().enumerate() {
-            let a = r(x + (i % cols) as f32 * (cw + GAP), y + (i / cols) as f32 * 76.0, cw, 64.0);
+        let cw = (w - 8.0) / 2.0;
+        for (i, (icon, color, name, text, dot, page)) in quick.into_iter().enumerate() {
+            let a = r(x + (i % 2) as f32 * (cw + 8.0), y + (i / 2) as f32 * 72.0, cw, 64.0);
             if ui.tap_card(a) {
                 self.go(page);
             }
-            ui.icon(icon, false, a.x + 16.0, a.y + 21.0, 22.0, t.accent);
-            ui.label_fit(name, a.x + 52.0, a.y + 27.0, T_BODY, Semibold, t.text, cw - 64.0);
-            ui.fill(r(a.x + 52.0, a.y + 40.0, 8.0, 8.0), 4.0, c);
-            ui.label_fit(&text, a.x + 66.0, a.y + 48.0, T_SMALL, Regular, t.text2, cw - 78.0);
+            ui.tile(icon, color, r(a.x + 12.0, a.y + 16.0, 32.0, 32.0));
+            ui.label_fit(name, a.x + 54.0, a.y + 28.0, T_BODY - 0.5, Semibold, t.text, cw - 62.0);
+            let mut lx = a.x + 54.0;
+            if let Some(c) = dot {
+                ui.fill(r(lx, a.y + 39.0, 7.0, 7.0), 3.5, c);
+                lx += 12.0;
+            }
+            ui.label_fit(&text, lx, a.y + 46.0, T_CAP, Regular, t.text2, a.right() - 8.0 - lx);
         }
-        y += (3usize.div_ceil(cols)) as f32 * 76.0 + 8.0;
-        if !snap.state.activity.is_empty() {
-            y = group(ui, x, y, "Recent activity");
-            y = self.activity(ui, x, y, w, 4);
+        y + 2.0 * 72.0 + 8.0
+    }
+    /// Matches of the search on the home page: programs, sections, settings and Windows tools.
+    fn results(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32) -> f32 {
+        let t = ui.th;
+        let q = self.find.trim().to_lowercase();
+        let has = |s: &str| s.to_lowercase().contains(&q);
+        let apps: Vec<App_> = self.snap.state.apps.iter().filter(|a| has(&a.name) || has(&a.publisher)).take(8).cloned().collect();
+        let mut found = !apps.is_empty();
+        let row = |ui: &mut Ui, y: f32, name: &str, sub: &str| {
+            let c = r(x, y, w, 56.0);
+            let hit = ui.tap_card(c);
+            ui.label_fit(name, x + 62.0, y + 25.0, T_BODY, Semibold, t.text, w - 110.0);
+            ui.label_fit(sub, x + 62.0, y + 43.0, T_SMALL, Regular, t.text2, w - 110.0);
+            ui.icon("right", false, c.right() - 30.0, y + 20.0, 16.0, t.text2);
+            hit
+        };
+        if found {
+            y = group(ui, x, y, "Apps");
+            for a in &apps {
+                let sub = self.app_status(a, t.bad).0;
+                if row(ui, y, &a.name, &sub) {
+                    self.go(Page::App(a.id.clone()));
+                }
+                self.app_icon(ui, &a.id, &a.name, r(x + 14.0, y + 11.0, 34.0, 34.0));
+                y += 56.0 + GAP_ROW;
+            }
+            y += 6.0;
+        }
+        let pages: Vec<_> = NAV.iter().filter(|n| n.0 != Page::Home && has(n.2)).collect();
+        let sections: Vec<usize> = (0..SECTIONS.len()).filter(|&i| has(SECTIONS[i].2) || has(SECTIONS[i].3)).collect();
+        if !pages.is_empty() || !sections.is_empty() {
+            found = true;
+            y = group(ui, x, y, "WinOS");
+            for n in pages {
+                if row(ui, y, n.2, "Section") {
+                    self.go(n.0.clone());
+                }
+                let color = [("runtime", 2), ("pulse", 4), ("settings", 6), ("folder", 7)].iter().find(|c| c.0 == n.1).map_or(0, |c| c.1);
+                ui.tile(n.1, color, r(x + 14.0, y + 11.0, 34.0, 34.0));
+                y += 56.0 + GAP_ROW;
+            }
+            for i in sections {
+                let (icon, color, name, sub) = SECTIONS[i];
+                if row(ui, y, name, &format!("Settings: {sub}")) {
+                    self.open_section(i);
+                }
+                ui.tile(icon, color, r(x + 14.0, y + 11.0, 34.0, 34.0));
+                y += 56.0 + GAP_ROW;
+            }
+            y += 6.0;
+        }
+        let tools: Vec<_> = TOOLS.iter().filter(|n| has(n.2)).collect();
+        if !tools.is_empty() {
+            found = true;
+            y = group(ui, x, y, "Windows tools");
+            for (icon, color, name, argv) in tools {
+                if row(ui, y, name, "Opens in Windows") {
+                    self.tool(ui, name, DEFAULT_ENV, argv);
+                }
+                ui.tile(icon, *color, r(x + 14.0, y + 11.0, 34.0, 34.0));
+                y += 56.0 + GAP_ROW;
+            }
+        }
+        if !found {
+            ui.icon("search", false, x + w / 2.0 - 16.0, y + 34.0, 32.0, t.text2);
+            ui.label_center("Nothing found", r(x, y + 78.0, w, 24.0), T_HEAD, Semibold, t.text2);
+            y += 120.0;
         }
         y
     }
@@ -152,16 +302,19 @@ impl App {
     }
     fn activity(&mut self, ui: &mut Ui, x: f32, y: f32, w: f32, n: usize) -> f32 {
         let l: Vec<_> = self.snap.state.activity.iter().take(n).cloned().collect();
-        let h = l.len() as f32 * 40.0 + 8.0;
+        let h = l.len() as f32 * 42.0;
         ui.card(r(x, y, w, h));
         let t = ui.th;
         for (i, a) in l.iter().enumerate() {
-            let ly = y + 4.0 + i as f32 * 40.0;
-            ui.icon(if a.ok { "check" } else { "error" }, false, x + 16.0, ly + 11.0, 18.0, if a.ok { t.ok } else { t.bad });
+            let ly = y + i as f32 * 42.0;
+            if i > 0 {
+                ui.fill(r(x + 48.0, ly, w - 48.0, 1.0), 0.0, t.border);
+            }
+            ui.icon(if a.ok { "check" } else { "error" }, true, x + 16.0, ly + 12.0, I_S, if a.ok { t.ok } else { t.bad });
             let when = ago(a.time);
-            let ww = ui.width(&when, T_SMALL, Regular);
-            ui.label(&when, x + w - 16.0 - ww, ly + 25.0, T_SMALL, Regular, t.text2);
-            ui.label_fit(&a.text, x + 46.0, ly + 25.0, T_BODY - 0.5, Regular, t.text, w - 78.0 - ww);
+            let ww = ui.width(&when, T_CAP, Regular);
+            ui.label(&when, x + w - 14.0 - ww, ly + 25.0, T_CAP, Regular, t.text2);
+            ui.label_fit(&a.text, x + 48.0, ly + 26.0, T_BODY - 0.5, Regular, t.text, w - 74.0 - ww);
         }
         y + h
     }
@@ -169,17 +322,37 @@ impl App {
         let t = ui.th;
         let text = "WinOS needs to unpack Wine, Box64 and the system libraries once. They are included in the app, so no download is needed. This uses about 750 MB.";
         let arm = self.snap.device.arch == "aarch64" || cfg!(not(target_os = "android"));
+        let w = w.min(560.0);
         let th = ui.para_height(text, w - 48.0, T_BODY);
-        let h = th + if arm { 168.0 } else { 200.0 };
+        let steps = ["Unpack the Windows files", "Prepare drive C:", "Open a test program"];
+        let art = 112.0;
+        let warn = if arm { 0.0 } else { 74.0 };
+        let h = art + 60.0 + th + steps.len() as f32 * 30.0 + 86.0 + warn;
         ui.card(r(x, y, w, h));
-        ui.icon("box", false, x + 24.0, y + 24.0, 30.0, t.accent);
-        ui.label("Set up Windows support", x + 24.0, y + 82.0, 19.0, Semibold, t.text);
-        let py = y + 94.0;
-        ui.para(text, x + 24.0, py, w - 48.0, T_BODY, t.text2);
-        if !arm {
-            ui.para("This device is not 64-bit ARM, so Windows apps cannot run on it.", x + 24.0, py + th + 6.0, w - 48.0, T_BODY, t.bad);
+        // Header artwork: overlapping window shapes on a colour change.
+        let top = r(x, y, w, art);
+        ui.cv.push_clip(top.scaled(ui.s));
+        ui.cv.gradient(r(x, y, w, art + 20.0).scaled(ui.s), RADIUS * ui.s, rgb(0x2aa6cf), rgb(0x0b4d9c));
+        for (dx, dy, k, a) in [(0.66, 0.42, 1.25, 26), (0.80, 0.10, 1.0, 34), (0.52, 0.72, 0.8, 26)] {
+            let p = r(x + w * dx, y + art * dy, 112.0 * k, 78.0 * k);
+            ui.fill(p, 10.0, Color(255, 255, 255, a));
+            ui.fill(r(p.x, p.y + 14.0 * k, p.w, 1.0), 0.0, Color(255, 255, 255, 50));
         }
-        if ui.button_on(r(x + 24.0, y + h - 60.0, 150.0, 42.0), "download", "Set up now", Kind::Primary, arm) {
+        ui.cv.pop_clip();
+        logo(ui, r(x + 24.0, y + 30.0, 52.0, 52.0));
+        ui.label("Set up Windows support", x + 24.0, y + art + 38.0, T_SUB, Semibold, t.text);
+        let mut cy = y + art + 48.0;
+        cy += ui.para(text, x + 24.0, cy, w - 48.0, T_BODY, t.text2) + 14.0;
+        for (i, s) in steps.iter().enumerate() {
+            ui.fill(r(x + 24.0, cy, 22.0, 22.0), 11.0, t.soft);
+            ui.label_center(&(i + 1).to_string(), r(x + 24.0, cy, 22.0, 22.0), T_SMALL, Semibold, t.accent);
+            ui.label_fit(s, x + 56.0, cy + 16.0, T_BODY, Regular, t.text, w - 80.0);
+            cy += 30.0;
+        }
+        if !arm {
+            ui.info_bar(x + 24.0, cy + 4.0, w - 48.0, "error", t.bad, "This device is not 64-bit ARM, so Windows apps cannot run on it.");
+        }
+        if ui.button_on(r(x + 24.0, y + h - 60.0, 160.0, 40.0), "download", "Set up now", Kind::Primary, arm) {
             let r = self.svc.install_runtime();
             self.check(ui, r);
         }
@@ -187,38 +360,60 @@ impl App {
     }
 
     // ---- Applications ----------------------------------------------------
-    /// Grid of app tiles.
-    fn tiles(&mut self, ui: &mut Ui, x: f32, y: f32, w: f32, apps: &[App_], small: bool) -> f32 {
+    /// Everything that can be done with a program, for its menu.
+    fn app_menu(&mut self, ui: &mut Ui, a: &App_, at: R) {
+        let main = if a.kind == AppKind::Installer { "Install" } else { "Open" };
+        let items: Vec<(String, bool)> = [main, "Details", "Rename", "Add to home screen", "Change icon", "Remove from library"].iter().map(|s| (s.to_string(), false)).collect();
+        match ui.menu_button(&format!("app-{}", a.id), at, "more", &items) {
+            Some(0) => self.launch(ui, &a.id),
+            Some(1) => self.go(Page::App(a.id.clone())),
+            Some(2) => self.dialog = Some(Dialog::Rename { id: a.id.clone(), name: a.name.clone() }),
+            Some(3) => self.cmds.push(HostCmd::Shortcut { id: a.id.clone(), name: a.name.clone() }),
+            Some(4) => self.cmds.push(HostCmd::PickFile(Pick::Icon(a.id.clone()))),
+            Some(5) => self.ask_remove(a),
+            _ => {}
+        }
+    }
+    fn ask_remove(&mut self, a: &App_) {
+        self.dialog = Some(Dialog::Confirm {
+            title: format!("Remove {}?", a.name),
+            body: "The app leaves your library. Its files and saved data stay in the environment. To uninstall it completely, open Runtime and use Uninstall programs first."
+                .into(),
+            yes: "Remove".into(),
+            act: Act::RemoveApp(a.id.clone()),
+        });
+    }
+    /// Grid of app cards.
+    fn tiles(&mut self, ui: &mut Ui, x: f32, y: f32, w: f32, apps: &[App_]) -> f32 {
         let t = ui.th;
-        let cols = ((w + GAP) / if small { 168.0 } else { 164.0 }).floor().max(2.0);
+        let cols = ((w + GAP) / 168.0).floor().max(2.0);
         let cw = (w - GAP * (cols - 1.0)) / cols;
-        let ch = if small { 66.0 } else { 176.0 };
+        let ch = 178.0;
         for (i, a) in apps.iter().enumerate() {
             let c = r(x + (i as f32 % cols) * (cw + GAP), y + (i as f32 / cols).floor() * (ch + GAP), cw, ch);
             if !ui.visible(c) {
                 continue;
             }
-            if small {
-                if ui.tap_card(c) {
-                    self.launch(ui, &a.id);
-                }
-                self.app_icon(ui, &a.id, &a.name, r(c.x + 12.0, c.y + 13.0, 40.0, 40.0));
-                ui.label_fit(&a.name, c.x + 62.0, c.y + 38.0, T_BODY, Regular, t.text, cw - 72.0);
-                continue;
+            let star = r(c.right() - 42.0, c.y + 4.0, 38.0, 38.0);
+            let more = r(c.right() - 48.0, c.bottom() - 48.0, 38.0, 36.0);
+            let play = r(c.x + 12.0, c.bottom() - 48.0, cw - 66.0, 36.0);
+            let (fav, go, menu) = (ui.tap(star), ui.tap(play), ui.held(more));
+            // The menu button is asked for its tap before the card, and drawn on top of it.
+            let hit = !ui.touches(more) && ui.tap(c);
+            ui.card(c);
+            if ui.held(c) && !menu {
+                ui.fill(c, RADIUS, t.hover);
             }
-            let star = r(c.right() - 38.0, c.y + 4.0, 34.0, 34.0);
-            let fav = ui.tap(star);
-            let play = r(c.x + 12.0, c.bottom() - 46.0, cw - 24.0, 34.0);
-            let go = ui.tap(play);
-            if ui.tap_card(c) {
+            if hit {
                 self.go(Page::App(a.id.clone()));
             }
-            self.app_icon(ui, &a.id, &a.name, r(c.x + 14.0, c.y + 14.0, 48.0, 48.0));
-            ui.icon("star", a.favorite, star.x + 7.0, star.y + 7.0, 20.0, if a.favorite { t.warn } else { t.text2 });
-            ui.label_fit(&a.name, c.x + 14.0, c.y + 86.0, T_BODY, Semibold, t.text, cw - 28.0);
+            self.app_icon(ui, &a.id, &a.name, r(c.x + 14.0, c.y + 14.0, 50.0, 50.0));
+            ui.icon("star", a.favorite, star.x + 9.0, star.y + 9.0, 20.0, if a.favorite { TILES[7][0] } else { t.text2 });
+            ui.label_fit(&a.name, c.x + 14.0, c.y + 88.0, T_BODY, Semibold, t.text, cw - 28.0);
             let (sub, col) = self.app_status(a, t.bad);
-            ui.label_fit(&sub, c.x + 14.0, c.y + 106.0, T_SMALL, Regular, col.unwrap_or(t.text2), cw - 28.0);
+            ui.label_fit(&sub, c.x + 14.0, c.y + 108.0, T_SMALL, Regular, col.unwrap_or(t.text2), cw - 28.0);
             ui.button(play, "play", if a.kind == AppKind::Installer { "Install" } else { "Open" }, Kind::Secondary);
+            self.app_menu(ui, a, more);
             if fav {
                 self.svc.update(|s| {
                     if let Some(a) = s.app_mut(&a.id) {
@@ -232,7 +427,9 @@ impl App {
         y + (apps.len() as f32 / cols).ceil() * (ch + GAP)
     }
     fn app_status(&self, a: &App_, bad: Color) -> (String, Option<Color>) {
-        if a.last_error.is_some() {
+        if !self.svc.app_exists(a) {
+            ("File missing".into(), Some(bad))
+        } else if a.last_error.is_some() {
             ("Last start failed".into(), Some(bad))
         } else {
             (format!("{} · {}", if a.arch.is_empty() { a.kind.label() } else { &a.arch }, ago(a.last_run)), None)
@@ -251,12 +448,11 @@ impl App {
         }
         y = head(ui, x, y, w - 96.0, "Applications");
         let mut q = std::mem::take(&mut self.search);
-        ui.text_field("search", r(x, y, w, 42.0), &mut q, "Search apps");
-        ui.icon("search", false, x + w - 32.0, y + 11.0, 20.0, t.text2);
+        ui.search_field("search", r(x, y, w, 42.0), &mut q, "Search apps");
         self.search = q;
         y += 50.0;
         let names = ["All", "Favorites", "Programs", "Installers"];
-        if let Some(i) = ui.tabs(x, y, w, &names, self.filter) {
+        if let Some(i) = ui.tabs("filter", x, y, w, &names, self.filter) {
             self.filter = i;
         }
         y += 50.0;
@@ -283,33 +479,41 @@ impl App {
         if l.is_empty() {
             let empty = self.snap.state.apps.is_empty();
             let msg = if empty { "Your library is empty" } else { "No app matches" };
-            ui.label_center(msg, r(x, y + 40.0, w, 24.0), T_HEAD, Semibold, t.text2);
-            if empty && ui.button(r(x + w / 2.0 - 92.0, y + 82.0, 184.0, 42.0), "add", "Add application", Kind::Primary) {
+            ui.icon(if empty { "apps" } else { "search" }, false, x + w / 2.0 - 18.0, y + 30.0, 36.0, t.text2);
+            ui.label_center(msg, r(x, y + 76.0, w, 24.0), T_HEAD, Semibold, t.text2);
+            if empty && ui.button(r(x + w / 2.0 - 92.0, y + 114.0, 184.0, 40.0), "add", "Add application", Kind::Primary) {
                 self.go(Page::Add);
             }
-            return y + 150.0;
+            return y + 170.0;
         }
         if !list {
-            return self.tiles(ui, x, y, w, &l, false);
+            return self.tiles(ui, x, y, w, &l);
         }
         for a in &l {
             let c = r(x, y, w, 64.0);
-            let b = r(c.right() - 104.0, y + 13.0, 92.0, 38.0);
+            let more = r(c.right() - 46.0, y + 13.0, 38.0, 38.0);
+            let b = r(more.x - 98.0, y + 14.0, 92.0, 36.0);
             let go = ui.tap(b);
-            if ui.tap_card(c) {
+            let hit = !ui.touches(more) && ui.tap(c);
+            ui.card(c);
+            if hit {
                 self.go(Page::App(a.id.clone()));
             }
             if ui.visible(c) {
-                self.app_icon(ui, &a.id, &a.name, r(x + 14.0, y + 12.0, 40.0, 40.0));
-                ui.label_fit(&a.name, x + 68.0, y + 29.0, T_BODY, Semibold, t.text, w - 190.0);
+                if ui.held(c) && !ui.held(more) {
+                    ui.fill(c, RADIUS, t.hover);
+                }
+                self.app_icon(ui, &a.id, &a.name, r(x + 12.0, y + 12.0, 40.0, 40.0));
+                ui.label_fit(&a.name, x + 64.0, y + 29.0, T_BODY, Semibold, t.text, b.x - x - 72.0);
                 let (s, col) = self.app_status(a, t.bad);
-                ui.label_fit(&s, x + 68.0, y + 48.0, T_SMALL, Regular, col.unwrap_or(t.text2), w - 190.0);
-                ui.button(b, "play", "Open", Kind::Secondary);
+                ui.label_fit(&s, x + 64.0, y + 48.0, T_SMALL, Regular, col.unwrap_or(t.text2), b.x - x - 72.0);
+                ui.button(b, "play", if a.kind == AppKind::Installer { "Install" } else { "Open" }, Kind::Secondary);
+                self.app_menu(ui, a, more);
             }
             if go {
                 self.launch(ui, &a.id);
             }
-            y += 72.0;
+            y += 64.0 + GAP_ROW;
         }
         y
     }
@@ -321,49 +525,53 @@ impl App {
             self.page = Page::Apps;
             return y;
         };
-        if ui.button(r(x - 12.0, y - 6.0, 96.0, 38.0), "back", "Back", Kind::Subtle) {
+        if ui.button(r(x - 12.0, y - 8.0, 96.0, H_CTRL), "back", "Back", Kind::Subtle) {
             self.page = Page::Apps;
         }
-        y += 42.0;
-        self.app_icon(ui, id, &a.name, r(x, y, 72.0, 72.0));
-        if ui.tap(r(x, y, 72.0, 72.0)) {
+        y += 38.0;
+        let card = r(x, y, w, 162.0);
+        ui.card(card);
+        let ic = r(x + 18.0, y + 18.0, 68.0, 68.0);
+        self.app_icon(ui, id, &a.name, ic);
+        // Badge: a tap on the icon changes it.
+        ui.fill(r(ic.right() - 17.0, ic.bottom() - 17.0, 24.0, 24.0), 12.0, t.card);
+        ui.fill(r(ic.right() - 15.0, ic.bottom() - 15.0, 20.0, 20.0), 10.0, t.soft);
+        ui.icon("edit", false, ic.right() - 11.0, ic.bottom() - 11.0, 12.0, t.accent);
+        if ui.tap(ic) {
             self.cmds.push(HostCmd::PickFile(Pick::Icon(id.into())));
         }
-        ui.label_fit(&a.name, x + 90.0, y + 30.0, 22.0, Semibold, t.text, w - 90.0);
+        ui.label_fit(&a.name, x + 104.0, y + 40.0, T_SUB + 1.0, Semibold, t.text, w - 120.0);
         let by = if a.publisher.is_empty() { a.kind.label().to_string() } else { a.publisher.clone() };
-        ui.label_fit(&format!("{by} · {}", ago(a.last_run)), x + 90.0, y + 54.0, T_SMALL + 0.5, Regular, t.text2, w - 90.0);
-        y += 90.0;
+        ui.label_fit(&format!("{by} · {}", ago(a.last_run)), x + 104.0, y + 60.0, T_SMALL, Regular, t.text2, w - 120.0);
         let exists = self.svc.app_exists(&a);
-        if ui.button_on(r(x, y, 130.0, 44.0), "play", if a.kind == AppKind::Installer { "Install" } else { "Open" }, Kind::Primary, exists) {
+        let (state, c) = if !exists {
+            ("File missing", t.bad)
+        } else if a.last_error.is_some() {
+            ("Last start failed", t.bad)
+        } else if a.last_run == 0 {
+            ("Not opened yet", t.warn)
+        } else {
+            ("Available", t.ok)
+        };
+        ui.status_pill(x + 104.0, y + 68.0, state, c);
+        let by = y + 106.0;
+        if ui.button_on(r(x + 18.0, by, 130.0, 40.0), "play", if a.kind == AppKind::Installer { "Install" } else { "Open" }, Kind::Primary, exists) {
             self.launch(ui, id);
         }
-        if ui.icon_button(r(x + 142.0, y + 2.0, 40.0, 40.0), "star", a.favorite, if a.favorite { t.warn } else { t.text }) {
+        if ui.icon_button(r(x + 158.0, by, 40.0, 40.0), "star", a.favorite, if a.favorite { TILES[7][0] } else { t.text }) {
             self.edit(id, |a| a.favorite = !a.favorite);
         }
         let items: Vec<(String, bool)> = ["Add to home screen", "Change icon", "Remove from library"].iter().map(|s| (s.to_string(), false)).collect();
-        match ui.menu_button("app-more", r(x + 186.0, y + 2.0, 40.0, 40.0), "more", &items) {
+        match ui.menu_button("app-more", r(x + 202.0, by, 40.0, 40.0), "more", &items) {
             Some(0) => self.cmds.push(HostCmd::Shortcut { id: id.into(), name: a.name.clone() }),
             Some(1) => self.cmds.push(HostCmd::PickFile(Pick::Icon(id.into()))),
-            Some(2) => {
-                self.dialog = Some(Dialog::Confirm {
-                    title: format!("Remove {}?", a.name),
-                    body:
-                        "The app leaves your library. Its files and saved data stay in the environment. To uninstall it completely, open Runtime and use Uninstall programs first."
-                            .into(),
-                    yes: "Remove".into(),
-                    act: Act::RemoveApp(id.into()),
-                })
-            }
+            Some(2) => self.ask_remove(&a),
             _ => {}
         }
-        y += 60.0;
+        y += card.h + GAP;
         let note = if !exists { Some("The program file is missing. It may have been moved, deleted or uninstalled.".to_string()) } else { a.last_error.clone() };
         if let Some(n) = note {
-            let h = ui.para_height(&n, w - 64.0, T_BODY) + 24.0;
-            ui.fill(r(x, y, w, h), RADIUS, t.bad.a(28));
-            ui.icon("warning", false, x + 16.0, y + 12.0, 20.0, t.bad);
-            ui.para(&n, x + 48.0, y + 11.0, w - 64.0, T_BODY, t.text);
-            y += h + 14.0;
+            y += ui.info_bar(x, y, w, "error", t.bad, &n) + GAP;
         }
         y = group(ui, x, y, "Program");
         let mut name = a.name.clone();
@@ -463,7 +671,7 @@ impl App {
             y += h;
             let map = if dll { &mut c.dll_overrides } else { &mut c.env };
             for (k, v) in map.clone() {
-                let a = r(x + 20.0, y, w - 20.0, 44.0);
+                let a = r(x + 20.0, y, w - 20.0, 46.0);
                 ui.card(a);
                 let del = ui.icon_button(r(a.right() - 42.0, y + 3.0, 38.0, 38.0), "delete", false, t.text2);
                 if ui.tap(a) {
@@ -473,7 +681,7 @@ impl App {
                 if del {
                     map.remove(&k);
                 }
-                y += 50.0;
+                y += 46.0 + GAP_ROW;
             }
         }
         y
@@ -494,15 +702,16 @@ impl App {
             }
             return y;
         }
-        let a = r(x, y, w, 196.0);
-        ui.card(a);
-        ui.icon("download", false, x + w / 2.0 - 20.0, y + 26.0, 40.0, t.accent);
-        ui.label_center("Choose a Windows program", r(x + 12.0, y + 76.0, w - 24.0, 24.0), T_HEAD, Semibold, t.text);
-        ui.label_center("EXE, MSI, BAT, or a ZIP with a portable program", r(x + 12.0, y + 100.0, w - 24.0, 22.0), T_BODY, Regular, t.text2);
-        if ui.button(r(x + w / 2.0 - 84.0, y + 136.0, 168.0, 42.0), "folder", "Browse files", Kind::Primary) {
+        let a = r(x, y, w, 212.0);
+        ui.fill(a, RADIUS, t.card.mix(t.accent, 0.04));
+        ui.stroke(a, RADIUS, t.accent.a(90));
+        ui.tile("download", 0, r(x + w / 2.0 - 26.0, y + 22.0, 52.0, 52.0));
+        ui.label_center("Choose a Windows program", r(x + 12.0, y + 88.0, w - 24.0, 24.0), T_HEAD, Semibold, t.text);
+        ui.label_center("EXE, MSI, BAT, or a ZIP with a portable program", r(x + 12.0, y + 112.0, w - 24.0, 22.0), T_BODY, Regular, t.text2);
+        if ui.button(r(x + w / 2.0 - 84.0, y + 150.0, 168.0, 40.0), "folder", "Browse files", Kind::Primary) {
             self.cmds.push(HostCmd::PickFile(Pick::Program));
         }
-        y += 212.0;
+        y += a.h + GAP;
         let names: Vec<&str> = envs.iter().map(|e| e.name.as_str()).collect();
         let (c, h) = ui.row(x, y, w, "box", "Environment", "Where the program is installed. Main is right for most apps", 190.0);
         if let Some(i) = ui.dropdown("add-env", c, &names, envs.iter().position(|e| e.id == self.add_env).unwrap_or(0)) {
@@ -523,10 +732,10 @@ impl App {
                     let r = self.svc.add_existing(f.clone(), &env);
                     self.check(ui, r);
                 }
-                ui.icon("window", false, x + 16.0, y + 15.0, 22.0, t.accent);
+                ui.icon("window", true, x + 16.0, y + 15.0, I_M, t.accent);
                 ui.label_fit(&f.file_name().unwrap_or_default().to_string_lossy(), x + 52.0, y + 31.0, T_BODY, Regular, t.text, w - 90.0);
                 ui.icon("add", false, c.right() - 36.0, y + 16.0, 20.0, t.text2);
-                y += 58.0;
+                y += 52.0 + GAP_ROW;
             }
         }
         y
@@ -552,11 +761,7 @@ impl App {
         ui.label_fit(&sub, x + 98.0, *y + 62.0, T_SMALL, Regular, t.text2, w - 114.0);
         *y += 104.0;
         if let Some(n) = d.warning.clone() {
-            let h = ui.para_height(&n, w - 64.0, T_BODY) + 24.0;
-            ui.fill(r(x, *y, w, h), RADIUS, t.warn.a(34));
-            ui.icon("warning", false, x + 16.0, *y + 12.0, 20.0, t.warn);
-            ui.para(&n, x + 48.0, *y + 11.0, w - 64.0, T_BODY, t.text);
-            *y += h + 12.0;
+            *y += ui.info_bar(x, *y, w, "warning", t.warn, &n) + GAP;
         }
         let (c, h) = ui.row(x, *y, w, "edit", "Name", "", 260.0);
         ui.text_field("draft-name", c, &mut d.name, "Name");
@@ -587,12 +792,13 @@ impl App {
         ui.text_field("draft-args", c, &mut d.args, "None");
         *y += h + 8.0;
         let main = if d.kind == AppKind::Installer { "Install now" } else { "Add and open" };
-        let mw = ui.button_width("play", main);
         let ok = !d.name.trim().is_empty();
-        let start = ui.button_on(r(x, *y, mw, 44.0), "play", main, Kind::Primary, ok);
-        let add = ui.button_on(r(x + mw + 10.0, *y, 104.0, 44.0), "", "Add only", Kind::Secondary, ok);
-        let cancel = ui.button(r(x + mw + 122.0, *y, 84.0, 44.0), "", "Cancel", Kind::Subtle);
-        *y += 60.0;
+        let widths = [ui.button_width("play", main), 100.0, 84.0];
+        let k = ((w - 16.0) / widths.iter().sum::<f32>()).min(1.0);
+        let start = ui.button_on(r(x, *y, widths[0] * k, 42.0), if k < 0.95 { "" } else { "play" }, main, Kind::Primary, ok);
+        let add = ui.button_on(r(x + widths[0] * k + 8.0, *y, widths[1] * k, 42.0), "", "Add only", Kind::Secondary, ok);
+        let cancel = ui.button(r(x + (widths[0] + widths[1]) * k + 16.0, *y, widths[2] * k, 42.0), "", "Cancel", Kind::Subtle);
+        *y += 58.0;
         if start || add {
             let r = self.svc.add_app(d);
             let Some(id) = self.check(ui, r) else { return false };
@@ -618,21 +824,21 @@ impl App {
         let miss = self.svc.verify_runtime();
         let dx = resolve_directx(snap.state.settings.run.directx, snap.device.turnip());
         let facts = [
-            ("window", "Wine", install::WINE_VERSION.to_string()),
-            ("runtime", "Box64", snap.state.settings.box64.clone()),
-            ("speed", "Direct3D", dx.label().to_string()),
-            ("puzzle", "Vulkan", if snap.device.turnip() { format!("Turnip {}", install::TURNIP_VERSION) } else { "No supported driver".into() }),
-            ("speaker", "Sound", if snap.state.settings.run.audio { "On".into() } else { "Off".into() }),
-            ("box", "Processor", format!("{} ({} cores)", if snap.device.arch == "aarch64" { "ARM64" } else { snap.device.arch }, snap.device.cores)),
+            ("window", 0, "Wine", install::WINE_VERSION.to_string()),
+            ("runtime", 2, "Box64", snap.state.settings.box64.clone()),
+            ("speed", 1, "Direct3D", dx.label().to_string()),
+            ("puzzle", 3, "Vulkan", if snap.device.turnip() { format!("Turnip {}", install::TURNIP_VERSION) } else { "No supported driver".into() }),
+            ("speaker", 5, "Sound", if snap.state.settings.run.audio { "On".into() } else { "Off".into() }),
+            ("box", 6, "Processor", format!("{} ({} cores)", if snap.device.arch == "aarch64" { "ARM64" } else { snap.device.arch }, snap.device.cores)),
         ];
         let cols = if w > 700.0 { 3 } else { 2 };
-        let cw = (w - GAP * (cols - 1) as f32) / cols as f32;
-        for (i, (icon, k, v)) in facts.iter().enumerate() {
-            let a = r(x + (i % cols) as f32 * (cw + GAP), y + (i / cols) as f32 * 82.0, cw, 70.0);
+        let cw = (w - 8.0 * (cols - 1) as f32) / cols as f32;
+        for (i, (icon, color, k, v)) in facts.iter().enumerate() {
+            let a = r(x + (i % cols) as f32 * (cw + 8.0), y + (i / cols) as f32 * 82.0, cw, 74.0);
             ui.card(a);
-            ui.icon(icon, false, a.x + 14.0, a.y + 14.0, 18.0, t.accent);
-            ui.label(k, a.x + 40.0, a.y + 28.0, T_SMALL, Regular, t.text2);
-            ui.label_fit(v, a.x + 14.0, a.y + 54.0, T_BODY, Semibold, t.text, cw - 24.0);
+            ui.tile(icon, *color, r(a.x + 12.0, a.y + 11.0, 26.0, 26.0));
+            ui.label(k, a.x + 48.0, a.y + 28.0, T_SMALL, Regular, t.text2);
+            ui.label_fit(v, a.x + 12.0, a.y + 58.0, T_BODY - 0.5, Semibold, t.text, cw - 20.0);
         }
         y += facts.len().div_ceil(cols) as f32 * 82.0;
         let (c, h) = if miss.is_empty() {
@@ -650,21 +856,24 @@ impl App {
         }
         y += h + 10.0;
         // Environments
-        if ui.button(r(x + w - 90.0, y - 6.0, 90.0, 36.0), "plus", "New", Kind::Subtle) {
+        if ui.button(r(x + w - 84.0, y - 6.0, 90.0, 36.0), "plus", "New", Kind::Subtle) {
             self.dialog = Some(Dialog::NewEnv(String::new()));
         }
         y = group(ui, x, y, "Environments");
         for e in &snap.state.envs {
             let n = snap.state.apps.iter().filter(|a| a.env_id == e.id).count();
-            let c = r(x, y, w, 64.0);
+            // Small phones get the drop-down list on a line of its own.
+            let narrow = w < 350.0;
+            let eh = if narrow { 110.0 } else { 64.0 };
+            let c = r(x, y, w, eh);
+            let list = if narrow { r(x + 56.0, y + 62.0, w - 72.0, 36.0) } else { r(c.right() - 208.0, y + 14.0, 148.0, 36.0) };
+            let tw = if narrow { w - 114.0 } else { w - 272.0 };
             ui.card(c);
-            ui.icon("box", false, x + 18.0, y + 21.0, 22.0, t.accent);
-            ui.label_fit(&e.name, x + 56.0, y + 29.0, T_BODY, Semibold, t.text, w - 290.0);
-            ui.label_fit(&format!("{n} app{}", if n == 1 { "" } else { "s" }), x + 56.0, y + 48.0, T_SMALL, Regular, t.text2, w - 290.0);
+            ui.icon("box", false, x + 18.0, y + 21.0, I_M, t.text);
+            ui.label_fit(&e.name, x + 56.0, y + 29.0, T_BODY, Semibold, t.text, tw);
+            ui.label_fit(&format!("{n} app{}", if n == 1 { "" } else { "s" }), x + 56.0, y + 48.0, T_SMALL, Regular, t.text2, tw);
             let key = format!("win-{}", e.id);
-            if let Some(i) =
-                ui.dropdown(&key, r(c.right() - 208.0, y + 14.0, 148.0, 36.0), &labels(WindowsVersion::ALL, WindowsVersion::label), at(WindowsVersion::ALL, &e.windows))
-            {
+            if let Some(i) = ui.dropdown(&key, list, &labels(WindowsVersion::ALL, WindowsVersion::label), at(WindowsVersion::ALL, &e.windows)) {
                 let id = e.id.clone();
                 self.svc.update(|s| {
                     s.envs.iter_mut().filter(|e| e.id == id).for_each(|e| e.windows = WindowsVersion::ALL[i]);
@@ -688,7 +897,7 @@ impl App {
                 Some(3) => self.dialog = Some(Dialog::Confirm { title: format!("Delete {}?", e.name), body: warn.into(), yes: "Delete".into(), act: Act::DeleteEnv(e.id.clone()) }),
                 _ => {}
             }
-            y += 72.0;
+            y += eh + GAP_ROW;
         }
         let (c, h) = ui.row(x, y, w, "archive", "Restore a backup", "Adds the backup as a new environment", 110.0);
         if ui.button(c, "", "Choose", Kind::Secondary) {
@@ -697,26 +906,17 @@ impl App {
         y += h + 8.0;
         // Tools
         y = group(ui, x, y, "Windows tools");
-        const TOOLS: [(&str, &str, &[&str]); 7] = [
-            ("wrench", "Uninstall programs", &["uninstaller"]),
-            ("settings", "Wine settings", &["winecfg"]),
-            ("list", "Registry editor", &["regedit"]),
-            ("folder", "File explorer", &["winefile"]),
-            ("pulse", "Task manager", &["taskmgr"]),
-            ("doc", "Notepad", &["notepad"]),
-            ("window", "Command prompt", &["wineconsole", "cmd"]),
-        ];
         let cols = if w > 700.0 { 3 } else { 2 };
-        let cw = (w - GAP * (cols - 1) as f32) / cols as f32;
-        for (i, (icon, name, argv)) in TOOLS.iter().enumerate() {
-            let a = r(x + (i % cols) as f32 * (cw + GAP), y + (i / cols) as f32 * 62.0, cw, 52.0);
+        let cw = (w - 8.0 * (cols - 1) as f32) / cols as f32;
+        for (i, (icon, color, name, argv)) in TOOLS.iter().enumerate() {
+            let a = r(x + (i % cols) as f32 * (cw + 8.0), y + (i / cols) as f32 * 62.0, cw, 54.0);
             if ui.tap_card(a) {
                 self.tool(ui, name, DEFAULT_ENV, argv);
             }
-            ui.icon(icon, false, a.x + 14.0, a.y + 15.0, 22.0, t.accent);
-            ui.label_fit(name, a.x + 46.0, a.y + 31.0, T_BODY, Regular, t.text, cw - 54.0);
+            ui.tile(icon, *color, r(a.x + 12.0, a.y + 12.0, 30.0, 30.0));
+            ui.label_fit(name, a.x + 52.0, a.y + 32.0, T_BODY - 0.5, Regular, t.text, cw - 58.0);
         }
-        y += TOOLS.len().div_ceil(cols) as f32 * 62.0 + 8.0;
+        y += TOOLS.len().div_ceil(cols) as f32 * 62.0 + 6.0;
         // Components
         y = group(ui, x, y, "Components");
         let vers: Vec<String> = snap.components.iter().filter(|c| c.kind == "box64").map(|c| c.version.clone()).collect();
@@ -741,7 +941,7 @@ impl App {
         y = head(ui, x, y, w, "Files");
         let st = self.snap.storage;
         let used = st.runtime + st.envs + st.shared + st.backups;
-        ui.card(r(x, y, w, 92.0));
+        ui.card(r(x, y, w, 96.0));
         ui.label(&format!("{} used by WinOS", size_text(used)), x + 18.0, y + 28.0, T_BODY, Semibold, t.text);
         let free = format!("{} free", size_text(st.free));
         let fw = ui.width(&free, T_SMALL, Regular);
@@ -749,7 +949,7 @@ impl App {
         let bar = r(x + 18.0, y + 40.0, w - 36.0, 8.0);
         ui.fill(bar, 4.0, t.hover);
         let mut bx = bar.x;
-        let parts = [("System", st.runtime, t.accent), ("Environments", st.envs, t.warn), ("Drive D:", st.shared, t.ok), ("Backups", st.backups, t.text2)];
+        let parts = [("System", st.runtime, t.accent), ("Environments", st.envs, TILES[3][0]), ("Drive D:", st.shared, TILES[4][0]), ("Backups", st.backups, TILES[1][0])];
         let mut lx = bar.x;
         for (n, v, c) in parts {
             let pw = bar.w * v as f32 / used.max(1) as f32;
@@ -763,13 +963,13 @@ impl App {
                 lx += tw + 28.0;
             }
         }
-        y += 104.0;
+        y += 108.0;
         let tabs = ["Drive D:", "Drive C:", "Phone", "Backups"];
-        if let Some(i) = ui.tabs(x, y, w, &tabs, self.file_tab) {
+        if let Some(i) = ui.tabs("files", x, y, w, &tabs, self.file_tab) {
             self.file_tab = i;
             self.dir = self.file_root();
         }
-        y += 48.0;
+        y += 52.0;
         let root = self.file_root();
         if !self.dir.starts_with(&root) {
             self.dir = root.clone();
@@ -813,12 +1013,15 @@ impl App {
             .collect();
         list.sort_by_key(|f| (f.0, f.1.to_lowercase()));
         if list.is_empty() {
-            ui.label_center(if self.file_tab == 3 { "No backups yet" } else { "This folder is empty" }, r(x, y + 24.0, w, 24.0), T_BODY, Regular, t.text2);
-            return y + 70.0;
+            ui.icon(if self.file_tab == 3 { "archive" } else { "folder" }, false, x + w / 2.0 - 17.0, y + 20.0, 34.0, t.text2);
+            ui.label_center(if self.file_tab == 3 { "No backups yet" } else { "This folder is empty" }, r(x, y + 62.0, w, 24.0), T_BODY, Regular, t.text2);
+            return y + 100.0;
         }
-        for (is_file, name, size, path) in list.into_iter().take(500) {
+        let n = list.len().min(500);
+        ui.card(r(x, y, w, n as f32 * 50.0));
+        for (i, (is_file, name, size, path)) in list.into_iter().take(500).enumerate() {
             let c = r(x, y, w, 50.0);
-            y += 54.0;
+            y += 50.0;
             if !ui.visible(c) {
                 continue;
             }
@@ -828,8 +1031,11 @@ impl App {
                 _ => None,
             };
             let hit = ui.tap(c);
+            if i > 0 {
+                ui.fill(r(x + 46.0, c.y, w - 46.0, 1.0), 0.0, t.border);
+            }
             if ui.held(c) {
-                ui.fill(c, 6.0, t.hover);
+                ui.fill(c.inset(2.0), R_CTRL, t.hover);
             }
             ui.icon(
                 if !is_file {
@@ -839,11 +1045,17 @@ impl App {
                 } else {
                     "doc"
                 },
-                !is_file,
-                x + 10.0,
+                !is_file || program,
+                x + 12.0,
                 c.y + 14.0,
-                22.0,
-                if is_file && !program { t.text2 } else { t.accent },
+                I_M,
+                if !is_file {
+                    TILES[7][0]
+                } else if program {
+                    t.accent
+                } else {
+                    t.text2
+                },
             );
             let s = if is_file { size_text(size) } else { String::new() };
             let sw = ui.width(&s, T_SMALL, Regular);
@@ -892,43 +1104,57 @@ impl App {
 
     // ---- Settings --------------------------------------------------------
     pub(crate) fn settings(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32) -> f32 {
-        const S: [(&str, &str); 10] = [
-            ("brush", "Appearance"),
-            ("apps", "Applications"),
-            ("runtime", "Runtime"),
-            ("image", "Graphics"),
-            ("speaker", "Audio"),
-            ("cursor", "Input"),
-            ("storage", "Storage"),
-            ("speed", "Performance"),
-            ("tune", "Advanced"),
-            ("info", "About WinOS"),
-        ];
-        let t = ui.th;
-        y = head(ui, x, y, w, "Settings");
-        // Category chips wrap onto as many lines as needed.
-        let mut cx = x;
-        for (i, (icon, name)) in S.iter().enumerate() {
-            let cw = ui.width(name, T_BODY, Regular) + 50.0;
-            if cx + cw > x + w && cx > x {
-                cx = x;
-                y += 46.0;
+        if self.split_settings(ui) {
+            // Two columns: categories on the left, the chosen one on the right.
+            let lw = 268.0;
+            head(ui, x, y, w, "Settings");
+            let mut ly = y + 46.0;
+            for (i, (icon, color, name, _)) in SECTIONS.iter().enumerate() {
+                let a = r(x, ly, lw, 44.0);
+                if ui.tap(a) {
+                    self.section = i;
+                }
+                if i == self.section || ui.held(a) {
+                    ui.fill(a, R_CTRL, ui.th.text.a(if ui.th.dark { 24 } else { 14 }));
+                }
+                let v = ui.ease(&format!("section-{i}"), (i == self.section) as u8 as f32);
+                ui.fill(r(a.x, a.y + 22.0 - 9.0 * v, 3.0, 18.0 * v), 1.5, ui.th.accent);
+                ui.tile(icon, *color, r(a.x + 14.0, a.y + 9.0, 26.0, 26.0));
+                ui.label_fit(name, a.x + 52.0, a.y + 27.0, T_BODY, if i == self.section { Semibold } else { Regular }, ui.th.text, lw - 60.0);
+                ly += 44.0 + GAP_ROW;
             }
-            let a = r(cx, y, cw, 38.0);
-            let on = i == self.section;
-            if ui.tap(a) {
-                self.section = i;
-            }
-            ui.fill(a, 19.0, if on { t.accent } else { t.card });
-            if !on {
-                ui.stroke(a, 19.0, t.border);
-            }
-            let c = if on { t.on_accent } else { t.text };
-            ui.icon(icon, false, a.x + 13.0, a.y + 10.0, 18.0, c);
-            ui.label(name, a.x + 37.0, a.y + 24.0, T_BODY, Regular, c);
-            cx += cw + 8.0;
+            let end = self.settings_section(ui, x + lw + 24.0, y, w - lw - 24.0);
+            return ly.max(end);
         }
-        y += 58.0;
+        if self.settings_open {
+            if ui.button(r(x - 12.0, y - 8.0, 116.0, H_CTRL), "back", "Settings", Kind::Subtle) {
+                self.settings_open = false;
+            }
+            return self.settings_section(ui, x, y + 34.0, w);
+        }
+        y = head(ui, x, y, w, "Settings");
+        let t = ui.th;
+        for (i, (icon, color, name, sub)) in SECTIONS.iter().enumerate() {
+            let a = r(x, y, w, 60.0);
+            if ui.tap_card(a) {
+                (self.section, self.settings_open) = (i, true);
+                ui.scroll_top("page");
+            }
+            ui.tile(icon, *color, r(x + 14.0, y + 13.0, 34.0, 34.0));
+            ui.label_fit(name, x + 62.0, y + 27.0, T_BODY, Semibold, t.text, w - 104.0);
+            ui.label_fit(sub, x + 62.0, y + 45.0, T_SMALL, Regular, t.text2, w - 104.0);
+            ui.icon("right", false, a.right() - 30.0, y + 22.0, 16.0, t.text2);
+            y += 60.0 + GAP_ROW;
+        }
+        y
+    }
+    /// Whether the display has room for the list and a category side by side. A phone on its side has not.
+    pub(crate) fn split_settings(&self, ui: &Ui) -> bool {
+        ui.size().0 >= 840.0 && ui.size().1 >= 500.0
+    }
+    fn settings_section(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32) -> f32 {
+        let t = ui.th;
+        y = head(ui, x, y, w, SECTIONS[self.section].2);
         let old = self.snap.state.settings.clone();
         let mut s = old.clone();
         y = match self.section {
@@ -1064,15 +1290,28 @@ impl App {
                 if d.page_size == 4096 { "4 KB".into() } else { format!("{} KB. The included Wine needs 4 KB pages", d.page_size / 1024) },
             ),
         ];
-        for (s, k, v) in checks {
-            let (icon, c) = [("check", t.ok), ("warning", t.warn), ("error", t.bad)][s];
-            let vh = ui.para_height(&v, w - 72.0, T_SMALL + 0.5);
-            let a = r(x, y, w, vh + 42.0);
-            ui.card(a);
-            ui.icon(icon, true, x + 18.0, y + a.h / 2.0 - 11.0, 22.0, c);
-            ui.label(k, x + 56.0, y + 26.0, T_BODY, Semibold, t.text);
-            ui.para(&v, x + 56.0, y + 32.0, w - 72.0, T_SMALL + 0.5, t.text2);
-            y += a.h + 6.0;
+        // Summary first, then every check in one card.
+        let count = |n: usize| checks.iter().filter(|c| c.0 == n).count();
+        let (bad, limited) = (count(2), count(1));
+        let plural = |n: usize, s: &str| format!("{n} {s}{}", if n == 1 { "" } else { "s" });
+        let (icon, c, text) = match (bad, limited) {
+            (0, 0) => ("check", t.ok, "No problems found".to_string()),
+            (0, l) => ("warning", t.warn, plural(l, "limit")),
+            (b, 0) => ("error", t.bad, plural(b, "problem")),
+            (b, l) => ("error", t.bad, format!("{} and {}", plural(b, "problem"), plural(l, "limit"))),
+        };
+        y += ui.info_bar(x, y, w, icon, c, &text) + 8.0;
+        let heights: Vec<f32> = checks.iter().map(|c| ui.para_height(&c.2, w - 72.0, T_SMALL) + 40.0).collect();
+        ui.card(r(x, y, w, heights.iter().sum()));
+        for (i, ((s, k, v), h)) in checks.iter().zip(heights).enumerate() {
+            let (icon, c) = [("check", t.ok), ("warning", t.warn), ("error", t.bad)][*s];
+            if i > 0 {
+                ui.fill(r(x + 54.0, y, w - 54.0, 1.0), 0.0, t.border);
+            }
+            ui.icon(icon, true, x + 17.0, y + h / 2.0 - 11.0, I_M, c);
+            ui.label(k, x + 54.0, y + 24.0, T_BODY, Semibold, t.text);
+            ui.para(v, x + 54.0, y + 29.0, w - 72.0, T_SMALL, t.text2);
+            y += h;
         }
         y += 8.0;
         if !d.model.is_empty() {
@@ -1081,11 +1320,11 @@ impl App {
         }
         let (label, icon) = if self.snap.ready { ("Test Windows support", "play") } else { ("Set up now", "download") };
         if arm || cfg!(not(target_os = "android")) {
-            if ui.button(r(x, y + 4.0, w.min(260.0), 40.0), icon, label, Kind::Primary) {
+            if ui.button(r(x, y + 4.0, w.min(250.0), 40.0), icon, label, Kind::Primary) {
                 let r = if self.snap.ready { self.svc.test_start() } else { self.svc.install_runtime() };
                 self.check(ui, r);
             }
-            y += 50.0;
+            y += 48.0;
         }
         let bw = ui.button_width("share", "Share report");
         if ui.button(r(x, y + 4.0, bw, 40.0), "share", "Share report", Kind::Secondary) {

@@ -111,7 +111,7 @@ impl Page {
         }
     }
 }
-const NAV: [(Page, &str, &str); 7] = [
+pub(crate) const NAV: [(Page, &str, &str); 7] = [
     (Page::Home, "home", "Home"),
     (Page::Apps, "apps", "Applications"),
     (Page::Add, "add", "Add application"),
@@ -153,7 +153,13 @@ pub(crate) enum Dialog {
         env: String,
     },
     More,
+    Rename {
+        id: String,
+        name: String,
+    },
 }
+/// Height of the bar at the bottom of a phone screen.
+const TASKBAR: f32 = 60.0;
 
 pub struct App {
     pub(crate) svc: Arc<Service>,
@@ -165,6 +171,10 @@ pub struct App {
     pub(crate) dialog: Option<Dialog>,
     pub(crate) draft: Option<Draft>,
     pub(crate) search: String,
+    /// Search on the home page.
+    pub(crate) find: String,
+    /// A settings category is open. Wide screens show the list and the category side by side.
+    pub(crate) settings_open: bool,
     pub(crate) filter: usize,
     pub(crate) section: usize,
     pub(crate) file_tab: usize,
@@ -205,6 +215,8 @@ impl App {
             dialog: None,
             draft: None,
             search: String::new(),
+            find: String::new(),
+            settings_open: false,
             filter: 0,
             section: 0,
             file_tab: 0,
@@ -235,6 +247,14 @@ impl App {
     pub fn canvas(&self) -> &Canvas {
         &self.ui.as_ref().unwrap().cv
     }
+    #[cfg(test)]
+    pub fn ui_state(&self) -> (Option<u64>, Option<Vec<String>>, Vec<String>) {
+        self.ui.as_ref().unwrap().state()
+    }
+    #[cfg(test)]
+    pub fn hits(&self) -> Vec<R> {
+        self.ui.as_ref().unwrap().hits.clone()
+    }
     pub fn set_phone(&mut self, p: Option<PathBuf>) {
         self.phone = p;
     }
@@ -243,6 +263,7 @@ impl App {
     }
     pub fn go(&mut self, p: Page) {
         if self.page != p {
+            self.settings_open &= p != Page::Settings;
             self.back.push(std::mem::replace(&mut self.page, p));
             self.back.truncate(20);
             self.ui.as_mut().into_iter().for_each(|u| u.scroll_top("page"));
@@ -313,6 +334,11 @@ impl App {
             return;
         }
         letter_icon(ui, name, a);
+    }
+    /// Opens a settings category.
+    pub(crate) fn open_section(&mut self, i: usize) {
+        self.go(Page::Settings);
+        (self.section, self.settings_open) = (i, true);
     }
 
     // ---- frame -----------------------------------------------------------
@@ -497,6 +523,10 @@ impl App {
                 self.bar = !self.bar
             }
         } else if self.dialog.take().is_some() || self.draft.take().is_some() {
+        } else if self.page == Page::Home && !self.find.is_empty() {
+            self.find.clear();
+        } else if self.page == Page::Settings && self.settings_open && !self.split_settings(ui) {
+            self.settings_open = false;
         } else if let Some(p) = self.back.pop() {
             self.page = p;
         } else if self.page != Page::Home {
@@ -511,7 +541,7 @@ impl App {
     fn main_view(&mut self, ui: &mut Ui) {
         let (w, h) = ui.size();
         let [it, ir, ib, il] = self.insets;
-        ui.cv.clear(ui.th.bg);
+        ui.cv.backdrop(ui.th.bg_top, ui.th.bg, 0.5);
         let job = self.svc.take_job();
         if let Some(j) = job {
             self.job_done(ui, j);
@@ -521,22 +551,28 @@ impl App {
             ui.enabled = false;
         }
         let iw = w - il - ir;
-        let area = if iw >= 600.0 {
-            let nw = if iw >= 900.0 { 228.0 } else { 74.0 };
+        let phone = iw < 600.0;
+        let bar = r(0.0, h - TASKBAR - ib, w, TASKBAR + ib);
+        let area = if phone {
+            ui.bottom = bar.h;
+            // The page continues below the translucent taskbar, which gets its taps first.
+            ui.set_mask(Some(bar));
+            r(il, it, iw, h - it)
+        } else {
+            let nw = if iw >= 900.0 { 232.0 } else { 74.0 };
+            ui.bottom = ib + 12.0;
             self.side_nav(ui, r(0.0, 0.0, nw + il, h));
             r(nw + il, it, iw - nw, h - it)
-        } else {
-            let nh = 62.0 + ib;
-            let a = r(il, it, iw, h - it - nh);
-            self.bottom_nav(ui, r(0.0, h - nh, w, nh));
-            a
         };
         // The soft keyboard covers the bottom; content stays scrollable above it.
         let area = r(area.x, area.y, area.w, area.h.min(h - it - self.kb).max(80.0));
         let y = ui.begin_scroll("page", area);
         let pad = if area.w < 600.0 { 16.0 } else { 28.0 };
-        let cw = (area.w - pad * 2.0).min(980.0);
-        let (x, top) = (area.x + pad, y + pad);
+        let cw = (area.w - pad * 2.0).min(1080.0);
+        // A new page rises into place.
+        let key = format!("enter {:?} {}", self.page, self.page == Page::Settings && self.settings_open);
+        let rise = (1.0 - ui.ease_from(&key, 0.0, 1.0)) * 18.0;
+        let (x, top) = (area.x + pad, y + pad + rise);
         let end = match self.page.clone() {
             Page::Home => self.home(ui, x, top, cw),
             Page::Apps => self.apps(ui, x, top, cw),
@@ -547,7 +583,11 @@ impl App {
             Page::Diagnostics => self.diagnostics(ui, x, top, cw),
             Page::App(id) => self.app_page(ui, x, top, cw, &id),
         };
-        ui.end_scroll("page", area, end + pad);
+        ui.end_scroll("page", area, end - rise + pad + if phone { bar.h } else { ib });
+        ui.set_mask(None);
+        if phone {
+            self.taskbar(ui, bar);
+        }
         if running {
             self.job_dialog(ui);
         } else if let Some(d) = self.dialog.take() {
@@ -556,17 +596,20 @@ impl App {
     }
     fn side_nav(&mut self, ui: &mut Ui, a: R) {
         let t = ui.th;
-        ui.fill(a, 0.0, t.nav);
         let wide = a.w > 150.0;
         let x = self.insets[3] + 12.0;
-        let mut y = self.insets[0] + 22.0;
-        logo(ui, r(x + if wide { 6.0 } else { 7.0 }, y, 36.0, 36.0));
-        if wide {
-            ui.label("WinOS", x + 54.0, y + 25.0, 20.0, Semibold, t.text);
+        let mut y = self.insets[0] + 8.0;
+        // Short landscape screens have no room for the name and get tighter rows, so every section stays reachable.
+        if a.h - self.insets[2] - y > 370.0 {
+            y += 12.0;
+            logo(ui, r(x + 7.0, y, 36.0, 36.0));
+            if wide {
+                ui.label("WinOS", x + 56.0, y + 17.0, T_HEAD, Semibold, t.text);
+                ui.label("Windows apps", x + 56.0, y + 33.0, T_CAP, Regular, t.text2);
+            }
+            y += 56.0;
         }
-        y += 58.0;
-        // Short landscape screens get tighter rows, so every section stays reachable.
-        let step = ((a.h - self.insets[2] - y - 8.0) / NAV.len() as f32).min(48.0);
+        let step = ((a.h - self.insets[2] - y - 8.0) / NAV.len() as f32).min(44.0);
         let ih = step - 4.0;
         for (p, icon, name) in NAV {
             if p == Page::Settings {
@@ -577,22 +620,22 @@ impl App {
             if ui.tap(ir) {
                 self.go(p);
             }
-            if on {
-                ui.fill(ir, 6.0, t.soft);
-                ui.fill(r(ir.x, ir.y + ih / 2.0 - 9.0, 3.0, 18.0), 1.5, t.accent);
-            } else if ui.held(ir) {
-                ui.fill(ir, 6.0, t.hover);
+            if on || ui.held(ir) {
+                ui.fill(ir, R_CTRL, if on { t.text.a(if t.dark { 24 } else { 16 }) } else { t.hover });
             }
-            ui.icon(icon, on, ir.x + 14.0, ir.y + ih / 2.0 - 11.0, 22.0, if on { t.accent } else { t.text });
+            let v = ui.ease(name, on as u8 as f32);
+            ui.fill(r(ir.x, ir.y + ih / 2.0 - 9.0 * v, 3.0, 18.0 * v), 1.5, t.accent);
+            ui.icon(icon, on, ir.x + 14.0, ir.y + ih / 2.0 - I_M / 2.0, I_M, if on { t.accent } else { t.text });
             if wide {
                 ui.label(name, ir.x + 50.0, ir.y + ih / 2.0 + 5.0, T_BODY, if on { Semibold } else { Regular }, t.text);
             }
             y += step;
         }
     }
-    fn bottom_nav(&mut self, ui: &mut Ui, a: R) {
+    /// Translucent bar with centred buttons at the bottom of a phone screen.
+    fn taskbar(&mut self, ui: &mut Ui, a: R) {
         let t = ui.th;
-        ui.fill(a, 0.0, t.nav);
+        ui.glass_fill(a, 0.0);
         ui.fill(r(a.x, a.y, a.w, 1.0), 0.0, t.border);
         let items = [
             (Some(Page::Home), "home", "Home"),
@@ -601,21 +644,29 @@ impl App {
             (Some(Page::Files), "folder", "Files"),
             (None, "menu", "More"),
         ];
-        let bw = a.w / items.len() as f32;
+        let bw = (a.w / items.len() as f32).min(86.0);
+        let left = a.x + (a.w - bw * items.len() as f32) / 2.0;
         for (i, (p, icon, name)) in items.into_iter().enumerate() {
-            let ir = r(a.x + i as f32 * bw, a.y, bw, 62.0);
+            let ir = r(left + i as f32 * bw, a.y, bw, TASKBAR);
             let on = match &p {
                 Some(Page::Apps) => matches!(self.page, Page::Apps | Page::App(_)),
                 Some(p) => *p == self.page,
                 None => matches!(self.page, Page::Runtime | Page::Settings | Page::Diagnostics),
             };
-            if on {
-                ui.fill(r(ir.x + bw / 2.0 - 28.0, ir.y + 7.0, 56.0, 30.0), 15.0, t.soft);
+            let hit = ui.tap(ir);
+            let v = ui.ease(name, on as u8 as f32);
+            let b = r(ir.x + 5.0, ir.y + 5.0, bw - 10.0, TASKBAR - 10.0);
+            if on || ui.held(ir) {
+                ui.fill(b, RADIUS, if t.dark { Color(255, 255, 255, 22) } else { Color(255, 255, 255, 170) });
+                ui.stroke(b, RADIUS, t.border);
             }
-            let c = if on { t.accent } else { t.text2 };
-            ui.icon(icon, on, ir.x + bw / 2.0 - 11.0, ir.y + 11.0, 22.0, c);
-            ui.label_center(name, r(ir.x, ir.y + 40.0, bw, 16.0), 11.5, if on { Semibold } else { Regular }, c);
-            if ui.tap(ir) {
+            ui.icon(icon, on, ir.x + bw / 2.0 - I_M / 2.0, ir.y + 10.0, I_M, if on { t.accent } else { t.text });
+            ui.label_center(name, r(ir.x, ir.y + 34.0, bw, 14.0), T_CAP, if on { Semibold } else { Regular }, if on { t.text } else { t.text2 });
+            let pw = 6.0 + 12.0 * v;
+            if v > 0.0 {
+                ui.fill(r(ir.x + (bw - pw) / 2.0, b.bottom() - 3.0, pw, 3.0), 1.5, t.accent.a((255.0 * v) as u8));
+            }
+            if hit {
                 match p {
                     Some(p) => self.go(p),
                     None => self.dialog = Some(Dialog::More),
@@ -646,48 +697,52 @@ impl App {
     }
     fn job_dialog(&mut self, ui: &mut Ui) {
         let Some(j) = self.snap.job.clone() else { return };
-        let a = ui.dialog(&j.title, 420.0, 118.0);
-        ui.label_fit(&j.detail, a.x, a.y + 24.0, T_BODY, Regular, ui.th.text2, a.w - 48.0);
+        let (a, foot) = ui.dialog(&j.title, None, 440.0, 66.0);
+        let t = ui.th;
+        ui.spinner(a.x + 12.0, a.y + 14.0, 9.0);
         let pct = format!("{}%", (j.progress * 100.0) as i32);
-        let pw = ui.width(&pct, T_BODY, Regular);
-        ui.label(&pct, a.right() - pw, a.y + 24.0, T_BODY, Regular, ui.th.text2);
-        ui.progress(r(a.x, a.y + 40.0, a.w, 5.0), j.progress);
-        if ui.button(r(a.right() - 104.0, a.y + 70.0, 104.0, 38.0), "", "Cancel", Kind::Secondary) {
+        let pw = ui.width(&pct, T_BODY, Semibold);
+        ui.label(&pct, a.right() - pw, a.y + 19.0, T_BODY, Semibold, t.text);
+        ui.label_fit(&j.detail, a.x + 36.0, a.y + 19.0, T_BODY, Regular, t.text2, a.w - 48.0 - pw);
+        ui.progress(r(a.x, a.y + 44.0, a.w, 4.0), j.progress);
+        if ui.dialog_buttons(foot, &[("Cancel", Kind::Secondary, true)]).is_some() {
             self.svc.cancel_job();
         }
     }
     fn show_dialog(&mut self, ui: &mut Ui, d: Dialog) {
         let t = ui.th;
-        // Buttons on the right: `(confirmed, cancelled)`.
-        let buttons = |ui: &mut Ui, a: R, y: f32, yes: &str, kind: Kind, on: bool| {
-            let yw = ui.button_width("", yes).max(96.0);
-            let no = ui.button(r(a.right() - yw - 112.0, y, 100.0, 38.0), "", "Cancel", Kind::Secondary);
-            (ui.button_on(r(a.right() - yw, y, yw, 38.0), "", yes, kind, on), no)
+        // The confirming button comes first: `(confirmed, cancelled)`.
+        let buttons = |ui: &mut Ui, foot: R, yes: &str, kind: Kind, on: bool| {
+            let i = ui.dialog_buttons(foot, &[(yes, kind, on), ("Cancel", Kind::Secondary, true)]);
+            (i == Some(0), i == Some(1))
         };
+        let text_w = |ui: &Ui| 420.0f32.min(ui.size().0 - 72.0) - 6.0;
         match d {
             Dialog::Message { title, body } => {
-                let bh = ui.para_height(&body, 420.0f32.min(ui.size().0 - 80.0), T_BODY);
-                let a = ui.dialog(&title, 468.0, bh + 66.0);
-                ui.para(&body, a.x, a.y, a.w, T_BODY, t.text2);
-                if !ui.button(r(a.right() - 96.0, a.y + bh + 18.0, 96.0, 38.0), "", "OK", Kind::Primary) {
+                let bh = ui.para_height(&body, text_w(ui), T_BODY);
+                let (a, foot) = ui.dialog(&title, Some(("error", t.bad)), 468.0, bh);
+                ui.dialog_text(a, &body);
+                if ui.dialog_buttons(foot, &[("OK", Kind::Primary, true)]).is_none() {
                     self.dialog = Some(Dialog::Message { title, body });
                 }
             }
             Dialog::Confirm { title, body, yes, act } => {
-                let bh = ui.para_height(&body, 420.0f32.min(ui.size().0 - 80.0), T_BODY);
-                let a = ui.dialog(&title, 468.0, bh + 66.0);
-                ui.para(&body, a.x, a.y, a.w, T_BODY, t.text2);
-                match buttons(ui, a, a.y + bh + 18.0, &yes, Kind::Danger, true) {
+                let bh = ui.para_height(&body, text_w(ui), T_BODY);
+                let (a, foot) = ui.dialog(&title, Some(("warning", t.warn)), 468.0, bh);
+                ui.dialog_text(a, &body);
+                match buttons(ui, foot, &yes, Kind::Danger, true) {
                     (true, _) => self.act(ui, act),
                     (_, true) => {}
                     _ => self.dialog = Some(Dialog::Confirm { title, body, yes, act }),
                 }
             }
             Dialog::NewEnv(mut name) => {
-                let a = ui.dialog("New environment", 440.0, 158.0);
-                ui.para("A separate drive C: and registry for programs that should not affect each other. Uses about 320 MB.", a.x, a.y, a.w, T_SMALL, t.text2);
-                ui.text_field("newenv", r(a.x, a.y + 50.0, a.w, 42.0), &mut name, "Name");
-                match buttons(ui, a, a.y + 110.0, "Create", Kind::Primary, !name.trim().is_empty()) {
+                let text = "A separate drive C: and registry for programs that should not affect each other. Uses about 320 MB.";
+                let th = ui.para_height(text, text_w(ui), T_BODY);
+                let (a, foot) = ui.dialog("New environment", None, 468.0, th + 56.0);
+                ui.para(text, a.x, a.y, a.w, T_BODY, t.text2);
+                ui.text_field("newenv", r(a.x, a.y + th + 14.0, a.w, 42.0), &mut name, "Name");
+                match buttons(ui, foot, "Create", Kind::Primary, !name.trim().is_empty()) {
                     (true, _) => {
                         let r = self.svc.create_env(&name);
                         self.check(ui, r);
@@ -696,25 +751,39 @@ impl App {
                     _ => self.dialog = Some(Dialog::NewEnv(name)),
                 }
             }
+            Dialog::Rename { id, mut name } => {
+                let (a, foot) = ui.dialog("Rename", None, 440.0, 44.0);
+                ui.text_field("rename", r(a.x, a.y, a.w, 42.0), &mut name, "Name");
+                match buttons(ui, foot, "Save", Kind::Primary, !name.trim().is_empty()) {
+                    (true, _) => self.svc.update(|s| {
+                        if let Some(a) = s.app_mut(&id) {
+                            a.name = name.trim().into();
+                        }
+                    }),
+                    (_, true) => {}
+                    _ => self.dialog = Some(Dialog::Rename { id, name }),
+                }
+            }
             Dialog::Pair { dll, app, mut name, mut value } => {
-                let a = ui.dialog(if dll { "DLL override" } else { "Environment variable" }, 440.0, 160.0);
-                ui.text_field("pair-n", r(a.x, a.y + 4.0, a.w, 42.0), &mut name, if dll { "DLL name, for example d3d9" } else { "Name" });
+                let (a, foot) = ui.dialog(if dll { "DLL override" } else { "Environment variable" }, None, 440.0, 96.0);
+                ui.text_field("pair-n", r(a.x, a.y, a.w, 42.0), &mut name, if dll { "DLL name, for example d3d9" } else { "Name" });
                 const ORDER: [(&str, &str); 4] =
                     [("Native, then built-in", "native,builtin"), ("Built-in, then native", "builtin,native"), ("Built-in only", "builtin"), ("Disabled", "disabled")];
+                let field = r(a.x, a.y + 54.0, a.w, 42.0);
                 if dll {
                     let sel = ORDER.iter().position(|o| o.1 == value).unwrap_or(0);
-                    if let Some(i) = ui.dropdown("pair-v", r(a.x, a.y + 56.0, a.w, 42.0), &ORDER.map(|o| o.0), sel) {
+                    if let Some(i) = ui.dropdown("pair-v", field, &ORDER.map(|o| o.0), sel) {
                         value = ORDER[i].1.into();
                     }
                     if value.is_empty() {
                         value = ORDER[0].1.into();
                     }
                 } else {
-                    ui.text_field("pair-v", r(a.x, a.y + 56.0, a.w, 42.0), &mut value, "Value");
+                    ui.text_field("pair-v", field, &mut value, "Value");
                 }
                 let clean = name.trim().trim_end_matches(".dll").to_string();
                 let ok = if dll { !clean.is_empty() && clean.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b)) } else { valid_env_name(&clean) };
-                match buttons(ui, a, a.y + 114.0, "Save", Kind::Primary, ok) {
+                match buttons(ui, foot, "Save", Kind::Primary, ok) {
                     (true, _) => self.svc.update(|s| {
                         let c = match &app {
                             Some(id) => s.app_mut(id).and_then(|a| a.config.as_mut()),
@@ -730,21 +799,23 @@ impl App {
             }
             Dialog::Installed { mut list, env } => {
                 let n = list.len().min(6) as f32;
-                let a = ui.dialog("Add installed programs", 480.0, n * 54.0 + 96.0);
-                ui.para("The installer added these programs. Choose which ones to show in your library.", a.x, a.y, a.w, T_SMALL, t.text2);
-                let area = r(a.x, a.y + 42.0, a.w, n * 54.0);
+                let text = "The installer added these programs. Choose which ones to show in your library.";
+                let th = ui.para_height(text, text_w(ui), T_BODY) + 10.0;
+                let (a, foot) = ui.dialog("Add installed programs", None, 468.0, n * 54.0 + th);
+                ui.para(text, a.x, a.y, a.w, T_BODY, t.text2);
+                let area = r(a.x, a.y + th, a.w, a.h - th);
                 let mut y = ui.begin_scroll("installed", area);
                 for l in &mut list {
-                    ui.label_fit(&l.0, a.x + 4.0, y + 22.0, T_BODY, Semibold, t.text, a.w - 70.0);
-                    ui.label_fit(&l.1, a.x + 4.0, y + 40.0, T_SMALL, Regular, t.text2, a.w - 70.0);
-                    ui.toggle(a.right() - 50.0, y + 26.0, l.3);
+                    ui.label_fit(&l.0, a.x + 2.0, y + 22.0, T_BODY, Semibold, t.text, a.w - 64.0);
+                    ui.label_fit(&l.1, a.x + 2.0, y + 40.0, T_SMALL, Regular, t.text2, a.w - 64.0);
+                    ui.toggle(&l.1, a.right() - 50.0, y + 27.0, l.3);
                     if ui.tap(r(a.x, y, a.w, 54.0)) {
                         l.3 = !l.3;
                     }
                     y += 54.0;
                 }
                 ui.end_scroll("installed", area, y);
-                match buttons(ui, a, area.bottom() + 12.0, "Add", Kind::Primary, list.iter().any(|l| l.3)) {
+                match buttons(ui, foot, "Add", Kind::Primary, list.iter().any(|l| l.3)) {
                     (true, _) => {
                         for l in list.iter().filter(|l| l.3) {
                             let r = self.svc.add_installed(&l.0, &l.1, &l.2, &env);
@@ -756,26 +827,40 @@ impl App {
                     _ => self.dialog = Some(Dialog::Installed { list, env }),
                 }
             }
-            Dialog::More => {
-                let a = ui.dialog("More", 420.0, 3.0 * 52.0 + 54.0);
-                let mut y = a.y;
-                for (p, icon, name) in [NAV[3].clone(), NAV[5].clone(), NAV[6].clone()] {
-                    let ir = r(a.x - 8.0, y, a.w + 16.0, 50.0);
-                    if ui.held(ir) {
-                        ui.fill(ir, 6.0, t.hover);
-                    }
-                    ui.icon(icon, false, a.x + 4.0, y + 14.0, 22.0, t.accent);
-                    ui.label(name, a.x + 42.0, y + 31.0, T_BODY + 1.0, Regular, t.text);
-                    if ui.tap(ir) {
-                        self.go(p);
-                        return;
-                    }
-                    y += 52.0;
-                }
-                if !ui.button(r(a.right() - 96.0, y + 8.0, 96.0, 38.0), "", "Close", Kind::Secondary) {
-                    self.dialog = Some(Dialog::More);
-                }
+            Dialog::More => self.more_panel(ui),
+        }
+    }
+    /// Panel above the taskbar with the sections that have no button there.
+    fn more_panel(&mut self, ui: &mut Ui) {
+        let (sw, sh) = ui.size();
+        let t = ui.th;
+        ui.enabled = true;
+        let v = ui.ease_from("more", 0.0, 1.0);
+        let w = (sw - 24.0).min(400.0);
+        let a = r(sw - 12.0 - w, sh - ui.bottom - 152.0 + (1.0 - v) * 30.0, w, 140.0);
+        ui.glass_panel(a, R_OVER, true);
+        let gap = 10.0;
+        let bw = (w - 32.0 - gap * 2.0) / 3.0;
+        let about = [("Wine and tools", 2), ("App options", 6), ("Check this phone", 4)];
+        for (i, ((p, icon, name), (sub, color))) in [NAV[3].clone(), NAV[5].clone(), NAV[6].clone()].into_iter().zip(about).enumerate() {
+            let c = r(a.x + 16.0 + i as f32 * (bw + gap), a.y + 16.0, bw, 108.0);
+            let hit = ui.tap(c);
+            ui.fill(c, RADIUS, t.card);
+            ui.stroke(c, RADIUS, t.border);
+            if ui.held(c) {
+                ui.fill(c, RADIUS, t.hover);
             }
+            ui.tile(icon, color, r(c.x + (bw - 38.0) / 2.0, c.y + 13.0, 38.0, 38.0));
+            ui.label_center(name, r(c.x + 4.0, c.y + 58.0, bw - 8.0, 18.0), T_BODY - 0.5, Semibold, t.text);
+            ui.label_center(sub, r(c.x + 4.0, c.y + 78.0, bw - 8.0, 14.0), T_CAP - 0.5, Regular, t.text2);
+            if hit {
+                self.go(p);
+                return;
+            }
+        }
+        // A tap beside the panel closes it.
+        if !ui.tap(r(0.0, 0.0, sw, sh)) {
+            self.dialog = Some(Dialog::More);
         }
     }
     fn act(&mut self, ui: &mut Ui, a: Act) {
@@ -839,7 +924,7 @@ impl App {
         let hd = self.handle(w);
         if !self.bar {
             let y = self.insets[0];
-            ui.fill(r(w / 2.0 - 24.0, y + 5.0, 48.0, 14.0), 7.0, Color(10, 24, 24, 150));
+            ui.fill(r(w / 2.0 - 24.0, y + 5.0, 48.0, 14.0), 7.0, Color(16, 20, 28, 150));
             ui.fill(r(w / 2.0 - 11.0, y + 11.0, 22.0, 2.5), 1.2, Color(255, 255, 255, 200));
             if ui.tap(hd) {
                 self.bar = true;
@@ -857,10 +942,11 @@ impl App {
     fn starting_view(&mut self, ui: &mut Ui, s: &Arc<Session>) {
         let (w, h) = ui.size();
         let t = ui.th;
-        ui.cv.clear(t.bg);
+        ui.cv.backdrop(t.bg_top, t.bg, 0.8);
         let (cx, cy) = (w / 2.0, h / 2.0 - 30.0);
         let id = s.launch.app_id.clone().unwrap_or_default();
-        self.app_icon(ui, &id, &s.launch.title, r(cx - 36.0, cy - 96.0, 72.0, 72.0));
+        ui.cv.shadow(r(cx - 38.0, cy - 100.0, 76.0, 76.0).scaled(ui.s), 14.0 * ui.s, 24.0 * ui.s, 8.0 * ui.s, Color(0, 0, 0, 60));
+        self.app_icon(ui, &id, &s.launch.title, r(cx - 38.0, cy - 100.0, 76.0, 76.0));
         let closing = s.phase() == Phase::Closing;
         ui.label_center(&s.launch.title, r(16.0, cy - 8.0, w - 32.0, 26.0), 20.0, Semibold, t.text);
         let secs = s.started.elapsed().as_secs();
@@ -872,8 +958,8 @@ impl App {
             format!("Still starting ({secs} s). The first start takes longer")
         };
         ui.label_center(&msg, r(16.0, cy + 22.0, w - 32.0, 22.0), T_BODY, Regular, t.text2);
-        ui.spinner(cx, cy + 74.0, 16.0);
-        if !closing && ui.button(r(cx - 60.0, cy + 112.0, 120.0, 40.0), "", "Cancel", Kind::Secondary) {
+        ui.spinner(cx, cy + 72.0, 15.0);
+        if !closing && ui.button(r(cx - 60.0, cy + 110.0, 120.0, H_CTRL), "", "Cancel", Kind::Secondary) {
             self.ending = true;
             s.close();
         }
@@ -899,14 +985,18 @@ impl App {
         ];
         let bw = ((w - 24.0) / items.len() as f32).min(108.0);
         let a = r((w - bw * 6.0) / 2.0 - 8.0, self.insets[0] + 8.0, bw * 6.0 + 16.0, 72.0);
-        ui.cv.shadow(a.scaled(ui.s), 10.0 * ui.s, 16.0 * ui.s, 4.0 * ui.s, Color(0, 0, 0, 100));
-        ui.fill(a, 10.0, t.popup);
-        ui.stroke(a, 10.0, t.border);
+        ui.cv.shadow(a.scaled(ui.s), R_OVER * ui.s, 16.0 * ui.s, 4.0 * ui.s, Color(0, 0, 0, 100));
+        // The program's picture lies on another surface, so this bar is translucent without blur.
+        ui.fill(a, R_OVER, t.popup.a(238));
+        ui.stroke(a, R_OVER, t.border);
         for (i, (icon, name, on)) in items.into_iter().enumerate() {
             let b = r(a.x + 8.0 + i as f32 * bw, a.y + 5.0, bw, 62.0);
             let hit = ui.tap(b);
             if on || ui.held(b) {
-                ui.fill(b.inset(2.0), 6.0, if on { t.soft } else { t.hover });
+                ui.fill(b.inset(2.0), R_CTRL, t.hover);
+            }
+            if on {
+                ui.fill(r(b.x + bw / 2.0 - 9.0, b.bottom() - 6.0, 18.0, 3.0), 1.5, t.accent);
             }
             let c = if i == 5 {
                 t.bad
@@ -915,8 +1005,8 @@ impl App {
             } else {
                 t.text
             };
-            ui.icon(icon, on, b.x + bw / 2.0 - 11.0, b.y + 10.0, 22.0, c);
-            ui.label_center(name, r(b.x, b.y + 38.0, bw, 16.0), 11.5, Regular, c);
+            ui.icon(icon, on, b.x + bw / 2.0 - I_M / 2.0, b.y + 9.0, I_M, c);
+            ui.label_center(name, r(b.x, b.y + 36.0, bw, 16.0), T_CAP, Regular, c);
             if !hit {
                 continue;
             }
@@ -953,8 +1043,8 @@ impl App {
         procs.retain(|p| p.name.to_lowercase().ends_with(".exe"));
         ui.busy = true;
         let t = ui.th;
-        let a = ui.dialog("Windows and tasks", 560.0, 400.0);
-        let area = r(a.x, a.y, a.w, a.h - 50.0);
+        let (area, foot) = ui.dialog("Windows and tasks", None, 560.0, 360.0);
+        let a = area;
         let mut y = ui.begin_scroll("tasks", area);
         ui.label("Open windows", a.x, y + 16.0, T_SMALL, Semibold, t.text2);
         y += 26.0;
@@ -962,7 +1052,7 @@ impl App {
             let row = r(a.x, y, a.w - 8.0, 46.0);
             let close = ui.icon_button(r(row.right() - 42.0, y + 5.0, 38.0, 36.0), "close", false, t.text2);
             if ui.held(row) {
-                ui.fill(row, 6.0, t.hover);
+                ui.fill(row, R_CTRL, t.hover);
             }
             ui.icon("window", win.focused, a.x + 6.0, y + 12.0, 22.0, if win.focused { t.accent } else { t.text2 });
             let title = if win.title.is_empty() { &win.class } else { &win.title };
@@ -982,17 +1072,17 @@ impl App {
             let mem = format!("{} MB", p.memory_kb / 1024);
             let mw = ui.width(&mem, T_SMALL, Regular);
             ui.label(&mem, a.right() - 104.0 - mw, y + 22.0, T_SMALL, Regular, t.text2);
-            if ui.button(r(a.right() - 88.0, y + 1.0, 76.0, 32.0), "", "End", Kind::Danger) {
+            if ui.button(r(a.right() - 88.0, y + 1.0, 76.0, 32.0), "", "End", Kind::Secondary) {
                 winos_runtime::process::kill(&self.svc.paths.rootfs(), p.pid);
             }
             y += 38.0;
         }
         ui.end_scroll("tasks", area, y);
-        if ui.button(r(a.right() - 96.0, a.bottom() - 42.0, 96.0, 38.0), "", "Close", Kind::Secondary) {
+        if ui.dialog_buttons(foot, &[("Close", Kind::Secondary, true)]).is_some() {
             self.tasks = false;
         }
         let kb = s.audio.bytes.load(Ordering::Relaxed) / 1024;
-        ui.label(&format!("Sound: {kb} KB played"), a.x, a.bottom() - 18.0, T_SMALL, Regular, t.text2);
+        ui.label_fit(&format!("Sound: {kb} KB played"), foot.x, foot.y + 24.0, T_SMALL, Regular, t.text2, foot.w / 2.0 - 12.0);
     }
 }
 
@@ -1003,13 +1093,13 @@ pub(crate) fn logo(ui: &mut Ui, a: R) {
     ui.cv.gradient(a.scaled(s), 9.0 * k * s, BRAND[0], BRAND[1]);
     mark(ui, a);
 }
-const BRAND: [Color; 2] = [rgb(0x14a096), rgb(0x0a4f57)];
+const BRAND: [Color; 2] = [rgb(0x1fb0c4), rgb(0x0b4d9c)];
 fn mark(ui: &mut Ui, a: R) {
     let k = a.w / 36.0;
     let back = r(a.x + 7.5 * k, a.y + 8.0 * k, 16.0 * k, 13.0 * k).scaled(ui.s);
     ui.cv.stroke(back, 3.0 * k * ui.s, 1.6 * k * ui.s, Color(255, 255, 255, 190));
     ui.fill(r(a.x + 12.5 * k, a.y + 14.0 * k, 16.5 * k, 14.0 * k), 3.0 * k, rgb(0xffffff));
-    ui.icon("play", true, a.x + 15.6 * k, a.y + 15.8 * k, 10.6 * k, rgb(0x0b6b64));
+    ui.icon("play", true, a.x + 15.6 * k, a.y + 15.8 * k, 10.6 * k, rgb(0x0b5cad));
 }
 /// Launcher artwork as straight-alpha RGBA: `background`, `foreground`, `status` or the full tile.
 pub fn brand_image(kind: &str, size: i32) -> Vec<u8> {
@@ -1033,9 +1123,7 @@ pub fn brand_image(kind: &str, size: i32) -> Vec<u8> {
         .collect()
 }
 pub(crate) fn letter_icon(ui: &mut Ui, name: &str, a: R) {
-    const C: [u32; 6] = [0x0b6b64, 0x7a4b9a, 0xa8501f, 0x2f5fa8, 0x8a3552, 0x4d6b1f];
-    let c = rgb(C[(id(name) % 6) as usize]);
-    ui.fill(a, a.w * 0.2, c);
+    ui.cv.gradient(a.scaled(ui.s), a.w * 0.2 * ui.s, TILES[(id(name) % 8) as usize][0], TILES[(id(name) % 8) as usize][1]);
     let l: String = name.chars().find(|c| c.is_alphanumeric()).unwrap_or('?').to_uppercase().collect();
     ui.label_center(&l, a, a.w * 0.46, Semibold, rgb(0xffffff));
 }

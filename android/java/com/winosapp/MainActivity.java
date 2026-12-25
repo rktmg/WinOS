@@ -64,6 +64,8 @@ public class MainActivity extends Activity {
             TextView t = new TextView(this);
             t.setPadding(60, 160, 60, 60);
             t.setTextSize(17);
+            t.setTextColor(0xFFFFFFFF);
+            t.setBackgroundColor(0xFF202020);
             t.setText("WinOS could not start.\n\n" + error);
             setContentView(t);
             return;

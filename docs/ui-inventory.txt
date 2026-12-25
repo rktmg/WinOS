@@ -1,0 +1,1711 @@
+Empty 400 Add > dialog More | closes dialog More
+Empty 400 Add > dialog More | page Diagnostics
+Empty 400 Add > dialog More | page Runtime
+Empty 400 Add > dialog More | page Settings
+Empty 400 Add > menu ["Main"] | closes menu ["Main"]
+Empty 400 Add | dialog More
+Empty 400 Add | host PickFile(Program)
+Empty 400 Add | menu ["Main"]
+Empty 400 Add | page Apps
+Empty 400 Add | page Files
+Empty 400 Add | page Home
+Empty 400 Apps > dialog More | closes dialog More
+Empty 400 Apps > dialog More | page Diagnostics
+Empty 400 Apps > dialog More | page Runtime
+Empty 400 Apps > dialog More | page Settings
+Empty 400 Apps > menu ["Recently used", "Name", "Date added"] | closes menu ["Recently
+Empty 400 Apps > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Added
+Empty 400 Apps > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Name
+Empty 400 Apps | dialog More
+Empty 400 Apps | field 220bcce27242e1e9
+Empty 400 Apps | filter 1
+Empty 400 Apps | filter 2
+Empty 400 Apps | filter 3
+Empty 400 Apps | menu ["Recently used", "Name", "Date added"]
+Empty 400 Apps | page Add
+Empty 400 Apps | page Files
+Empty 400 Apps | page Home
+Empty 400 Apps | sets settings: list_view: true
+Empty 400 Diagnostics > dialog Message Testing Windows support | closes dialog Message
+Empty 400 Diagnostics > dialog More | closes dialog More
+Empty 400 Diagnostics > dialog More | page Runtime
+Empty 400 Diagnostics > dialog More | page Settings
+Empty 400 Diagnostics | dialog Message Testing Windows support
+Empty 400 Diagnostics | dialog More
+Empty 400 Diagnostics | host CopyText
+Empty 400 Diagnostics | host ShareText
+Empty 400 Diagnostics | job Testing Windows support
+Empty 400 Diagnostics | page Add
+Empty 400 Diagnostics | page Apps
+Empty 400 Diagnostics | page Files
+Empty 400 Diagnostics | page Home
+Empty 400 Diagnostics | toast Report copied
+Empty 400 Files > dialog More | closes dialog More
+Empty 400 Files > dialog More | page Diagnostics
+Empty 400 Files > dialog More | page Runtime
+Empty 400 Files > dialog More | page Settings
+Empty 400 Files | dialog More
+Empty 400 Files | dir /backups
+Empty 400 Files | dir /envs/main/prefix/drive_c
+Empty 400 Files | host PickFile(Program)
+Empty 400 Files | page Add
+Empty 400 Files | page Apps
+Empty 400 Files | page Home
+Empty 400 Files | tab 1
+Empty 400 Files | tab 2
+Empty 400 Files | tab 3
+Empty 400 Home > dialog More | closes dialog More
+Empty 400 Home > dialog More | page Diagnostics
+Empty 400 Home > dialog More | page Runtime
+Empty 400 Home > dialog More | page Settings
+Empty 400 Home | dialog More
+Empty 400 Home | host PickFile(Program)
+Empty 400 Home | page Add
+Empty 400 Home | page Apps
+Empty 400 Home | page Diagnostics
+Empty 400 Home | page Files
+Empty 400 Home | page Runtime
+Empty 400 Runtime > dialog Confirm Reinstall system files? Reinstall > dialog Message Setting up Windows support | closes dialog Message
+Empty 400 Runtime > dialog Confirm Reinstall system files? Reinstall | closes dialog Confirm
+Empty 400 Runtime > dialog Confirm Reinstall system files? Reinstall | dialog Message Setting up Windows support
+Empty 400 Runtime > dialog More | closes dialog More
+Empty 400 Runtime > dialog More | page Diagnostics
+Empty 400 Runtime > dialog More | page Settings
+Empty 400 Runtime > dialog NewEnv > dialog NewEnv | closes dialog NewEnv
+Empty 400 Runtime > dialog NewEnv > dialog NewEnv | closes field 8c7fc56c93e5f6e0
+Empty 400 Runtime > dialog NewEnv | closes dialog NewEnv
+Empty 400 Runtime > dialog NewEnv | field 8c7fc56c93e5f6e0
+Empty 400 Runtime > menu ["0.4.4"] | closes menu ["0.4.4"]
+Empty 400 Runtime > menu ["Back up", "Export registry", "Reset"] > dialog Confirm Reset Main? ResetEnv("main") > dialog Message Resetting environment | closes dialog Message
+Empty 400 Runtime > menu ["Back up", "Export registry", "Reset"] > dialog Confirm Reset Main? ResetEnv("main") | closes dialog Confirm
+Empty 400 Runtime > menu ["Back up", "Export registry", "Reset"] > dialog Confirm Reset Main? ResetEnv("main") | dialog Message Resetting environment
+Empty 400 Runtime > menu ["Back up", "Export registry", "Reset"] | closes menu ["Back
+Empty 400 Runtime > menu ["Back up", "Export registry", "Reset"] | dialog Confirm Reset Main? ResetEnv("main")
+Empty 400 Runtime > menu ["Back up", "Export registry", "Reset"] | job Creating backup
+Empty 400 Runtime > menu ["Back up", "Export registry", "Reset"] | job Exporting registry
+Empty 400 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | closes menu ["Windows
+Empty 400 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: Win11)
+Empty 400 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: Win7)
+Empty 400 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: Win81)
+Empty 400 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: WinXp)
+Empty 400 Runtime | dialog Confirm Reinstall system files? Reinstall
+Empty 400 Runtime | dialog More
+Empty 400 Runtime | dialog NewEnv
+Empty 400 Runtime | host PickFile(Backup)
+Empty 400 Runtime | host PickFile(Component)
+Empty 400 Runtime | menu ["0.4.4"]
+Empty 400 Runtime | menu ["Back up", "Export registry", "Reset"]
+Empty 400 Runtime | menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"]
+Empty 400 Runtime | page Add
+Empty 400 Runtime | page Apps
+Empty 400 Runtime | page Files
+Empty 400 Runtime | page Home
+Empty 400 Runtime | toast Missing runtime file: runtime/prefix.tzst: No such file or directory (os error 2)
+Empty 400 Settings 0 > dialog More | closes dialog More
+Empty 400 Settings 0 > dialog More | page Diagnostics
+Empty 400 Settings 0 > dialog More | page Runtime
+Empty 400 Settings 0 > menu ["Follow system", "Light", "Dark"] | closes menu ["Follow
+Empty 400 Settings 0 > menu ["Follow system", "Light", "Dark"] | sets settings: settings Settings { theme: Dark
+Empty 400 Settings 0 > menu ["Follow system", "Light", "Dark"] | sets settings: settings Settings { theme: Light
+Empty 400 Settings 0 | dialog More
+Empty 400 Settings 0 | menu ["Follow system", "Light", "Dark"]
+Empty 400 Settings 0 | page Add
+Empty 400 Settings 0 | page Apps
+Empty 400 Settings 0 | page Files
+Empty 400 Settings 0 | page Home
+Empty 400 Settings 0 | section 1
+Empty 400 Settings 0 | section 2
+Empty 400 Settings 0 | section 3
+Empty 400 Settings 0 | section 4
+Empty 400 Settings 0 | section 5
+Empty 400 Settings 0 | section 6
+Empty 400 Settings 0 | section 7
+Empty 400 Settings 0 | section 8
+Empty 400 Settings 0 | section 9
+Empty 400 Settings 0 | sets settings: list_view: true
+Empty 400 Settings 1 > dialog More | closes dialog More
+Empty 400 Settings 1 > dialog More | page Diagnostics
+Empty 400 Settings 1 > dialog More | page Runtime
+Empty 400 Settings 1 > menu ["Recently used", "Name", "Date added"] | closes menu ["Recently
+Empty 400 Settings 1 > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Added
+Empty 400 Settings 1 > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Name
+Empty 400 Settings 1 | dialog More
+Empty 400 Settings 1 | menu ["Recently used", "Name", "Date added"]
+Empty 400 Settings 1 | page Add
+Empty 400 Settings 1 | page Apps
+Empty 400 Settings 1 | page Files
+Empty 400 Settings 1 | page Home
+Empty 400 Settings 1 | section 0
+Empty 400 Settings 1 | section 2
+Empty 400 Settings 1 | section 3
+Empty 400 Settings 1 | section 4
+Empty 400 Settings 1 | section 5
+Empty 400 Settings 1 | section 6
+Empty 400 Settings 1 | section 7
+Empty 400 Settings 1 | section 8
+Empty 400 Settings 1 | section 9
+Empty 400 Settings 1 | sets settings: keep_awake: false
+Empty 400 Settings 2 > dialog More | closes dialog More
+Empty 400 Settings 2 > dialog More | page Diagnostics
+Empty 400 Settings 2 > dialog More | page Runtime
+Empty 400 Settings 2 | dialog More
+Empty 400 Settings 2 | page Add
+Empty 400 Settings 2 | page Apps
+Empty 400 Settings 2 | page Files
+Empty 400 Settings 2 | page Home
+Empty 400 Settings 2 | page Runtime
+Empty 400 Settings 2 | section 0
+Empty 400 Settings 2 | section 1
+Empty 400 Settings 2 | section 3
+Empty 400 Settings 2 | section 4
+Empty 400 Settings 2 | section 5
+Empty 400 Settings 2 | section 6
+Empty 400 Settings 2 | section 7
+Empty 400 Settings 2 | section 8
+Empty 400 Settings 2 | section 9
+Empty 400 Settings 3 > dialog More | closes dialog More
+Empty 400 Settings 3 > dialog More | page Diagnostics
+Empty 400 Settings 3 > dialog More | page Runtime
+Empty 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | closes menu ["800
+Empty 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: height: 800
+Empty 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1024, height: 768
+Empty 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1600, height: 900
+Empty 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1920, height: 1080
+Empty 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 800, height: 600
+Empty 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | closes menu ["Automatic",
+Empty 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Dxvk1
+Empty 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Dxvk2
+Empty 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Gdi
+Empty 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: WineD3D
+Empty 400 Settings 3 | dialog More
+Empty 400 Settings 3 | menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"]
+Empty 400 Settings 3 | menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"]
+Empty 400 Settings 3 | page Add
+Empty 400 Settings 3 | page Apps
+Empty 400 Settings 3 | page Files
+Empty 400 Settings 3 | page Home
+Empty 400 Settings 3 | section 0
+Empty 400 Settings 3 | section 1
+Empty 400 Settings 3 | section 2
+Empty 400 Settings 3 | section 4
+Empty 400 Settings 3 | section 5
+Empty 400 Settings 3 | section 6
+Empty 400 Settings 3 | section 7
+Empty 400 Settings 3 | section 8
+Empty 400 Settings 3 | section 9
+Empty 400 Settings 4 > dialog More | closes dialog More
+Empty 400 Settings 4 > dialog More | page Diagnostics
+Empty 400 Settings 4 > dialog More | page Runtime
+Empty 400 Settings 4 | dialog More
+Empty 400 Settings 4 | page Add
+Empty 400 Settings 4 | page Apps
+Empty 400 Settings 4 | page Files
+Empty 400 Settings 4 | page Home
+Empty 400 Settings 4 | section 0
+Empty 400 Settings 4 | section 1
+Empty 400 Settings 4 | section 2
+Empty 400 Settings 4 | section 3
+Empty 400 Settings 4 | section 5
+Empty 400 Settings 4 | section 6
+Empty 400 Settings 4 | section 7
+Empty 400 Settings 4 | section 8
+Empty 400 Settings 4 | section 9
+Empty 400 Settings 4 | sets settings: audio: false
+Empty 400 Settings 4 | sets settings: audio_latency_ms: 110
+Empty 400 Settings 4 | sets settings: audio_latency_ms: 20
+Empty 400 Settings 5 > dialog More | closes dialog More
+Empty 400 Settings 5 > dialog More | page Diagnostics
+Empty 400 Settings 5 > dialog More | page Runtime
+Empty 400 Settings 5 > menu ["Trackpad", "Tap where you touch"] | closes menu ["Trackpad",
+Empty 400 Settings 5 > menu ["Trackpad", "Tap where you touch"] | sets settings: pointer: Direct
+Empty 400 Settings 5 | dialog More
+Empty 400 Settings 5 | menu ["Trackpad", "Tap where you touch"]
+Empty 400 Settings 5 | page Add
+Empty 400 Settings 5 | page Apps
+Empty 400 Settings 5 | page Files
+Empty 400 Settings 5 | page Home
+Empty 400 Settings 5 | section 0
+Empty 400 Settings 5 | section 1
+Empty 400 Settings 5 | section 2
+Empty 400 Settings 5 | section 3
+Empty 400 Settings 5 | section 4
+Empty 400 Settings 5 | section 6
+Empty 400 Settings 5 | section 7
+Empty 400 Settings 5 | section 8
+Empty 400 Settings 5 | section 9
+Empty 400 Settings 5 | sets settings: pointer_speed: 175
+Empty 400 Settings 5 | sets settings: pointer_speed: 25
+Empty 400 Settings 5 | sets settings: show_controls: true
+Empty 400 Settings 6 > dialog More | closes dialog More
+Empty 400 Settings 6 > dialog More | page Diagnostics
+Empty 400 Settings 6 > dialog More | page Runtime
+Empty 400 Settings 6 | dialog More
+Empty 400 Settings 6 | page Add
+Empty 400 Settings 6 | page Apps
+Empty 400 Settings 6 | page Files
+Empty 400 Settings 6 | page Home
+Empty 400 Settings 6 | section 0
+Empty 400 Settings 6 | section 1
+Empty 400 Settings 6 | section 2
+Empty 400 Settings 6 | section 3
+Empty 400 Settings 6 | section 4
+Empty 400 Settings 6 | section 5
+Empty 400 Settings 6 | section 7
+Empty 400 Settings 6 | section 8
+Empty 400 Settings 6 | section 9
+Empty 400 Settings 6 | toast Freed 1 KB
+Empty 400 Settings 7 > dialog More | closes dialog More
+Empty 400 Settings 7 > dialog More | page Diagnostics
+Empty 400 Settings 7 > dialog More | page Runtime
+Empty 400 Settings 7 > menu ["Stable", "Balanced", "Fast"] | closes menu ["Stable",
+Empty 400 Settings 7 > menu ["Stable", "Balanced", "Fast"] | sets settings: cpu: Fast
+Empty 400 Settings 7 > menu ["Stable", "Balanced", "Fast"] | sets settings: cpu: Stable
+Empty 400 Settings 7 | dialog More
+Empty 400 Settings 7 | menu ["Stable", "Balanced", "Fast"]
+Empty 400 Settings 7 | page Add
+Empty 400 Settings 7 | page Apps
+Empty 400 Settings 7 | page Files
+Empty 400 Settings 7 | page Home
+Empty 400 Settings 7 | section 0
+Empty 400 Settings 7 | section 1
+Empty 400 Settings 7 | section 2
+Empty 400 Settings 7 | section 3
+Empty 400 Settings 7 | section 4
+Empty 400 Settings 7 | section 5
+Empty 400 Settings 7 | section 6
+Empty 400 Settings 7 | section 8
+Empty 400 Settings 7 | section 9
+Empty 400 Settings 7 | sets settings: esync: false
+Empty 400 Settings 8 > dialog More | closes dialog More
+Empty 400 Settings 8 > dialog More | page Diagnostics
+Empty 400 Settings 8 > dialog More | page Runtime
+Empty 400 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | closes dialog Pair
+Empty 400 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | closes field 4d8994260dc00706
+Empty 400 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | field 4d89ac260dc02fce
+Empty 400 Settings 8 > dialog Pair false None  > dialog Pair false None  | closes dialog Pair
+Empty 400 Settings 8 > dialog Pair false None  > dialog Pair false None  | closes field 4d89ac260dc02fce
+Empty 400 Settings 8 > dialog Pair false None  > dialog Pair false None  | field 4d8994260dc00706
+Empty 400 Settings 8 > dialog Pair false None  | closes dialog Pair
+Empty 400 Settings 8 > dialog Pair false None  | field 4d8994260dc00706
+Empty 400 Settings 8 > dialog Pair false None  | field 4d89ac260dc02fce
+Empty 400 Settings 8 > dialog Pair true None  > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Empty 400 Settings 8 > dialog Pair true None  > dialog Pair true None  | closes dialog Pair
+Empty 400 Settings 8 > dialog Pair true None  > dialog Pair true None  | closes field 4d89ac260dc02fce
+Empty 400 Settings 8 > dialog Pair true None  > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Empty 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | closes dialog Pair
+Empty 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | field 4d89ac260dc02fce
+Empty 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Empty 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Empty 400 Settings 8 > dialog Pair true None  | closes dialog Pair
+Empty 400 Settings 8 > dialog Pair true None  | field 4d89ac260dc02fce
+Empty 400 Settings 8 > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Empty 400 Settings 8 | dialog More
+Empty 400 Settings 8 | dialog Pair false None 
+Empty 400 Settings 8 | dialog Pair true None 
+Empty 400 Settings 8 | page Add
+Empty 400 Settings 8 | page Apps
+Empty 400 Settings 8 | page Files
+Empty 400 Settings 8 | page Home
+Empty 400 Settings 8 | section 0
+Empty 400 Settings 8 | section 1
+Empty 400 Settings 8 | section 2
+Empty 400 Settings 8 | section 3
+Empty 400 Settings 8 | section 4
+Empty 400 Settings 8 | section 5
+Empty 400 Settings 8 | section 6
+Empty 400 Settings 8 | section 7
+Empty 400 Settings 8 | section 9
+Empty 400 Settings 8 | sets settings: logging: true
+Empty 400 Settings 9 > dialog More | closes dialog More
+Empty 400 Settings 9 > dialog More | page Diagnostics
+Empty 400 Settings 9 > dialog More | page Runtime
+Empty 400 Settings 9 | dialog More
+Empty 400 Settings 9 | page Add
+Empty 400 Settings 9 | page Apps
+Empty 400 Settings 9 | page Files
+Empty 400 Settings 9 | page Home
+Empty 400 Settings 9 | section 0
+Empty 400 Settings 9 | section 1
+Empty 400 Settings 9 | section 2
+Empty 400 Settings 9 | section 3
+Empty 400 Settings 9 | section 4
+Empty 400 Settings 9 | section 5
+Empty 400 Settings 9 | section 6
+Empty 400 Settings 9 | section 7
+Empty 400 Settings 9 | section 8
+Fresh 400 Add > dialog Message Setting up Windows support | closes dialog Message
+Fresh 400 Add > dialog More | closes dialog More
+Fresh 400 Add > dialog More | page Diagnostics
+Fresh 400 Add > dialog More | page Runtime
+Fresh 400 Add > dialog More | page Settings
+Fresh 400 Add | dialog Message Setting up Windows support
+Fresh 400 Add | dialog More
+Fresh 400 Add | page Apps
+Fresh 400 Add | page Files
+Fresh 400 Add | page Home
+Fresh 400 Apps > dialog More | closes dialog More
+Fresh 400 Apps > dialog More | page Diagnostics
+Fresh 400 Apps > dialog More | page Runtime
+Fresh 400 Apps > dialog More | page Settings
+Fresh 400 Apps > menu ["Recently used", "Name", "Date added"] | closes menu ["Recently
+Fresh 400 Apps > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Added
+Fresh 400 Apps > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Name
+Fresh 400 Apps | dialog More
+Fresh 400 Apps | field 220bcce27242e1e9
+Fresh 400 Apps | filter 1
+Fresh 400 Apps | filter 2
+Fresh 400 Apps | filter 3
+Fresh 400 Apps | menu ["Recently used", "Name", "Date added"]
+Fresh 400 Apps | page Add
+Fresh 400 Apps | page Files
+Fresh 400 Apps | page Home
+Fresh 400 Apps | sets settings: list_view: true
+Fresh 400 Diagnostics > dialog Message Setting up Windows support | closes dialog Message
+Fresh 400 Diagnostics > dialog More | closes dialog More
+Fresh 400 Diagnostics > dialog More | page Runtime
+Fresh 400 Diagnostics > dialog More | page Settings
+Fresh 400 Diagnostics | dialog Message Setting up Windows support
+Fresh 400 Diagnostics | dialog More
+Fresh 400 Diagnostics | host CopyText
+Fresh 400 Diagnostics | host ShareText
+Fresh 400 Diagnostics | job Setting up Windows support
+Fresh 400 Diagnostics | page Add
+Fresh 400 Diagnostics | page Apps
+Fresh 400 Diagnostics | page Files
+Fresh 400 Diagnostics | page Home
+Fresh 400 Diagnostics | toast Report copied
+Fresh 400 Files > dialog More | closes dialog More
+Fresh 400 Files > dialog More | page Diagnostics
+Fresh 400 Files > dialog More | page Runtime
+Fresh 400 Files > dialog More | page Settings
+Fresh 400 Files | dialog More
+Fresh 400 Files | dir /backups
+Fresh 400 Files | dir /envs/main/prefix/drive_c
+Fresh 400 Files | host PickFile(Program)
+Fresh 400 Files | page Add
+Fresh 400 Files | page Apps
+Fresh 400 Files | page Home
+Fresh 400 Files | tab 1
+Fresh 400 Files | tab 2
+Fresh 400 Files | tab 3
+Fresh 400 Home > dialog Message Setting up Windows support | closes dialog Message
+Fresh 400 Home > dialog More | closes dialog More
+Fresh 400 Home > dialog More | page Diagnostics
+Fresh 400 Home > dialog More | page Runtime
+Fresh 400 Home > dialog More | page Settings
+Fresh 400 Home | dialog Message Setting up Windows support
+Fresh 400 Home | dialog More
+Fresh 400 Home | page Add
+Fresh 400 Home | page Apps
+Fresh 400 Home | page Files
+Fresh 400 Runtime > dialog Message Setting up Windows support | closes dialog Message
+Fresh 400 Runtime > dialog More | closes dialog More
+Fresh 400 Runtime > dialog More | page Diagnostics
+Fresh 400 Runtime > dialog More | page Settings
+Fresh 400 Runtime | dialog Message Setting up Windows support
+Fresh 400 Runtime | dialog More
+Fresh 400 Runtime | page Add
+Fresh 400 Runtime | page Apps
+Fresh 400 Runtime | page Files
+Fresh 400 Runtime | page Home
+Fresh 400 Settings 0 > dialog More | closes dialog More
+Fresh 400 Settings 0 > dialog More | page Diagnostics
+Fresh 400 Settings 0 > dialog More | page Runtime
+Fresh 400 Settings 0 > menu ["Follow system", "Light", "Dark"] | closes menu ["Follow
+Fresh 400 Settings 0 > menu ["Follow system", "Light", "Dark"] | sets settings: settings Settings { theme: Dark
+Fresh 400 Settings 0 > menu ["Follow system", "Light", "Dark"] | sets settings: settings Settings { theme: Light
+Fresh 400 Settings 0 | dialog More
+Fresh 400 Settings 0 | menu ["Follow system", "Light", "Dark"]
+Fresh 400 Settings 0 | page Add
+Fresh 400 Settings 0 | page Apps
+Fresh 400 Settings 0 | page Files
+Fresh 400 Settings 0 | page Home
+Fresh 400 Settings 0 | section 1
+Fresh 400 Settings 0 | section 2
+Fresh 400 Settings 0 | section 3
+Fresh 400 Settings 0 | section 4
+Fresh 400 Settings 0 | section 5
+Fresh 400 Settings 0 | section 6
+Fresh 400 Settings 0 | section 7
+Fresh 400 Settings 0 | section 8
+Fresh 400 Settings 0 | section 9
+Fresh 400 Settings 0 | sets settings: list_view: true
+Fresh 400 Settings 1 > dialog More | closes dialog More
+Fresh 400 Settings 1 > dialog More | page Diagnostics
+Fresh 400 Settings 1 > dialog More | page Runtime
+Fresh 400 Settings 1 > menu ["Recently used", "Name", "Date added"] | closes menu ["Recently
+Fresh 400 Settings 1 > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Added
+Fresh 400 Settings 1 > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Name
+Fresh 400 Settings 1 | dialog More
+Fresh 400 Settings 1 | menu ["Recently used", "Name", "Date added"]
+Fresh 400 Settings 1 | page Add
+Fresh 400 Settings 1 | page Apps
+Fresh 400 Settings 1 | page Files
+Fresh 400 Settings 1 | page Home
+Fresh 400 Settings 1 | section 0
+Fresh 400 Settings 1 | section 2
+Fresh 400 Settings 1 | section 3
+Fresh 400 Settings 1 | section 4
+Fresh 400 Settings 1 | section 5
+Fresh 400 Settings 1 | section 6
+Fresh 400 Settings 1 | section 7
+Fresh 400 Settings 1 | section 8
+Fresh 400 Settings 1 | section 9
+Fresh 400 Settings 1 | sets settings: keep_awake: false
+Fresh 400 Settings 2 > dialog More | closes dialog More
+Fresh 400 Settings 2 > dialog More | page Diagnostics
+Fresh 400 Settings 2 > dialog More | page Runtime
+Fresh 400 Settings 2 | dialog More
+Fresh 400 Settings 2 | page Add
+Fresh 400 Settings 2 | page Apps
+Fresh 400 Settings 2 | page Files
+Fresh 400 Settings 2 | page Home
+Fresh 400 Settings 2 | page Runtime
+Fresh 400 Settings 2 | section 0
+Fresh 400 Settings 2 | section 1
+Fresh 400 Settings 2 | section 3
+Fresh 400 Settings 2 | section 4
+Fresh 400 Settings 2 | section 5
+Fresh 400 Settings 2 | section 6
+Fresh 400 Settings 2 | section 7
+Fresh 400 Settings 2 | section 8
+Fresh 400 Settings 2 | section 9
+Fresh 400 Settings 3 > dialog More | closes dialog More
+Fresh 400 Settings 3 > dialog More | page Diagnostics
+Fresh 400 Settings 3 > dialog More | page Runtime
+Fresh 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | closes menu ["800
+Fresh 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: height: 800
+Fresh 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1024, height: 768
+Fresh 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1600, height: 900
+Fresh 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1920, height: 1080
+Fresh 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 800, height: 600
+Fresh 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | closes menu ["Automatic",
+Fresh 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Dxvk1
+Fresh 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Dxvk2
+Fresh 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Gdi
+Fresh 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: WineD3D
+Fresh 400 Settings 3 | dialog More
+Fresh 400 Settings 3 | menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"]
+Fresh 400 Settings 3 | menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"]
+Fresh 400 Settings 3 | page Add
+Fresh 400 Settings 3 | page Apps
+Fresh 400 Settings 3 | page Files
+Fresh 400 Settings 3 | page Home
+Fresh 400 Settings 3 | section 0
+Fresh 400 Settings 3 | section 1
+Fresh 400 Settings 3 | section 2
+Fresh 400 Settings 3 | section 4
+Fresh 400 Settings 3 | section 5
+Fresh 400 Settings 3 | section 6
+Fresh 400 Settings 3 | section 7
+Fresh 400 Settings 3 | section 8
+Fresh 400 Settings 3 | section 9
+Fresh 400 Settings 4 > dialog More | closes dialog More
+Fresh 400 Settings 4 > dialog More | page Diagnostics
+Fresh 400 Settings 4 > dialog More | page Runtime
+Fresh 400 Settings 4 | dialog More
+Fresh 400 Settings 4 | page Add
+Fresh 400 Settings 4 | page Apps
+Fresh 400 Settings 4 | page Files
+Fresh 400 Settings 4 | page Home
+Fresh 400 Settings 4 | section 0
+Fresh 400 Settings 4 | section 1
+Fresh 400 Settings 4 | section 2
+Fresh 400 Settings 4 | section 3
+Fresh 400 Settings 4 | section 5
+Fresh 400 Settings 4 | section 6
+Fresh 400 Settings 4 | section 7
+Fresh 400 Settings 4 | section 8
+Fresh 400 Settings 4 | section 9
+Fresh 400 Settings 4 | sets settings: audio: false
+Fresh 400 Settings 4 | sets settings: audio_latency_ms: 110
+Fresh 400 Settings 4 | sets settings: audio_latency_ms: 20
+Fresh 400 Settings 5 > dialog More | closes dialog More
+Fresh 400 Settings 5 > dialog More | page Diagnostics
+Fresh 400 Settings 5 > dialog More | page Runtime
+Fresh 400 Settings 5 > menu ["Trackpad", "Tap where you touch"] | closes menu ["Trackpad",
+Fresh 400 Settings 5 > menu ["Trackpad", "Tap where you touch"] | sets settings: pointer: Direct
+Fresh 400 Settings 5 | dialog More
+Fresh 400 Settings 5 | menu ["Trackpad", "Tap where you touch"]
+Fresh 400 Settings 5 | page Add
+Fresh 400 Settings 5 | page Apps
+Fresh 400 Settings 5 | page Files
+Fresh 400 Settings 5 | page Home
+Fresh 400 Settings 5 | section 0
+Fresh 400 Settings 5 | section 1
+Fresh 400 Settings 5 | section 2
+Fresh 400 Settings 5 | section 3
+Fresh 400 Settings 5 | section 4
+Fresh 400 Settings 5 | section 6
+Fresh 400 Settings 5 | section 7
+Fresh 400 Settings 5 | section 8
+Fresh 400 Settings 5 | section 9
+Fresh 400 Settings 5 | sets settings: pointer_speed: 175
+Fresh 400 Settings 5 | sets settings: pointer_speed: 25
+Fresh 400 Settings 5 | sets settings: show_controls: true
+Fresh 400 Settings 6 > dialog More | closes dialog More
+Fresh 400 Settings 6 > dialog More | page Diagnostics
+Fresh 400 Settings 6 > dialog More | page Runtime
+Fresh 400 Settings 6 | dialog More
+Fresh 400 Settings 6 | page Add
+Fresh 400 Settings 6 | page Apps
+Fresh 400 Settings 6 | page Files
+Fresh 400 Settings 6 | page Home
+Fresh 400 Settings 6 | section 0
+Fresh 400 Settings 6 | section 1
+Fresh 400 Settings 6 | section 2
+Fresh 400 Settings 6 | section 3
+Fresh 400 Settings 6 | section 4
+Fresh 400 Settings 6 | section 5
+Fresh 400 Settings 6 | section 7
+Fresh 400 Settings 6 | section 8
+Fresh 400 Settings 6 | section 9
+Fresh 400 Settings 6 | toast Freed 0 KB
+Fresh 400 Settings 7 > dialog More | closes dialog More
+Fresh 400 Settings 7 > dialog More | page Diagnostics
+Fresh 400 Settings 7 > dialog More | page Runtime
+Fresh 400 Settings 7 > menu ["Stable", "Balanced", "Fast"] | closes menu ["Stable",
+Fresh 400 Settings 7 > menu ["Stable", "Balanced", "Fast"] | sets settings: cpu: Fast
+Fresh 400 Settings 7 > menu ["Stable", "Balanced", "Fast"] | sets settings: cpu: Stable
+Fresh 400 Settings 7 | dialog More
+Fresh 400 Settings 7 | menu ["Stable", "Balanced", "Fast"]
+Fresh 400 Settings 7 | page Add
+Fresh 400 Settings 7 | page Apps
+Fresh 400 Settings 7 | page Files
+Fresh 400 Settings 7 | page Home
+Fresh 400 Settings 7 | section 0
+Fresh 400 Settings 7 | section 1
+Fresh 400 Settings 7 | section 2
+Fresh 400 Settings 7 | section 3
+Fresh 400 Settings 7 | section 4
+Fresh 400 Settings 7 | section 5
+Fresh 400 Settings 7 | section 6
+Fresh 400 Settings 7 | section 8
+Fresh 400 Settings 7 | section 9
+Fresh 400 Settings 7 | sets settings: esync: false
+Fresh 400 Settings 8 > dialog More | closes dialog More
+Fresh 400 Settings 8 > dialog More | page Diagnostics
+Fresh 400 Settings 8 > dialog More | page Runtime
+Fresh 400 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | closes dialog Pair
+Fresh 400 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | closes field 4d8994260dc00706
+Fresh 400 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | field 4d89ac260dc02fce
+Fresh 400 Settings 8 > dialog Pair false None  > dialog Pair false None  | closes dialog Pair
+Fresh 400 Settings 8 > dialog Pair false None  > dialog Pair false None  | closes field 4d89ac260dc02fce
+Fresh 400 Settings 8 > dialog Pair false None  > dialog Pair false None  | field 4d8994260dc00706
+Fresh 400 Settings 8 > dialog Pair false None  | closes dialog Pair
+Fresh 400 Settings 8 > dialog Pair false None  | field 4d8994260dc00706
+Fresh 400 Settings 8 > dialog Pair false None  | field 4d89ac260dc02fce
+Fresh 400 Settings 8 > dialog Pair true None  > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Fresh 400 Settings 8 > dialog Pair true None  > dialog Pair true None  | closes dialog Pair
+Fresh 400 Settings 8 > dialog Pair true None  > dialog Pair true None  | closes field 4d89ac260dc02fce
+Fresh 400 Settings 8 > dialog Pair true None  > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Fresh 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | closes dialog Pair
+Fresh 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | field 4d89ac260dc02fce
+Fresh 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Fresh 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Fresh 400 Settings 8 > dialog Pair true None  | closes dialog Pair
+Fresh 400 Settings 8 > dialog Pair true None  | field 4d89ac260dc02fce
+Fresh 400 Settings 8 > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Fresh 400 Settings 8 | dialog More
+Fresh 400 Settings 8 | dialog Pair false None 
+Fresh 400 Settings 8 | dialog Pair true None 
+Fresh 400 Settings 8 | page Add
+Fresh 400 Settings 8 | page Apps
+Fresh 400 Settings 8 | page Files
+Fresh 400 Settings 8 | page Home
+Fresh 400 Settings 8 | section 0
+Fresh 400 Settings 8 | section 1
+Fresh 400 Settings 8 | section 2
+Fresh 400 Settings 8 | section 3
+Fresh 400 Settings 8 | section 4
+Fresh 400 Settings 8 | section 5
+Fresh 400 Settings 8 | section 6
+Fresh 400 Settings 8 | section 7
+Fresh 400 Settings 8 | section 9
+Fresh 400 Settings 8 | sets settings: logging: true
+Fresh 400 Settings 9 > dialog More | closes dialog More
+Fresh 400 Settings 9 > dialog More | page Diagnostics
+Fresh 400 Settings 9 > dialog More | page Runtime
+Fresh 400 Settings 9 | dialog More
+Fresh 400 Settings 9 | page Add
+Fresh 400 Settings 9 | page Apps
+Fresh 400 Settings 9 | page Files
+Fresh 400 Settings 9 | page Home
+Fresh 400 Settings 9 | section 0
+Fresh 400 Settings 9 | section 1
+Fresh 400 Settings 9 | section 2
+Fresh 400 Settings 9 | section 3
+Fresh 400 Settings 9 | section 4
+Fresh 400 Settings 9 | section 5
+Fresh 400 Settings 9 | section 6
+Fresh 400 Settings 9 | section 7
+Fresh 400 Settings 9 | section 8
+Full 1000 Add > dialog Message Reading program | closes dialog Message
+Full 1000 Add > menu ["Main", "Second"] | closes menu ["Main",
+Full 1000 Add > menu ["Main", "Second"] | env second
+Full 1000 Add | dialog Message Reading program
+Full 1000 Add | host PickFile(Program)
+Full 1000 Add | menu ["Main", "Second"]
+Full 1000 Add | page Apps
+Full 1000 Add | page Diagnostics
+Full 1000 Add | page Files
+Full 1000 Add | page Home
+Full 1000 Add | page Runtime
+Full 1000 Add | page Settings
+Full 1000 Apps > menu ["Recently used", "Name", "Date added"] | closes menu ["Recently
+Full 1000 Apps > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Added
+Full 1000 Apps > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Name
+Full 1000 Apps | field 220bcce27242e1e9
+Full 1000 Apps | filter 1
+Full 1000 Apps | filter 2
+Full 1000 Apps | filter 3
+Full 1000 Apps | menu ["Recently used", "Name", "Date added"]
+Full 1000 Apps | page Add
+Full 1000 Apps | page App("alpha")
+Full 1000 Apps | page App("fav")
+Full 1000 Apps | page App("gone")
+Full 1000 Apps | page App("setup")
+Full 1000 Apps | page Diagnostics
+Full 1000 Apps | page Files
+Full 1000 Apps | page Home
+Full 1000 Apps | page Runtime
+Full 1000 Apps | page Settings
+Full 1000 Apps | sets app alpha: true
+Full 1000 Apps | sets app fav: false
+Full 1000 Apps | sets app gone: true
+Full 1000 Apps | sets app setup: true
+Full 1000 Apps | sets settings: list_view: true
+Full 1000 Apps | toast Missing runtime file: runtime/prefix.tzst: No such file or directory (os error 2)
+Full 1000 Apps | toast The program file is missing. It may have been moved or uninstalled
+Full 1000 Diagnostics > dialog Message Testing Windows support | closes dialog Message
+Full 1000 Diagnostics | dialog Message Testing Windows support
+Full 1000 Diagnostics | host CopyText
+Full 1000 Diagnostics | host ShareText
+Full 1000 Diagnostics | page Add
+Full 1000 Diagnostics | page Apps
+Full 1000 Diagnostics | page Files
+Full 1000 Diagnostics | page Home
+Full 1000 Diagnostics | page Runtime
+Full 1000 Diagnostics | page Settings
+Full 1000 Diagnostics | toast Report copied
+Full 1000 Files > dialog Message Reading program | closes dialog Message
+Full 1000 Files > menu ["Save to phone", "Delete"] > dialog Confirm Delete folder? DeleteFile("/shared/folder") | closes dialog Confirm
+Full 1000 Files > menu ["Save to phone", "Delete"] | closes menu ["Save
+Full 1000 Files > menu ["Save to phone", "Delete"] | dialog Confirm Delete folder? DeleteFile("/shared/folder")
+Full 1000 Files > menu ["Save to phone", "Delete"] | toast Only single files can be saved
+Full 1000 Files | dialog Message Reading program
+Full 1000 Files | dir /backups
+Full 1000 Files | dir /envs/main/prefix/drive_c
+Full 1000 Files | dir /shared/folder
+Full 1000 Files | host PickFile(Program)
+Full 1000 Files | menu ["Save to phone", "Delete"]
+Full 1000 Files | page Add
+Full 1000 Files | page Apps
+Full 1000 Files | page Diagnostics
+Full 1000 Files | page Home
+Full 1000 Files | page Runtime
+Full 1000 Files | page Settings
+Full 1000 Files | tab 1
+Full 1000 Files | tab 2
+Full 1000 Files | tab 3
+Full 1000 Home | page Add
+Full 1000 Home | page App("alpha")
+Full 1000 Home | page Apps
+Full 1000 Home | page Diagnostics
+Full 1000 Home | page Files
+Full 1000 Home | page Runtime
+Full 1000 Home | page Settings
+Full 1000 Home | toast Missing runtime file: runtime/prefix.tzst: No such file or directory (os error 2)
+Full 1000 Home | toast The program file is missing. It may have been moved or uninstalled
+Full 1000 Runtime > dialog Confirm Reinstall system files? Reinstall > dialog Message Setting up Windows support | closes dialog Message
+Full 1000 Runtime > dialog Confirm Reinstall system files? Reinstall | closes dialog Confirm
+Full 1000 Runtime > dialog Confirm Reinstall system files? Reinstall | dialog Message Setting up Windows support
+Full 1000 Runtime > dialog NewEnv > dialog NewEnv | closes dialog NewEnv
+Full 1000 Runtime > dialog NewEnv > dialog NewEnv | closes field 8c7fc56c93e5f6e0
+Full 1000 Runtime > dialog NewEnv | closes dialog NewEnv
+Full 1000 Runtime > dialog NewEnv | field 8c7fc56c93e5f6e0
+Full 1000 Runtime > menu ["0.4.4"] | closes menu ["0.4.4"]
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Delete Second? DeleteEnv("second") > dialog Message Deleting environment | closes dialog Message
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Delete Second? DeleteEnv("second") | closes dialog Confirm
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Delete Second? DeleteEnv("second") | dialog Message Deleting environment
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Reset Second? ResetEnv("second") > dialog Message Resetting environment | closes dialog Message
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Reset Second? ResetEnv("second") | closes dialog Confirm
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Reset Second? ResetEnv("second") | dialog Message Resetting environment
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Message Creating backup | closes dialog Message
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | closes menu ["Back
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | dialog Confirm Delete Second? DeleteEnv("second")
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | dialog Confirm Reset Second? ResetEnv("second")
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | dialog Message Creating backup
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | dialog Message Exporting registry
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | job Creating backup
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | job Exporting registry
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset"] > dialog Confirm Reset Main? ResetEnv("main") > dialog Message Resetting environment | closes dialog Message
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset"] > dialog Confirm Reset Main? ResetEnv("main") | closes dialog Confirm
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset"] > dialog Confirm Reset Main? ResetEnv("main") | dialog Message Resetting environment
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset"] | closes menu ["Back
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset"] | dialog Confirm Reset Main? ResetEnv("main")
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset"] | dialog Message Exporting registry
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset"] | host SaveFile("/backups/main-N.tar.gz")
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset"] | job Creating backup
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset"] | job Exporting registry
+Full 1000 Runtime > menu ["Back up", "Export registry", "Reset"] | toast Saved main-N.tar.gz
+Full 1000 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | closes menu ["Windows
+Full 1000 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: Win11)
+Full 1000 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: Win7)
+Full 1000 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: Win81)
+Full 1000 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: WinXp)
+Full 1000 Runtime | dialog Confirm Reinstall system files? Reinstall
+Full 1000 Runtime | dialog NewEnv
+Full 1000 Runtime | host PickFile(Backup)
+Full 1000 Runtime | host PickFile(Component)
+Full 1000 Runtime | menu ["0.4.4"]
+Full 1000 Runtime | menu ["Back up", "Export registry", "Reset", "Delete"]
+Full 1000 Runtime | menu ["Back up", "Export registry", "Reset"]
+Full 1000 Runtime | menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"]
+Full 1000 Runtime | page Add
+Full 1000 Runtime | page Apps
+Full 1000 Runtime | page Diagnostics
+Full 1000 Runtime | page Files
+Full 1000 Runtime | page Home
+Full 1000 Runtime | page Settings
+Full 1000 Runtime | toast Missing runtime file: runtime/prefix.tzst: No such file or directory (os error 2)
+Full 1000 Settings 0 > menu ["Follow system", "Light", "Dark"] | closes menu ["Follow
+Full 1000 Settings 0 > menu ["Follow system", "Light", "Dark"] | sets settings: settings Settings { theme: Dark
+Full 1000 Settings 0 > menu ["Follow system", "Light", "Dark"] | sets settings: settings Settings { theme: Light
+Full 1000 Settings 0 | menu ["Follow system", "Light", "Dark"]
+Full 1000 Settings 0 | page Add
+Full 1000 Settings 0 | page Apps
+Full 1000 Settings 0 | page Diagnostics
+Full 1000 Settings 0 | page Files
+Full 1000 Settings 0 | page Home
+Full 1000 Settings 0 | page Runtime
+Full 1000 Settings 0 | section 1
+Full 1000 Settings 0 | section 2
+Full 1000 Settings 0 | section 3
+Full 1000 Settings 0 | section 4
+Full 1000 Settings 0 | section 5
+Full 1000 Settings 0 | section 6
+Full 1000 Settings 0 | section 7
+Full 1000 Settings 0 | section 8
+Full 1000 Settings 0 | section 9
+Full 1000 Settings 0 | sets settings: list_view: true
+Full 1000 Settings 1 > menu ["Recently used", "Name", "Date added"] | closes menu ["Recently
+Full 1000 Settings 1 > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Added
+Full 1000 Settings 1 > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Name
+Full 1000 Settings 1 | menu ["Recently used", "Name", "Date added"]
+Full 1000 Settings 1 | page Add
+Full 1000 Settings 1 | page Apps
+Full 1000 Settings 1 | page Diagnostics
+Full 1000 Settings 1 | page Files
+Full 1000 Settings 1 | page Home
+Full 1000 Settings 1 | page Runtime
+Full 1000 Settings 1 | section 0
+Full 1000 Settings 1 | section 2
+Full 1000 Settings 1 | section 3
+Full 1000 Settings 1 | section 4
+Full 1000 Settings 1 | section 5
+Full 1000 Settings 1 | section 6
+Full 1000 Settings 1 | section 7
+Full 1000 Settings 1 | section 8
+Full 1000 Settings 1 | section 9
+Full 1000 Settings 1 | sets settings: keep_awake: false
+Full 1000 Settings 2 | page Add
+Full 1000 Settings 2 | page Apps
+Full 1000 Settings 2 | page Diagnostics
+Full 1000 Settings 2 | page Files
+Full 1000 Settings 2 | page Home
+Full 1000 Settings 2 | page Runtime
+Full 1000 Settings 2 | section 0
+Full 1000 Settings 2 | section 1
+Full 1000 Settings 2 | section 3
+Full 1000 Settings 2 | section 4
+Full 1000 Settings 2 | section 5
+Full 1000 Settings 2 | section 6
+Full 1000 Settings 2 | section 7
+Full 1000 Settings 2 | section 8
+Full 1000 Settings 2 | section 9
+Full 1000 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | closes menu ["800
+Full 1000 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: height: 800
+Full 1000 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1024, height: 768
+Full 1000 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1600, height: 900
+Full 1000 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1920, height: 1080
+Full 1000 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 800, height: 600
+Full 1000 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | closes menu ["Automatic",
+Full 1000 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Dxvk1
+Full 1000 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Dxvk2
+Full 1000 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Gdi
+Full 1000 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: WineD3D
+Full 1000 Settings 3 | menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"]
+Full 1000 Settings 3 | menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"]
+Full 1000 Settings 3 | page Add
+Full 1000 Settings 3 | page Apps
+Full 1000 Settings 3 | page Diagnostics
+Full 1000 Settings 3 | page Files
+Full 1000 Settings 3 | page Home
+Full 1000 Settings 3 | page Runtime
+Full 1000 Settings 3 | section 0
+Full 1000 Settings 3 | section 1
+Full 1000 Settings 3 | section 2
+Full 1000 Settings 3 | section 4
+Full 1000 Settings 3 | section 5
+Full 1000 Settings 3 | section 6
+Full 1000 Settings 3 | section 7
+Full 1000 Settings 3 | section 8
+Full 1000 Settings 3 | section 9
+Full 1000 Settings 4 | page Add
+Full 1000 Settings 4 | page Apps
+Full 1000 Settings 4 | page Diagnostics
+Full 1000 Settings 4 | page Files
+Full 1000 Settings 4 | page Home
+Full 1000 Settings 4 | page Runtime
+Full 1000 Settings 4 | section 0
+Full 1000 Settings 4 | section 1
+Full 1000 Settings 4 | section 2
+Full 1000 Settings 4 | section 3
+Full 1000 Settings 4 | section 5
+Full 1000 Settings 4 | section 6
+Full 1000 Settings 4 | section 7
+Full 1000 Settings 4 | section 8
+Full 1000 Settings 4 | section 9
+Full 1000 Settings 4 | sets settings: audio: false
+Full 1000 Settings 4 | sets settings: audio_latency_ms: 110
+Full 1000 Settings 4 | sets settings: audio_latency_ms: 20
+Full 1000 Settings 5 > menu ["Trackpad", "Tap where you touch"] | closes menu ["Trackpad",
+Full 1000 Settings 5 > menu ["Trackpad", "Tap where you touch"] | sets settings: pointer: Direct
+Full 1000 Settings 5 | menu ["Trackpad", "Tap where you touch"]
+Full 1000 Settings 5 | page Add
+Full 1000 Settings 5 | page Apps
+Full 1000 Settings 5 | page Diagnostics
+Full 1000 Settings 5 | page Files
+Full 1000 Settings 5 | page Home
+Full 1000 Settings 5 | page Runtime
+Full 1000 Settings 5 | section 0
+Full 1000 Settings 5 | section 1
+Full 1000 Settings 5 | section 2
+Full 1000 Settings 5 | section 3
+Full 1000 Settings 5 | section 4
+Full 1000 Settings 5 | section 6
+Full 1000 Settings 5 | section 7
+Full 1000 Settings 5 | section 8
+Full 1000 Settings 5 | section 9
+Full 1000 Settings 5 | sets settings: pointer_speed: 175
+Full 1000 Settings 5 | sets settings: pointer_speed: 25
+Full 1000 Settings 5 | sets settings: show_controls: true
+Full 1000 Settings 6 | page Add
+Full 1000 Settings 6 | page Apps
+Full 1000 Settings 6 | page Diagnostics
+Full 1000 Settings 6 | page Files
+Full 1000 Settings 6 | page Home
+Full 1000 Settings 6 | page Runtime
+Full 1000 Settings 6 | section 0
+Full 1000 Settings 6 | section 1
+Full 1000 Settings 6 | section 2
+Full 1000 Settings 6 | section 3
+Full 1000 Settings 6 | section 4
+Full 1000 Settings 6 | section 5
+Full 1000 Settings 6 | section 7
+Full 1000 Settings 6 | section 8
+Full 1000 Settings 6 | section 9
+Full 1000 Settings 6 | toast Freed 1 KB
+Full 1000 Settings 7 > menu ["Stable", "Balanced", "Fast"] | closes menu ["Stable",
+Full 1000 Settings 7 > menu ["Stable", "Balanced", "Fast"] | sets settings: cpu: Fast
+Full 1000 Settings 7 > menu ["Stable", "Balanced", "Fast"] | sets settings: cpu: Stable
+Full 1000 Settings 7 | menu ["Stable", "Balanced", "Fast"]
+Full 1000 Settings 7 | page Add
+Full 1000 Settings 7 | page Apps
+Full 1000 Settings 7 | page Diagnostics
+Full 1000 Settings 7 | page Files
+Full 1000 Settings 7 | page Home
+Full 1000 Settings 7 | page Runtime
+Full 1000 Settings 7 | section 0
+Full 1000 Settings 7 | section 1
+Full 1000 Settings 7 | section 2
+Full 1000 Settings 7 | section 3
+Full 1000 Settings 7 | section 4
+Full 1000 Settings 7 | section 5
+Full 1000 Settings 7 | section 6
+Full 1000 Settings 7 | section 8
+Full 1000 Settings 7 | section 9
+Full 1000 Settings 7 | sets settings: esync: false
+Full 1000 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | closes dialog Pair
+Full 1000 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | closes field 4d8994260dc00706
+Full 1000 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | field 4d89ac260dc02fce
+Full 1000 Settings 8 > dialog Pair false None  > dialog Pair false None  | closes dialog Pair
+Full 1000 Settings 8 > dialog Pair false None  > dialog Pair false None  | closes field 4d89ac260dc02fce
+Full 1000 Settings 8 > dialog Pair false None  > dialog Pair false None  | field 4d8994260dc00706
+Full 1000 Settings 8 > dialog Pair false None  | closes dialog Pair
+Full 1000 Settings 8 > dialog Pair false None  | field 4d8994260dc00706
+Full 1000 Settings 8 > dialog Pair false None  | field 4d89ac260dc02fce
+Full 1000 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | closes dialog Pair
+Full 1000 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | closes field 4d8994260dc00706
+Full 1000 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | field 4d89ac260dc02fce
+Full 1000 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | closes dialog Pair
+Full 1000 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | closes field 4d89ac260dc02fce
+Full 1000 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | field 4d8994260dc00706
+Full 1000 Settings 8 > dialog Pair false None GLOBAL | closes dialog Pair
+Full 1000 Settings 8 > dialog Pair false None GLOBAL | field 4d8994260dc00706
+Full 1000 Settings 8 > dialog Pair false None GLOBAL | field 4d89ac260dc02fce
+Full 1000 Settings 8 > dialog Pair true None  > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Full 1000 Settings 8 > dialog Pair true None  > dialog Pair true None  | closes dialog Pair
+Full 1000 Settings 8 > dialog Pair true None  > dialog Pair true None  | closes field 4d89ac260dc02fce
+Full 1000 Settings 8 > dialog Pair true None  > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 1000 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | closes dialog Pair
+Full 1000 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | field 4d89ac260dc02fce
+Full 1000 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 1000 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Full 1000 Settings 8 > dialog Pair true None  | closes dialog Pair
+Full 1000 Settings 8 > dialog Pair true None  | field 4d89ac260dc02fce
+Full 1000 Settings 8 > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 1000 Settings 8 | dialog Pair false None 
+Full 1000 Settings 8 | dialog Pair false None GLOBAL
+Full 1000 Settings 8 | dialog Pair true None 
+Full 1000 Settings 8 | page Add
+Full 1000 Settings 8 | page Apps
+Full 1000 Settings 8 | page Diagnostics
+Full 1000 Settings 8 | page Files
+Full 1000 Settings 8 | page Home
+Full 1000 Settings 8 | page Runtime
+Full 1000 Settings 8 | section 0
+Full 1000 Settings 8 | section 1
+Full 1000 Settings 8 | section 2
+Full 1000 Settings 8 | section 3
+Full 1000 Settings 8 | section 4
+Full 1000 Settings 8 | section 5
+Full 1000 Settings 8 | section 6
+Full 1000 Settings 8 | section 7
+Full 1000 Settings 8 | section 9
+Full 1000 Settings 8 | sets settings: env: {}
+Full 1000 Settings 8 | sets settings: logging: true
+Full 1000 Settings 9 | page Add
+Full 1000 Settings 9 | page Apps
+Full 1000 Settings 9 | page Diagnostics
+Full 1000 Settings 9 | page Files
+Full 1000 Settings 9 | page Home
+Full 1000 Settings 9 | page Runtime
+Full 1000 Settings 9 | section 0
+Full 1000 Settings 9 | section 1
+Full 1000 Settings 9 | section 2
+Full 1000 Settings 9 | section 3
+Full 1000 Settings 9 | section 4
+Full 1000 Settings 9 | section 5
+Full 1000 Settings 9 | section 6
+Full 1000 Settings 9 | section 7
+Full 1000 Settings 9 | section 8
+Full 400 Add > dialog Message Reading program | closes dialog Message
+Full 400 Add > dialog More | closes dialog More
+Full 400 Add > dialog More | page Diagnostics
+Full 400 Add > dialog More | page Runtime
+Full 400 Add > dialog More | page Settings
+Full 400 Add > menu ["Main", "Second"] | closes menu ["Main",
+Full 400 Add > menu ["Main", "Second"] | env second
+Full 400 Add | dialog Message Reading program
+Full 400 Add | dialog More
+Full 400 Add | host PickFile(Program)
+Full 400 Add | job Reading program
+Full 400 Add | menu ["Main", "Second"]
+Full 400 Add | page Apps
+Full 400 Add | page Files
+Full 400 Add | page Home
+Full 400 App alpha > dialog More | closes dialog More
+Full 400 App alpha > dialog More | page Diagnostics
+Full 400 App alpha > dialog More | page Runtime
+Full 400 App alpha > dialog More | page Settings
+Full 400 App alpha > menu ["Add to home screen", "Change icon", "Remove from library"] > dialog Confirm Remove Alpha? RemoveApp("alpha") | closes dialog Confirm
+Full 400 App alpha > menu ["Add to home screen", "Change icon", "Remove from library"] > dialog Confirm Remove Alpha? RemoveApp("alpha") | page Apps
+Full 400 App alpha > menu ["Add to home screen", "Change icon", "Remove from library"] > dialog Confirm Remove Alpha? RemoveApp("alpha") | sets apps: apps 3
+Full 400 App alpha > menu ["Add to home screen", "Change icon", "Remove from library"] | closes menu ["Add
+Full 400 App alpha > menu ["Add to home screen", "Change icon", "Remove from library"] | dialog Confirm Remove Alpha? RemoveApp("alpha")
+Full 400 App alpha > menu ["Add to home screen", "Change icon", "Remove from library"] | host PickFile(Icon("alpha"))
+Full 400 App alpha > menu ["Add to home screen", "Change icon", "Remove from library"] | host Shortcut { id: "alpha", name: "Alpha" }
+Full 400 App alpha | dialog More
+Full 400 App alpha | field 69884091b21374c6
+Full 400 App alpha | field 87272deb453a6918
+Full 400 App alpha | host PickFile(Icon("alpha"))
+Full 400 App alpha | menu ["Add to home screen", "Change icon", "Remove from library"]
+Full 400 App alpha | page Add
+Full 400 App alpha | page Apps
+Full 400 App alpha | page Files
+Full 400 App alpha | page Home
+Full 400 App alpha | sets app alpha: Some(RunConfig { width: 1280, height: 720, directx: Auto
+Full 400 App alpha | sets app alpha: true
+Full 400 App alpha | toast Missing runtime file: runtime/prefix.tzst: No such file or directory (os error 2)
+Full 400 App gone > dialog More | closes dialog More
+Full 400 App gone > dialog More | page Diagnostics
+Full 400 App gone > dialog More | page Runtime
+Full 400 App gone > dialog More | page Settings
+Full 400 App gone > dialog Pair false Some("gone")  > dialog Pair false Some("gone")  > dialog Pair false Some("gone")  | closes dialog Pair
+Full 400 App gone > dialog Pair false Some("gone")  > dialog Pair false Some("gone")  > dialog Pair false Some("gone")  | closes field 4d8994260dc00706
+Full 400 App gone > dialog Pair false Some("gone")  > dialog Pair false Some("gone")  > dialog Pair false Some("gone")  | field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair false Some("gone")  > dialog Pair false Some("gone")  | closes dialog Pair
+Full 400 App gone > dialog Pair false Some("gone")  > dialog Pair false Some("gone")  | closes field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair false Some("gone")  > dialog Pair false Some("gone")  | field 4d8994260dc00706
+Full 400 App gone > dialog Pair false Some("gone")  | closes dialog Pair
+Full 400 App gone > dialog Pair false Some("gone")  | field 4d8994260dc00706
+Full 400 App gone > dialog Pair false Some("gone")  | field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair false Some("gone") NAME > dialog Pair false Some("gone") NAME > dialog Pair false Some("gone") NAME | closes dialog Pair
+Full 400 App gone > dialog Pair false Some("gone") NAME > dialog Pair false Some("gone") NAME > dialog Pair false Some("gone") NAME | closes field 4d8994260dc00706
+Full 400 App gone > dialog Pair false Some("gone") NAME > dialog Pair false Some("gone") NAME > dialog Pair false Some("gone") NAME | field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair false Some("gone") NAME > dialog Pair false Some("gone") NAME | closes dialog Pair
+Full 400 App gone > dialog Pair false Some("gone") NAME > dialog Pair false Some("gone") NAME | closes field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair false Some("gone") NAME > dialog Pair false Some("gone") NAME | field 4d8994260dc00706
+Full 400 App gone > dialog Pair false Some("gone") NAME | closes dialog Pair
+Full 400 App gone > dialog Pair false Some("gone") NAME | field 4d8994260dc00706
+Full 400 App gone > dialog Pair false Some("gone") NAME | field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair true Some("gone")  > dialog Pair true Some("gone")  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Full 400 App gone > dialog Pair true Some("gone")  > dialog Pair true Some("gone")  | closes dialog Pair
+Full 400 App gone > dialog Pair true Some("gone")  > dialog Pair true Some("gone")  | closes field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair true Some("gone")  > dialog Pair true Some("gone")  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 400 App gone > dialog Pair true Some("gone")  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true Some("gone")  | closes dialog Pair
+Full 400 App gone > dialog Pair true Some("gone")  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true Some("gone")  | field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair true Some("gone")  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true Some("gone")  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 400 App gone > dialog Pair true Some("gone")  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Full 400 App gone > dialog Pair true Some("gone")  | closes dialog Pair
+Full 400 App gone > dialog Pair true Some("gone")  | field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair true Some("gone")  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 400 App gone > dialog Pair true Some("gone") d3d9 > dialog Pair true Some("gone") d3d9 > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Full 400 App gone > dialog Pair true Some("gone") d3d9 > dialog Pair true Some("gone") d3d9 | closes dialog Pair
+Full 400 App gone > dialog Pair true Some("gone") d3d9 > dialog Pair true Some("gone") d3d9 | closes field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair true Some("gone") d3d9 > dialog Pair true Some("gone") d3d9 | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 400 App gone > dialog Pair true Some("gone") d3d9 > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true Some("gone") d3d9 | closes dialog Pair
+Full 400 App gone > dialog Pair true Some("gone") d3d9 > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true Some("gone") d3d9 | field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair true Some("gone") d3d9 > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true Some("gone") d3d9 | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 400 App gone > dialog Pair true Some("gone") d3d9 > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true Some("gone") d3d9 | sets app gone: dll_overrides: {"d3d9": "native,builtin"} })
+Full 400 App gone > dialog Pair true Some("gone") d3d9 > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Full 400 App gone > dialog Pair true Some("gone") d3d9 | closes dialog Pair
+Full 400 App gone > dialog Pair true Some("gone") d3d9 | field 4d89ac260dc02fce
+Full 400 App gone > dialog Pair true Some("gone") d3d9 | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 400 App gone > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | closes menu ["800
+Full 400 App gone > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets app gone: Some(RunConfig { width: 1024, height: 768
+Full 400 App gone > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets app gone: Some(RunConfig { width: 1600, height: 900
+Full 400 App gone > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets app gone: Some(RunConfig { width: 1920, height: 1080
+Full 400 App gone > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets app gone: Some(RunConfig { width: 800, height: 600
+Full 400 App gone > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets app gone: height: 800
+Full 400 App gone > menu ["Add to home screen", "Change icon", "Remove from library"] > dialog Confirm Remove Gone? RemoveApp("gone") | closes dialog Confirm
+Full 400 App gone > menu ["Add to home screen", "Change icon", "Remove from library"] > dialog Confirm Remove Gone? RemoveApp("gone") | page Apps
+Full 400 App gone > menu ["Add to home screen", "Change icon", "Remove from library"] > dialog Confirm Remove Gone? RemoveApp("gone") | sets apps: apps 3
+Full 400 App gone > menu ["Add to home screen", "Change icon", "Remove from library"] | closes menu ["Add
+Full 400 App gone > menu ["Add to home screen", "Change icon", "Remove from library"] | dialog Confirm Remove Gone? RemoveApp("gone")
+Full 400 App gone > menu ["Add to home screen", "Change icon", "Remove from library"] | host PickFile(Icon("gone"))
+Full 400 App gone > menu ["Add to home screen", "Change icon", "Remove from library"] | host Shortcut { id: "gone", name: "Gone" }
+Full 400 App gone > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | closes menu ["Automatic",
+Full 400 App gone > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets app gone: directx: Dxvk1
+Full 400 App gone > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets app gone: directx: Dxvk2
+Full 400 App gone > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets app gone: directx: Gdi
+Full 400 App gone > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets app gone: directx: WineD3D
+Full 400 App gone > menu ["Stable", "Balanced", "Fast"] | closes menu ["Stable",
+Full 400 App gone > menu ["Stable", "Balanced", "Fast"] | sets app gone: cpu: Fast
+Full 400 App gone > menu ["Stable", "Balanced", "Fast"] | sets app gone: cpu: Stable
+Full 400 App gone | dialog More
+Full 400 App gone | dialog Pair false Some("gone") 
+Full 400 App gone | dialog Pair false Some("gone") NAME
+Full 400 App gone | dialog Pair true Some("gone") 
+Full 400 App gone | dialog Pair true Some("gone") d3d9
+Full 400 App gone | field 69884091b21374c6
+Full 400 App gone | field 87272deb453a6918
+Full 400 App gone | host PickFile(Icon("gone"))
+Full 400 App gone | menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"]
+Full 400 App gone | menu ["Add to home screen", "Change icon", "Remove from library"]
+Full 400 App gone | menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"]
+Full 400 App gone | menu ["Stable", "Balanced", "Fast"]
+Full 400 App gone | page Add
+Full 400 App gone | page Apps
+Full 400 App gone | page Files
+Full 400 App gone | page Home
+Full 400 App gone | sets app gone: None, Program)
+Full 400 App gone | sets app gone: audio: false
+Full 400 App gone | sets app gone: audio_latency_ms: 110
+Full 400 App gone | sets app gone: audio_latency_ms: 20
+Full 400 App gone | sets app gone: dll_overrides: {} })
+Full 400 App gone | sets app gone: env: {}
+Full 400 App gone | sets app gone: esync: false
+Full 400 App gone | sets app gone: true
+Full 400 App setup > dialog More | closes dialog More
+Full 400 App setup > dialog More | page Diagnostics
+Full 400 App setup > dialog More | page Runtime
+Full 400 App setup > dialog More | page Settings
+Full 400 App setup > menu ["Add to home screen", "Change icon", "Remove from library"] > dialog Confirm Remove Setup? RemoveApp("setup") | closes dialog Confirm
+Full 400 App setup > menu ["Add to home screen", "Change icon", "Remove from library"] > dialog Confirm Remove Setup? RemoveApp("setup") | page Apps
+Full 400 App setup > menu ["Add to home screen", "Change icon", "Remove from library"] > dialog Confirm Remove Setup? RemoveApp("setup") | sets apps: apps 3
+Full 400 App setup > menu ["Add to home screen", "Change icon", "Remove from library"] | closes menu ["Add
+Full 400 App setup > menu ["Add to home screen", "Change icon", "Remove from library"] | dialog Confirm Remove Setup? RemoveApp("setup")
+Full 400 App setup > menu ["Add to home screen", "Change icon", "Remove from library"] | host PickFile(Icon("setup"))
+Full 400 App setup > menu ["Add to home screen", "Change icon", "Remove from library"] | host Shortcut { id: "setup", name: "Setup" }
+Full 400 App setup | dialog More
+Full 400 App setup | field 69884091b21374c6
+Full 400 App setup | field 87272deb453a6918
+Full 400 App setup | host PickFile(Icon("setup"))
+Full 400 App setup | menu ["Add to home screen", "Change icon", "Remove from library"]
+Full 400 App setup | page Add
+Full 400 App setup | page Apps
+Full 400 App setup | page Files
+Full 400 App setup | page Home
+Full 400 App setup | sets app setup: Some(RunConfig { width: 1280, height: 720, directx: Auto
+Full 400 App setup | sets app setup: true
+Full 400 App setup | toast Missing runtime file: runtime/prefix.tzst: No such file or directory (os error 2)
+Full 400 Apps > dialog More | closes dialog More
+Full 400 Apps > dialog More | page Diagnostics
+Full 400 Apps > dialog More | page Runtime
+Full 400 Apps > dialog More | page Settings
+Full 400 Apps > menu ["Recently used", "Name", "Date added"] | closes menu ["Recently
+Full 400 Apps > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Added
+Full 400 Apps > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Name
+Full 400 Apps list > dialog More | closes dialog More
+Full 400 Apps list > dialog More | page Diagnostics
+Full 400 Apps list > dialog More | page Runtime
+Full 400 Apps list > dialog More | page Settings
+Full 400 Apps list > menu ["Recently used", "Name", "Date added"] | closes menu ["Recently
+Full 400 Apps list > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Added
+Full 400 Apps list > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Name
+Full 400 Apps list | dialog More
+Full 400 Apps list | field 220bcce27242e1e9
+Full 400 Apps list | filter 1
+Full 400 Apps list | filter 2
+Full 400 Apps list | filter 3
+Full 400 Apps list | menu ["Recently used", "Name", "Date added"]
+Full 400 Apps list | page Add
+Full 400 Apps list | page App("alpha")
+Full 400 Apps list | page App("fav")
+Full 400 Apps list | page App("gone")
+Full 400 Apps list | page App("setup")
+Full 400 Apps list | page Files
+Full 400 Apps list | page Home
+Full 400 Apps list | sets settings: list_view: false
+Full 400 Apps list | toast Missing runtime file: runtime/prefix.tzst: No such file or directory (os error 2)
+Full 400 Apps list | toast The program file is missing. It may have been moved or uninstalled
+Full 400 Apps | dialog More
+Full 400 Apps | field 220bcce27242e1e9
+Full 400 Apps | filter 1
+Full 400 Apps | filter 2
+Full 400 Apps | filter 3
+Full 400 Apps | menu ["Recently used", "Name", "Date added"]
+Full 400 Apps | page Add
+Full 400 Apps | page App("alpha")
+Full 400 Apps | page App("fav")
+Full 400 Apps | page App("gone")
+Full 400 Apps | page App("setup")
+Full 400 Apps | page Files
+Full 400 Apps | page Home
+Full 400 Apps | sets app alpha: true
+Full 400 Apps | sets app fav: false
+Full 400 Apps | sets app gone: true
+Full 400 Apps | sets app setup: true
+Full 400 Apps | sets settings: list_view: true
+Full 400 Apps | toast Missing runtime file: runtime/prefix.tzst: No such file or directory (os error 2)
+Full 400 Apps | toast The program file is missing. It may have been moved or uninstalled
+Full 400 Diagnostics > dialog Message Testing Windows support | closes dialog Message
+Full 400 Diagnostics > dialog More | closes dialog More
+Full 400 Diagnostics > dialog More | page Runtime
+Full 400 Diagnostics > dialog More | page Settings
+Full 400 Diagnostics | dialog Message Testing Windows support
+Full 400 Diagnostics | dialog More
+Full 400 Diagnostics | host CopyText
+Full 400 Diagnostics | host ShareText
+Full 400 Diagnostics | page Add
+Full 400 Diagnostics | page Apps
+Full 400 Diagnostics | page Files
+Full 400 Diagnostics | page Home
+Full 400 Diagnostics | toast Report copied
+Full 400 Draft > dialog More | closes dialog More
+Full 400 Draft > dialog More | page Diagnostics
+Full 400 Draft > dialog More | page Runtime
+Full 400 Draft > dialog More | page Settings
+Full 400 Draft > menu ["Main", "Second"] | closes menu ["Main",
+Full 400 Draft > menu ["Main", "Second"] | draft D:\a\one.exe New Program second 
+Full 400 Draft > menu ["Program", "Installer"] | closes menu ["Program",
+Full 400 Draft > menu ["Program", "Installer"] | draft D:\a\one.exe New Installer main 
+Full 400 Draft > menu ["one.exe", "two.exe"] | closes menu ["one.exe",
+Full 400 Draft > menu ["one.exe", "two.exe"] | draft D:\a\two.exe New Program main 
+Full 400 Draft | adds app
+Full 400 Draft | closes draft D:\a\one.exe
+Full 400 Draft | dialog More
+Full 400 Draft | field 30ffd27e587b2426
+Full 400 Draft | field 5204bfd7ee854178
+Full 400 Draft | menu ["Main", "Second"]
+Full 400 Draft | menu ["Program", "Installer"]
+Full 400 Draft | menu ["one.exe", "two.exe"]
+Full 400 Draft | page Apps
+Full 400 Draft | page Files
+Full 400 Draft | page Home
+Full 400 Draft | sets apps: apps 5
+Full 400 Draft | toast The program file is missing. It may have been moved or uninstalled
+Full 400 Error | closes dialog Message
+Full 400 Files 1 > dialog More | closes dialog More
+Full 400 Files 1 > dialog More | page Diagnostics
+Full 400 Files 1 > dialog More | page Runtime
+Full 400 Files 1 > dialog More | page Settings
+Full 400 Files 1 | dialog More
+Full 400 Files 1 | dir /backups
+Full 400 Files 1 | dir /envs/main/prefix/drive_c/app
+Full 400 Files 1 | dir /shared
+Full 400 Files 1 | page Add
+Full 400 Files 1 | page Apps
+Full 400 Files 1 | page Home
+Full 400 Files 1 | tab 0
+Full 400 Files 1 | tab 2
+Full 400 Files 1 | tab 3
+Full 400 Files 2 > dialog More | closes dialog More
+Full 400 Files 2 > dialog More | page Diagnostics
+Full 400 Files 2 > dialog More | page Runtime
+Full 400 Files 2 > dialog More | page Settings
+Full 400 Files 2 | dialog More
+Full 400 Files 2 | dir /backups
+Full 400 Files 2 | dir /envs/main/prefix/drive_c
+Full 400 Files 2 | host StorageAccess
+Full 400 Files 2 | page Add
+Full 400 Files 2 | page Apps
+Full 400 Files 2 | page Home
+Full 400 Files 2 | tab 0
+Full 400 Files 2 | tab 1
+Full 400 Files 2 | tab 3
+Full 400 Files 3 > dialog Message Reading program | closes dialog Message
+Full 400 Files 3 > dialog More | closes dialog More
+Full 400 Files 3 > dialog More | page Diagnostics
+Full 400 Files 3 > dialog More | page Runtime
+Full 400 Files 3 > dialog More | page Settings
+Full 400 Files 3 > menu ["Save to phone", "Delete"] > dialog Confirm Delete Main.zip? DeleteFile("/backups/Main.zip") | closes dialog Confirm
+Full 400 Files 3 > menu ["Save to phone", "Delete"] | closes menu ["Save
+Full 400 Files 3 > menu ["Save to phone", "Delete"] | dialog Confirm Delete Main.zip? DeleteFile("/backups/Main.zip")
+Full 400 Files 3 > menu ["Save to phone", "Delete"] | host SaveFile("/backups/Main.zip")
+Full 400 Files 3 | dialog Message Reading program
+Full 400 Files 3 | dialog More
+Full 400 Files 3 | dir /envs/main/prefix/drive_c
+Full 400 Files 3 | dir /shared
+Full 400 Files 3 | menu ["Save to phone", "Delete"]
+Full 400 Files 3 | page Add
+Full 400 Files 3 | page Apps
+Full 400 Files 3 | page Home
+Full 400 Files 3 | tab 0
+Full 400 Files 3 | tab 1
+Full 400 Files 3 | tab 2
+Full 400 Files > dialog Message Reading program | closes dialog Message
+Full 400 Files > dialog More | closes dialog More
+Full 400 Files > dialog More | page Diagnostics
+Full 400 Files > dialog More | page Runtime
+Full 400 Files > dialog More | page Settings
+Full 400 Files > menu ["Save to phone", "Delete"] > dialog Confirm Delete folder? DeleteFile("/shared/folder") | closes dialog Confirm
+Full 400 Files > menu ["Save to phone", "Delete"] | closes menu ["Save
+Full 400 Files > menu ["Save to phone", "Delete"] | dialog Confirm Delete folder? DeleteFile("/shared/folder")
+Full 400 Files > menu ["Save to phone", "Delete"] | toast Only single files can be saved
+Full 400 Files phone > dialog Message Importing file | closes dialog Message
+Full 400 Files phone > dialog More | closes dialog More
+Full 400 Files phone > dialog More | page Diagnostics
+Full 400 Files phone > dialog More | page Runtime
+Full 400 Files phone > dialog More | page Settings
+Full 400 Files phone | dialog Message Importing file
+Full 400 Files phone | dialog More
+Full 400 Files phone | dir /backups
+Full 400 Files phone | dir /envs/main/prefix/drive_c
+Full 400 Files phone | dir /shared/folder
+Full 400 Files phone | page Add
+Full 400 Files phone | page Apps
+Full 400 Files phone | page Home
+Full 400 Files phone | tab 0
+Full 400 Files phone | tab 1
+Full 400 Files phone | tab 3
+Full 400 Files | dialog Message Reading program
+Full 400 Files | dialog More
+Full 400 Files | dir /backups
+Full 400 Files | dir /envs/main/prefix/drive_c
+Full 400 Files | dir /shared/folder
+Full 400 Files | host PickFile(Program)
+Full 400 Files | job Reading program
+Full 400 Files | menu ["Save to phone", "Delete"]
+Full 400 Files | page Add
+Full 400 Files | page Apps
+Full 400 Files | page Home
+Full 400 Files | tab 1
+Full 400 Files | tab 2
+Full 400 Files | tab 3
+Full 400 Home > dialog More | closes dialog More
+Full 400 Home > dialog More | page Diagnostics
+Full 400 Home > dialog More | page Runtime
+Full 400 Home > dialog More | page Settings
+Full 400 Home | dialog More
+Full 400 Home | page Add
+Full 400 Home | page App("alpha")
+Full 400 Home | page Apps
+Full 400 Home | page Diagnostics
+Full 400 Home | page Files
+Full 400 Home | page Runtime
+Full 400 Home | toast Missing runtime file: runtime/prefix.tzst: No such file or directory (os error 2)
+Full 400 Home | toast The program file is missing. It may have been moved or uninstalled
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [false, true] | adds app
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [false, true] | closes dialog Installed
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [false, true] | dialog Installed [false, false]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [false, true] | dialog Installed [true, true]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [false, true] | page Apps
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [false, true] | sets apps: apps 5
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [true, false] | adds app
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [true, false] | closes dialog Installed
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [true, false] | dialog Installed [false, false]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [true, false] | dialog Installed [true, true]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [true, false] | page Apps
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] > dialog Installed [true, false] | sets apps: apps 5
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] | closes dialog Installed
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] | dialog Installed [false, true]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [false, false] | dialog Installed [true, false]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [false, true] | adds app
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [false, true] | closes dialog Installed
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [false, true] | dialog Installed [false, false]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [false, true] | dialog Installed [true, true]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [false, true] | page Apps
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [false, true] | sets apps: apps 5
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [true, false] | adds app
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [true, false] | closes dialog Installed
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [true, false] | dialog Installed [false, false]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [true, false] | dialog Installed [true, true]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [true, false] | page Apps
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] > dialog Installed [true, false] | sets apps: apps 5
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] | adds app
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] | closes dialog Installed
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] | dialog Installed [false, true]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] | dialog Installed [true, false]
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] | page Apps
+Full 400 Installed > dialog Installed [false, true] > dialog Installed [true, true] | sets apps: apps 6
+Full 400 Installed > dialog Installed [false, true] | adds app
+Full 400 Installed > dialog Installed [false, true] | closes dialog Installed
+Full 400 Installed > dialog Installed [false, true] | dialog Installed [false, false]
+Full 400 Installed > dialog Installed [false, true] | dialog Installed [true, true]
+Full 400 Installed > dialog Installed [false, true] | page Apps
+Full 400 Installed > dialog Installed [false, true] | sets apps: apps 5
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [false, true] | adds app
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [false, true] | closes dialog Installed
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [false, true] | dialog Installed [false, false]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [false, true] | dialog Installed [true, true]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [false, true] | page Apps
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [false, true] | sets apps: apps 5
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [true, false] | adds app
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [true, false] | closes dialog Installed
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [true, false] | dialog Installed [false, false]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [true, false] | dialog Installed [true, true]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [true, false] | page Apps
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] > dialog Installed [true, false] | sets apps: apps 5
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] | closes dialog Installed
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] | dialog Installed [false, true]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [false, false] | dialog Installed [true, false]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [false, true] | adds app
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [false, true] | closes dialog Installed
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [false, true] | dialog Installed [false, false]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [false, true] | dialog Installed [true, true]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [false, true] | page Apps
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [false, true] | sets apps: apps 5
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [true, false] | adds app
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [true, false] | closes dialog Installed
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [true, false] | dialog Installed [false, false]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [true, false] | dialog Installed [true, true]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [true, false] | page Apps
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] > dialog Installed [true, false] | sets apps: apps 5
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] | adds app
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] | closes dialog Installed
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] | dialog Installed [false, true]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] | dialog Installed [true, false]
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] | page Apps
+Full 400 Installed > dialog Installed [true, false] > dialog Installed [true, true] | sets apps: apps 6
+Full 400 Installed > dialog Installed [true, false] | adds app
+Full 400 Installed > dialog Installed [true, false] | closes dialog Installed
+Full 400 Installed > dialog Installed [true, false] | dialog Installed [false, false]
+Full 400 Installed > dialog Installed [true, false] | dialog Installed [true, true]
+Full 400 Installed > dialog Installed [true, false] | page Apps
+Full 400 Installed > dialog Installed [true, false] | sets apps: apps 5
+Full 400 Installed | adds app
+Full 400 Installed | closes dialog Installed
+Full 400 Installed | dialog Installed [false, true]
+Full 400 Installed | dialog Installed [true, false]
+Full 400 Installed | page Apps
+Full 400 Installed | sets apps: apps 6
+Full 400 Runtime > dialog Confirm Reinstall system files? Reinstall > dialog Message Setting up Windows support | closes dialog Message
+Full 400 Runtime > dialog Confirm Reinstall system files? Reinstall | closes dialog Confirm
+Full 400 Runtime > dialog Confirm Reinstall system files? Reinstall | dialog Message Setting up Windows support
+Full 400 Runtime > dialog Confirm Reinstall system files? Reinstall | job Setting up Windows support
+Full 400 Runtime > dialog More | closes dialog More
+Full 400 Runtime > dialog More | page Diagnostics
+Full 400 Runtime > dialog More | page Settings
+Full 400 Runtime > dialog NewEnv > dialog NewEnv | closes dialog NewEnv
+Full 400 Runtime > dialog NewEnv > dialog NewEnv | closes field 8c7fc56c93e5f6e0
+Full 400 Runtime > dialog NewEnv | closes dialog NewEnv
+Full 400 Runtime > dialog NewEnv | field 8c7fc56c93e5f6e0
+Full 400 Runtime > menu ["0.4.4"] | closes menu ["0.4.4"]
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Delete Second? DeleteEnv("second") > dialog Message Deleting environment | closes dialog Message
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Delete Second? DeleteEnv("second") | closes dialog Confirm
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Delete Second? DeleteEnv("second") | dialog Message Deleting environment
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Reset Second? ResetEnv("second") > dialog Message Resetting environment | closes dialog Message
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Reset Second? ResetEnv("second") | closes dialog Confirm
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Reset Second? ResetEnv("second") | dialog Message Resetting environment
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Confirm Reset Second? ResetEnv("second") | job Resetting environment
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] > dialog Message Creating backup | closes dialog Message
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | closes menu ["Back
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | dialog Confirm Delete Second? DeleteEnv("second")
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | dialog Confirm Reset Second? ResetEnv("second")
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | dialog Message Creating backup
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset", "Delete"] | job Exporting registry
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset"] > dialog Confirm Reset Main? ResetEnv("main") > dialog Message Resetting environment | closes dialog Message
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset"] > dialog Confirm Reset Main? ResetEnv("main") | closes dialog Confirm
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset"] > dialog Confirm Reset Main? ResetEnv("main") | dialog Message Resetting environment
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset"] > dialog Confirm Reset Main? ResetEnv("main") | job Resetting environment
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset"] | closes menu ["Back
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset"] | dialog Confirm Reset Main? ResetEnv("main")
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset"] | dialog Message Exporting registry
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset"] | job Creating backup
+Full 400 Runtime > menu ["Back up", "Export registry", "Reset"] | job Exporting registry
+Full 400 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | closes menu ["Windows
+Full 400 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: Win11)
+Full 400 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: Win7)
+Full 400 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: Win81)
+Full 400 Runtime > menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"] | sets env main: WinXp)
+Full 400 Runtime | dialog Confirm Reinstall system files? Reinstall
+Full 400 Runtime | dialog More
+Full 400 Runtime | dialog NewEnv
+Full 400 Runtime | host PickFile(Backup)
+Full 400 Runtime | host PickFile(Component)
+Full 400 Runtime | menu ["0.4.4"]
+Full 400 Runtime | menu ["Back up", "Export registry", "Reset", "Delete"]
+Full 400 Runtime | menu ["Back up", "Export registry", "Reset"]
+Full 400 Runtime | menu ["Windows 10", "Windows 11", "Windows 8.1", "Windows 7", "Windows XP"]
+Full 400 Runtime | page Add
+Full 400 Runtime | page Apps
+Full 400 Runtime | page Files
+Full 400 Runtime | page Home
+Full 400 Runtime | toast Missing runtime file: runtime/prefix.tzst: No such file or directory (os error 2)
+Full 400 Settings 0 > dialog More | closes dialog More
+Full 400 Settings 0 > dialog More | page Diagnostics
+Full 400 Settings 0 > dialog More | page Runtime
+Full 400 Settings 0 > menu ["Follow system", "Light", "Dark"] | closes menu ["Follow
+Full 400 Settings 0 > menu ["Follow system", "Light", "Dark"] | sets settings: settings Settings { theme: Dark
+Full 400 Settings 0 > menu ["Follow system", "Light", "Dark"] | sets settings: settings Settings { theme: Light
+Full 400 Settings 0 | dialog More
+Full 400 Settings 0 | menu ["Follow system", "Light", "Dark"]
+Full 400 Settings 0 | page Add
+Full 400 Settings 0 | page Apps
+Full 400 Settings 0 | page Files
+Full 400 Settings 0 | page Home
+Full 400 Settings 0 | section 1
+Full 400 Settings 0 | section 2
+Full 400 Settings 0 | section 3
+Full 400 Settings 0 | section 4
+Full 400 Settings 0 | section 5
+Full 400 Settings 0 | section 6
+Full 400 Settings 0 | section 7
+Full 400 Settings 0 | section 8
+Full 400 Settings 0 | section 9
+Full 400 Settings 0 | sets settings: list_view: true
+Full 400 Settings 1 > dialog More | closes dialog More
+Full 400 Settings 1 > dialog More | page Diagnostics
+Full 400 Settings 1 > dialog More | page Runtime
+Full 400 Settings 1 > menu ["Recently used", "Name", "Date added"] | closes menu ["Recently
+Full 400 Settings 1 > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Added
+Full 400 Settings 1 > menu ["Recently used", "Name", "Date added"] | sets settings: sort: Name
+Full 400 Settings 1 | dialog More
+Full 400 Settings 1 | menu ["Recently used", "Name", "Date added"]
+Full 400 Settings 1 | page Add
+Full 400 Settings 1 | page Apps
+Full 400 Settings 1 | page Files
+Full 400 Settings 1 | page Home
+Full 400 Settings 1 | section 0
+Full 400 Settings 1 | section 2
+Full 400 Settings 1 | section 3
+Full 400 Settings 1 | section 4
+Full 400 Settings 1 | section 5
+Full 400 Settings 1 | section 6
+Full 400 Settings 1 | section 7
+Full 400 Settings 1 | section 8
+Full 400 Settings 1 | section 9
+Full 400 Settings 1 | sets settings: keep_awake: false
+Full 400 Settings 2 > dialog More | closes dialog More
+Full 400 Settings 2 > dialog More | page Diagnostics
+Full 400 Settings 2 > dialog More | page Runtime
+Full 400 Settings 2 | dialog More
+Full 400 Settings 2 | page Add
+Full 400 Settings 2 | page Apps
+Full 400 Settings 2 | page Files
+Full 400 Settings 2 | page Home
+Full 400 Settings 2 | page Runtime
+Full 400 Settings 2 | section 0
+Full 400 Settings 2 | section 1
+Full 400 Settings 2 | section 3
+Full 400 Settings 2 | section 4
+Full 400 Settings 2 | section 5
+Full 400 Settings 2 | section 6
+Full 400 Settings 2 | section 7
+Full 400 Settings 2 | section 8
+Full 400 Settings 2 | section 9
+Full 400 Settings 3 > dialog More | closes dialog More
+Full 400 Settings 3 > dialog More | page Diagnostics
+Full 400 Settings 3 > dialog More | page Runtime
+Full 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | closes menu ["800
+Full 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: height: 800
+Full 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1024, height: 768
+Full 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1600, height: 900
+Full 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 1920, height: 1080
+Full 400 Settings 3 > menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"] | sets settings: run: RunConfig { width: 800, height: 600
+Full 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | closes menu ["Automatic",
+Full 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Dxvk1
+Full 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Dxvk2
+Full 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: Gdi
+Full 400 Settings 3 > menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"] | sets settings: directx: WineD3D
+Full 400 Settings 3 | dialog More
+Full 400 Settings 3 | menu ["800 × 600", "1024 × 768", "1280 × 720", "1280 × 800", "1600 × 900", "1920 × 1080"]
+Full 400 Settings 3 | menu ["Automatic", "DXVK 2.4.1 (Vulkan 1.3)", "DXVK 1.10.3 (Vulkan 1.1)", "WineD3D (built into Wine)", "Software only (no 3D)"]
+Full 400 Settings 3 | page Add
+Full 400 Settings 3 | page Apps
+Full 400 Settings 3 | page Files
+Full 400 Settings 3 | page Home
+Full 400 Settings 3 | section 0
+Full 400 Settings 3 | section 1
+Full 400 Settings 3 | section 2
+Full 400 Settings 3 | section 4
+Full 400 Settings 3 | section 5
+Full 400 Settings 3 | section 6
+Full 400 Settings 3 | section 7
+Full 400 Settings 3 | section 8
+Full 400 Settings 3 | section 9
+Full 400 Settings 4 > dialog More | closes dialog More
+Full 400 Settings 4 > dialog More | page Diagnostics
+Full 400 Settings 4 > dialog More | page Runtime
+Full 400 Settings 4 | dialog More
+Full 400 Settings 4 | page Add
+Full 400 Settings 4 | page Apps
+Full 400 Settings 4 | page Files
+Full 400 Settings 4 | page Home
+Full 400 Settings 4 | section 0
+Full 400 Settings 4 | section 1
+Full 400 Settings 4 | section 2
+Full 400 Settings 4 | section 3
+Full 400 Settings 4 | section 5
+Full 400 Settings 4 | section 6
+Full 400 Settings 4 | section 7
+Full 400 Settings 4 | section 8
+Full 400 Settings 4 | section 9
+Full 400 Settings 4 | sets settings: audio: false
+Full 400 Settings 4 | sets settings: audio_latency_ms: 110
+Full 400 Settings 4 | sets settings: audio_latency_ms: 20
+Full 400 Settings 5 > dialog More | closes dialog More
+Full 400 Settings 5 > dialog More | page Diagnostics
+Full 400 Settings 5 > dialog More | page Runtime
+Full 400 Settings 5 > menu ["Trackpad", "Tap where you touch"] | closes menu ["Trackpad",
+Full 400 Settings 5 > menu ["Trackpad", "Tap where you touch"] | sets settings: pointer: Direct
+Full 400 Settings 5 | dialog More
+Full 400 Settings 5 | menu ["Trackpad", "Tap where you touch"]
+Full 400 Settings 5 | page Add
+Full 400 Settings 5 | page Apps
+Full 400 Settings 5 | page Files
+Full 400 Settings 5 | page Home
+Full 400 Settings 5 | section 0
+Full 400 Settings 5 | section 1
+Full 400 Settings 5 | section 2
+Full 400 Settings 5 | section 3
+Full 400 Settings 5 | section 4
+Full 400 Settings 5 | section 6
+Full 400 Settings 5 | section 7
+Full 400 Settings 5 | section 8
+Full 400 Settings 5 | section 9
+Full 400 Settings 5 | sets settings: pointer_speed: 175
+Full 400 Settings 5 | sets settings: pointer_speed: 25
+Full 400 Settings 5 | sets settings: show_controls: true
+Full 400 Settings 6 > dialog More | closes dialog More
+Full 400 Settings 6 > dialog More | page Diagnostics
+Full 400 Settings 6 > dialog More | page Runtime
+Full 400 Settings 6 | dialog More
+Full 400 Settings 6 | page Add
+Full 400 Settings 6 | page Apps
+Full 400 Settings 6 | page Files
+Full 400 Settings 6 | page Home
+Full 400 Settings 6 | section 0
+Full 400 Settings 6 | section 1
+Full 400 Settings 6 | section 2
+Full 400 Settings 6 | section 3
+Full 400 Settings 6 | section 4
+Full 400 Settings 6 | section 5
+Full 400 Settings 6 | section 7
+Full 400 Settings 6 | section 8
+Full 400 Settings 6 | section 9
+Full 400 Settings 6 | toast Freed 1 KB
+Full 400 Settings 7 > dialog More | closes dialog More
+Full 400 Settings 7 > dialog More | page Diagnostics
+Full 400 Settings 7 > dialog More | page Runtime
+Full 400 Settings 7 > menu ["Stable", "Balanced", "Fast"] | closes menu ["Stable",
+Full 400 Settings 7 > menu ["Stable", "Balanced", "Fast"] | sets settings: cpu: Fast
+Full 400 Settings 7 > menu ["Stable", "Balanced", "Fast"] | sets settings: cpu: Stable
+Full 400 Settings 7 | dialog More
+Full 400 Settings 7 | menu ["Stable", "Balanced", "Fast"]
+Full 400 Settings 7 | page Add
+Full 400 Settings 7 | page Apps
+Full 400 Settings 7 | page Files
+Full 400 Settings 7 | page Home
+Full 400 Settings 7 | section 0
+Full 400 Settings 7 | section 1
+Full 400 Settings 7 | section 2
+Full 400 Settings 7 | section 3
+Full 400 Settings 7 | section 4
+Full 400 Settings 7 | section 5
+Full 400 Settings 7 | section 6
+Full 400 Settings 7 | section 8
+Full 400 Settings 7 | section 9
+Full 400 Settings 7 | sets settings: esync: false
+Full 400 Settings 8 > dialog More | closes dialog More
+Full 400 Settings 8 > dialog More | page Diagnostics
+Full 400 Settings 8 > dialog More | page Runtime
+Full 400 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | closes dialog Pair
+Full 400 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | closes field 4d8994260dc00706
+Full 400 Settings 8 > dialog Pair false None  > dialog Pair false None  > dialog Pair false None  | field 4d89ac260dc02fce
+Full 400 Settings 8 > dialog Pair false None  > dialog Pair false None  | closes dialog Pair
+Full 400 Settings 8 > dialog Pair false None  > dialog Pair false None  | closes field 4d89ac260dc02fce
+Full 400 Settings 8 > dialog Pair false None  > dialog Pair false None  | field 4d8994260dc00706
+Full 400 Settings 8 > dialog Pair false None  | closes dialog Pair
+Full 400 Settings 8 > dialog Pair false None  | field 4d8994260dc00706
+Full 400 Settings 8 > dialog Pair false None  | field 4d89ac260dc02fce
+Full 400 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | closes dialog Pair
+Full 400 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | closes field 4d8994260dc00706
+Full 400 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | field 4d89ac260dc02fce
+Full 400 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | closes dialog Pair
+Full 400 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | closes field 4d89ac260dc02fce
+Full 400 Settings 8 > dialog Pair false None GLOBAL > dialog Pair false None GLOBAL | field 4d8994260dc00706
+Full 400 Settings 8 > dialog Pair false None GLOBAL | closes dialog Pair
+Full 400 Settings 8 > dialog Pair false None GLOBAL | field 4d8994260dc00706
+Full 400 Settings 8 > dialog Pair false None GLOBAL | field 4d89ac260dc02fce
+Full 400 Settings 8 > dialog Pair true None  > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Full 400 Settings 8 > dialog Pair true None  > dialog Pair true None  | closes dialog Pair
+Full 400 Settings 8 > dialog Pair true None  > dialog Pair true None  | closes field 4d89ac260dc02fce
+Full 400 Settings 8 > dialog Pair true None  > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | closes dialog Pair
+Full 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | field 4d89ac260dc02fce
+Full 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 400 Settings 8 > dialog Pair true None  > menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"] | closes menu ["Native,
+Full 400 Settings 8 > dialog Pair true None  | closes dialog Pair
+Full 400 Settings 8 > dialog Pair true None  | field 4d89ac260dc02fce
+Full 400 Settings 8 > dialog Pair true None  | menu ["Native, then built-in", "Built-in, then native", "Built-in only", "Disabled"]
+Full 400 Settings 8 | dialog More
+Full 400 Settings 8 | dialog Pair false None 
+Full 400 Settings 8 | dialog Pair false None GLOBAL
+Full 400 Settings 8 | dialog Pair true None 
+Full 400 Settings 8 | page Add
+Full 400 Settings 8 | page Apps
+Full 400 Settings 8 | page Files
+Full 400 Settings 8 | page Home
+Full 400 Settings 8 | section 0
+Full 400 Settings 8 | section 1
+Full 400 Settings 8 | section 2
+Full 400 Settings 8 | section 3
+Full 400 Settings 8 | section 4
+Full 400 Settings 8 | section 5
+Full 400 Settings 8 | section 6
+Full 400 Settings 8 | section 7
+Full 400 Settings 8 | section 9
+Full 400 Settings 8 | sets settings: env: {}
+Full 400 Settings 8 | sets settings: logging: true
+Full 400 Settings 9 > dialog More | closes dialog More
+Full 400 Settings 9 > dialog More | page Diagnostics
+Full 400 Settings 9 > dialog More | page Runtime
+Full 400 Settings 9 | dialog More
+Full 400 Settings 9 | page Add
+Full 400 Settings 9 | page Apps
+Full 400 Settings 9 | page Files
+Full 400 Settings 9 | page Home
+Full 400 Settings 9 | section 0
+Full 400 Settings 9 | section 1
+Full 400 Settings 9 | section 2
+Full 400 Settings 9 | section 3
+Full 400 Settings 9 | section 4
+Full 400 Settings 9 | section 5
+Full 400 Settings 9 | section 6
+Full 400 Settings 9 | section 7
+Full 400 Settings 9 | section 8

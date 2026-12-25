@@ -166,7 +166,8 @@ fn ui_run(svc: Arc<Service>, size: &str, list: &[String]) -> Res<()> {
             }
             "cmds" => println!("  host commands: {:?}", app.take_cmds()),
             "shot" => {
-                frames(&mut app, vec![], 2);
+                // Long enough for animations to finish.
+                frames(&mut app, vec![], 45);
                 let start = Instant::now();
                 app.frame(vec![], 0.016);
                 println!("  {v}: frame {:?}", start.elapsed());

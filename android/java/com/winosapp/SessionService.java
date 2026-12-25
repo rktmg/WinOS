@@ -25,7 +25,7 @@ public class SessionService extends Service {
     }
     private Notification notification(String title) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), Compat.IMMUTABLE);
-        Notification.Builder b = new Notification.Builder(this).setSmallIcon(R.drawable.ic_status)
+        Notification.Builder b = new Notification.Builder(this).setSmallIcon(R.drawable.ic_status).setColor(0xFF0B4D9C)
             .setContentTitle(title).setContentText("Windows app is open").setContentIntent(open).setOngoing(true);
         NotificationManager m = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         Compat.channel(m, b, CHANNEL, "Open apps");
