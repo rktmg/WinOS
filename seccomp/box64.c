@@ -16,7 +16,7 @@ static const int allowed[] = {
 };
 int main(int c, char **v) {
   int n = sizeof allowed / sizeof *allowed, k = 0;
-  unsigned deny = access("/data/local/tmp/log-only", F_OK) == 0 ? SECCOMP_RET_LOG : SECCOMP_RET_TRAP;
+  unsigned deny = access("/data/local/tmp/log-only", F_OK) == 0 ? SECCOMP_RET_LOG : SECCOMP_RET_KILL_PROCESS;
   struct sock_filter f[2 * 400 + 8];
   f[k++] = (struct sock_filter)BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr));
   for (int i = 0; i < n; i++) {

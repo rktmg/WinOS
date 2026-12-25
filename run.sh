@@ -38,6 +38,7 @@ sed 's/.*/#ifdef __NR_&\n__NR_&,\n#endif/' seccomp/allowed.txt > seccomp/allowed
 tap 540 1500 1; report() { shot $1; ps_ | wc -l; echo "--- last-run.log"; s "tail -c 3000 $F/logs/last-run.log"; echo "--- activity"; s "grep -A12 activity $F/winos.json"; }
 audit() { echo "--- denied system calls"; sudo dmesg | grep 'type=1326' | grep -oE 'comm="[^"]*"|syscall=[0-9]+|sig=[0-9]+' | paste - - - | sort | uniq -c | sort -rn | head -40; }
 sudo docker cp box64w droid:/data/local/tmp/box64w; s "cd $F/rootfs/usr/local/bin; mv box64 box64.real; cp /data/local/tmp/box64w box64; chown u0_a87:u0_a87 box64; chmod 700 box64; ls -l"
+echo "### DIRECT"; sudo dmesg -C; s "su u0_a87 sh -c 'env -i LD_LIBRARY_PATH=$F/rootfs/usr/lib BOX64_LD_LIBRARY_PATH=$F/rootfs/lib/x86_64-linux-gnu WINEPREFIX=$F/envs/main/prefix TMPDIR=$F/rootfs/tmp $F/rootfs/usr/local/bin/box64 $F/rootfs/opt/wine/bin/wine --version; echo exit \$?'"; sudo dmesg | grep -E '1326|signal|fault' | tail
 sudo sysctl -w kernel.printk_ratelimit=0; cat /proc/sys/kernel/seccomp/actions_logged
 notepad() { tap 970 2120 2; tap 321 1008 3; s 'input swipe 540 1700 540 700 600'; sleep 2; tap 748 1069 2; sleep 12; }
 s 'settings put secure immersive_mode_confirmations confirmed'
@@ -45,4 +46,3 @@ stopall() { s 'am force-stop com.winosapp; pkill -9 -f wineserver; pkill -9 -f "
 stopall
 echo "### ENFORCED"; sudo dmesg -C; mark; notepad; s 'input text "Android"'; sleep 2; report enforced; s 'for p in $(ps -A -o PID,NAME | grep -E "notepad|explorer|wineserver" | cut -c1-8); do grep -E "Name|Seccomp:" /proc/$p/status | tr "\n" " "; done'; audit
 stopall
-echo "### PICK 64"; tap 540 2120; tap 540 668 4; tap 76 132 2; tap 272 604 4; tap 1080 0 0; tap 295 1530 4; shot draft
