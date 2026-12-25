@@ -33,5 +33,6 @@ echo "### SETUP"; tap 316 808 0
 for i in $(seq 60); do s "test -f $F/rootfs/.winos-version && test -f $F/envs/main/prefix/system.reg" && break; sleep 1; done; echo "setup finished after ~$i s"; sleep 4; shot setup
 s "ls -la $F $F/rootfs/usr/local/bin; cat $F/winos.json | head -c 1500"
 for f in test64.exe test32.exe; do sudo docker cp $f droid:/data/local/tmp/$f; s "mkdir -p /sdcard/Download; cp /data/local/tmp/$f /sdcard/Download/$f"; done; s "cp $F/rootfs/opt/wine/lib/wine/x86_64-windows/notepad.exe /sdcard/Download/notepad.exe; chmod 666 /sdcard/Download/*.exe; ls -l /sdcard/Download"
-echo "### ADD"; tap 540 2120; mark; tap 540 668 4; tap 76 132 2; shot drawer
-s 'input keyevent 4'; sleep 1; s 'input keyevent 4'; sleep 2; tap 970 2120 2; shot more
+echo "### ADD"; tap 540 2120; mark; tap 540 668 4; tap 76 132 2; tap 272 604 4; shot downloads
+s 'input keyevent 4'; sleep 1; s 'input keyevent 4'; sleep 2
+echo "### RUNTIME"; tap 970 2120 2; tap 321 1008 3; shot runtime; s 'input swipe 540 1700 540 700 600'; sleep 2; shot runtime2
