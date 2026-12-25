@@ -1,0 +1,38 @@
+# Testing
+
+## Results for 0.1.0
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace` | 59 passed |
+| Random requests to the X server | 60 seeds, no crash (two bugs found and fixed) |
+| `cargo clippy --workspace --all-targets` | no warnings |
+| Imports of `libwinos.so` against Android 8 | 136 checked, none missing |
+| Runtime install from the signed APK | passed |
+
+## Windows programs
+
+Environment for all rows: x86_64 Linux, QEMU 8.2 user mode as ARMv8 processor, no GPU. **No phone was available**, so no Android version, SoC or GPU is listed.
+
+| Program | Type | Runtime | Result |
+|---|---|---|---|
+| Wine Notepad | 64-bit GUI | Box64 0.4.4, Wine 10.10 | Opens, takes focus, closes cleanly |
+| `test64.exe` | 64-bit GUI | same, and Box64 0.4.5 | Opens, typed text appears |
+| `test32.exe` | 32-bit GUI, sound | same | Typing, backspace, click, tone, copy and paste work |
+| `SampleSetup.exe` | NSIS installer | same | Installs, new program is offered for the library |
+| `sample.msi` | Windows Installer | same | Installs its file |
+| `padtest.exe` | XInput | same | Buttons and stick are read correctly |
+| `d3dtest.exe` | Direct3D 9 | same, no Vulkan | Fails with a Direct3D error, as expected |
+| `d3dtest.exe` | Direct3D 9 | x86 Wine 10.10, DXVK 2.4.1, llvmpipe | Rotating triangle, 14,070 frames in 35 s |
+| `d3dtest.exe 11` | Direct3D 11 | same | 14,220 frames in 35 s |
+
+The first start takes about 25 seconds in emulation. This says nothing about the speed on a phone.
+
+## First test on a phone
+
+1. Install, open, tap **Set up now**. Note time and any error.
+2. Runtime > Notepad. Type, open the menu, close it from the session bar.
+3. Import a small program, then an installer.
+4. Check sound, soft keyboard, rotation, switching to another app and back.
+5. On Adreno 6xx or 7xx: a small Direct3D 9 or 11 game.
+6. Diagnostics > Share report, and record the results in `COMPATIBILITY.md`.

@@ -1,0 +1,13 @@
+# Known issues
+
+1. **Never run on a phone.** The Android layer compiles, links and is signed, but surfaces, AAudio, the file picker, the keyboard and the background service have not been exercised.
+2. **3D only on Adreno.** Mali, PowerVR and Xclipse phones have no 3D path.
+3. **No OpenGL.** The display server has no GLX.
+4. **3D frames are copied by the CPU.** Large screen sizes will cost speed. Winlator uses GPU buffers here.
+5. **.NET** programs need Wine Mono, which is not included.
+6. **Windows are not Android windows.** Programs share one screen.
+7. **Transparent and shaped windows** appear with a solid background.
+8. **Coloured cursors** appear in black and white.
+9. **DNS servers are fixed** to 8.8.8.8 and 8.8.4.4 in the runtime.
+10. **No screen reader support** and English only.
+11. **A crash in WinOS ends the whole app**, including the Windows program. The reason is saved for the next report.

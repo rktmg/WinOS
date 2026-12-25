@@ -205,9 +205,50 @@ fn main() -> Res<()> {
     let assets = std::env::var("WINOS_ASSETS").unwrap_or("resources".into());
     // An APK works as an asset source too, which tests the exact file a phone installs.
     let assets = if assets.ends_with(".apk") { Assets::apk(Path::new(&assets))? } else { Assets::dir(assets) };
-    let svc = Service::new(PathBuf::from(files), assets, Arc::new(NullOutput), Device::detect());
+    let mut device = Device::detect();
+    if let Ok(g) = std::env::var("WINOS_GPU") {
+        device.kgsl = true;
+        device.set_gpu(&g);
+    }
+    let svc = Service::new(PathBuf::from(files), assets, Arc::new(NullOutput), device);
     svc.set_host(None, 9 * 3600);
+    if let Ok(v) = std::env::var("WINOS_BOX64") {
+        svc.update(|s| s.settings.box64 = v);
+    }
     match args.first().map(String::as_str) {
+        // Exercises environments, backups and components on real files: `selftest COMPONENT.tzst`.
+        Some("selftest") => {
+            let count = || svc.snapshot().state.envs.len();
+            let expect = |ok: bool, what: &str| if ok { println!("ok   {what}") } else { panic!("FAILED {what}") };
+            let marker = |id: &str| svc.paths.prefix(id).join("drive_c/users/xuser/Documents/note.txt");
+            svc.create_env("Test")?;
+            wait_job(&svc)?;
+            expect(svc.paths.prefix("test").join("drive_c/windows/system32/kernel32.dll").is_file(), "new environment has its Windows files");
+            std::fs::write(marker("test"), "keep me")?;
+            svc.backup_env("test")?;
+            let Outcome::File(f) = wait_job(&svc)?.outcome else { return Err("no backup".into()) };
+            println!("     backup size {} MB", std::fs::metadata(&f)?.len() >> 20);
+            svc.reset_env("test")?;
+            wait_job(&svc)?;
+            expect(!marker("test").exists() && svc.paths.prefix("test").join("system.reg").is_file(), "reset removes documents and keeps a working prefix");
+            let before = count();
+            svc.restore_env(std::fs::File::open(&f)?)?;
+            wait_job(&svc)?;
+            expect(count() == before + 1 && std::fs::read_to_string(marker("restored"))? == "keep me", "backup restores as a new environment");
+            for id in ["test", "restored"] {
+                svc.delete_env(id)?;
+                wait_job(&svc)?;
+                expect(!svc.paths.env(id).exists(), "environment deleted");
+            }
+            expect(svc.delete_env("main").is_err(), "the main environment cannot be deleted");
+            svc.delete_file(&f)?;
+            let c = Path::new(&args[1]);
+            svc.import_component(std::fs::File::open(c)?, &c.file_name().unwrap().to_string_lossy())?;
+            wait_job(&svc)?;
+            expect(svc.snapshot().components.iter().any(|c| !c.bundled), "component imported");
+            svc.import_component(std::fs::File::open("Cargo.toml")?, "box64-9.9.tzst")?;
+            expect(wait_job(&svc).is_err(), "a fake component is refused");
+        }
         // Only the display server, for programs that run on this computer: `x WIDTHxHEIGHT SECONDS FILE`.
         Some("x") => {
             let (w, h) = args[1].split_once('x').ok_or("WxH")?;

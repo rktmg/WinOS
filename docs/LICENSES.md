@@ -1,0 +1,33 @@
+# Licenses
+
+This is a working summary, not legal advice.
+
+| Component | License | Source |
+|---|---|---|
+| WinOS source code | MIT | this repository |
+| Winlator (rootfs build, glibc patch, ALSA plug-in, prefix template) | LGPL-2.1 | https://github.com/brunodev85/winlator |
+| Wine | LGPL-2.1-or-later | https://gitlab.winehq.org/wine/wine |
+| glibc | LGPL-2.1-or-later | https://sourceware.org/glibc |
+| Box64 | MIT | https://github.com/ptitSeb/box64 |
+| Mesa (Turnip) | MIT | https://gitlab.freedesktop.org/mesa/mesa |
+| DXVK | zlib | https://github.com/doitsujin/dxvk |
+| VKD3D | LGPL-2.1-or-later | https://gitlab.winehq.org/wine/vkd3d |
+| GStreamer | LGPL-2.1-or-later | https://gitlab.freedesktop.org/gstreamer/gstreamer |
+| FFmpeg libraries (GStreamer plug-in) | LGPL-2.1-or-later or GPL, depending on the build | https://ffmpeg.org |
+| Fraunhofer FDK AAC | FDK AAC license; patents may apply | https://github.com/mstorsjo/fdk-aac |
+| libmpeg2 | GPL-2.0 | https://code.videolan.org/videolan/libmpeg2 |
+| Liberation fonts, Inter | OFL-1.1 | https://github.com/liberationfonts, https://github.com/rsms/inter |
+| Fluent UI System Icons | MIT | https://github.com/microsoft/fluentui-system-icons |
+| Rust crates | MIT, Apache-2.0, zlib or BSD | crates.io |
+
+## Changes to third-party files
+
+While unpacking, WinOS replaces the text `com.winlator` with `com.winosapp` inside runtime files. Nothing else is modified.
+
+## Before you publish WinOS
+
+1. **Provide source.** LGPL and GPL components require offering the exact corresponding source with the binaries. The Winlator repository contains the glibc and ALSA changes, but the changes in its Wine build and its build scripts were not found there. Ask the Winlator author for them or build these components yourself.
+2. **Review the codecs.** libmpeg2 is GPL and FDK AAC has its own terms. Removing `libgstmpeg2dec.so`, `libmpeg2*` and `libfdk_aac.so` avoids both questions at the cost of some video formats.
+3. **Add full license texts** to the package. This file only lists them.
+4. **Check the name.** "WinOS" is close to Microsoft's trademark. Clear it with a lawyer before a public release.
+5. **Do not add** Microsoft fonts or DLLs from Winlator's `rootfs_patches.tzst` and `wincomponents/`.

@@ -1,0 +1,25 @@
+# WinOS
+
+An Android app that installs and runs Windows programs with Wine and Box64. The app logic, display server, sound bridge and interface are written in Rust. About 680 lines of Java connect it to Android.
+
+**Status: 0.1.0, not yet run on a phone.** Windows programs were run through the same ARM64 runtime in emulation on a computer. See [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) and [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) before relying on anything.
+
+## Requirements
+
+- 64-bit ARM phone, Android 8 or newer, about 1 GB of free storage
+- 3D games: Qualcomm Adreno 6xx or 7xx graphics. Other phones run 2D programs only
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `crates/winos-core` | Data model, safe storage, archives, EXE and icon parsing, registry editing |
+| `crates/winos-xserver` | X11 display server that Wine draws on |
+| `crates/winos-runtime` | Installation, environments, processes, sound, controllers, the service API |
+| `crates/winos-ui` | Renderer, design system and all screens |
+| `crates/winos-android` | JNI, surfaces, AAudio, render loop |
+| `crates/winos-dev` | Runs all of the above on a Linux computer |
+| `android/` | Manifest, resources and the Java bridge |
+| `docs/` | Audit, architecture, licenses, building, testing |
+
+Start with [docs/BUILDING.md](docs/BUILDING.md).
