@@ -4,7 +4,9 @@
 #        libandroid-23-java, python3. See docs/BUILDING.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."; root="$PWD"; out="$root/target/apk"; jar="${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}"
-[ -f resources/runtime/rootfs.tzst ] || { echo "Run scripts/collect-runtime.sh first (see docs/BUILDING.md)"; exit 1; }
+(cd resources/runtime && sha256sum --quiet -c SHA256SUMS) || { echo "Runtime files are missing or changed. See docs/BUILDING.md"; exit 1; }
+want="$(cat toolchain/rust-version.txt)"; have="$(rustc -V | cut -d' ' -f2)"
+[ "$want" = "$have" ] || echo "Note: built with Rust $have. Release files use $want, so the result will differ."
 . scripts/env.sh
 cargo build --release -p winos-android --target aarch64-linux-android -Zbuild-std=std,panic_abort
 lib=target/aarch64-linux-android/release/libwinos.so
@@ -19,7 +21,8 @@ javac -nowarn -source 8 -target 8 -bootclasspath "$jar" -d "$out/classes" $(find
 [ -f "$out/classes/com/winosapp/MainActivity.class" ] || { echo "javac failed"; exit 1; }
 dalvik-exchange --dex --min-sdk-version=26 --output="$out/pkg/classes.dex" "$out/classes" 2>&1 | grep -v 'Picked up' || true
 llvm-strip --strip-unneeded -o "$out/pkg/lib/arm64-v8a/libwinos.so" "$lib"
-cp resources/runtime/* "$out/pkg/assets/runtime/"; cp docs/LICENSES.md "$out/pkg/assets/LICENSES.md"
+cp resources/runtime/*.tzst resources/runtime/*.json resources/runtime/*.box64rc "$out/pkg/assets/runtime/"
+cp -r third_party/licenses "$out/pkg/assets/licenses"; cp docs/LICENSES.md LICENSE "$out/pkg/assets/licenses/"
 cp "$out/base.apk" "$out/raw.apk"
 # Runtime archives are already compressed and are read in place, so everything stays uncompressed.
 (cd "$out/pkg" && python3 - "$out/raw.apk" <<'P'
@@ -29,7 +32,7 @@ with zipfile.ZipFile(sys.argv[1], "a") as z:
         for f in sorted(files):
             p = os.path.normpath(os.path.join(base, f))
             i = zipfile.ZipInfo(p, (2026, 1, 1, 0, 0, 0)); i.external_attr = 0o644 << 16
-            i.compress_type = zipfile.ZIP_DEFLATED if p == "classes.dex" else zipfile.ZIP_STORED
+            i.compress_type = zipfile.ZIP_DEFLATED if p == "classes.dex" or p.startswith("assets/licenses/") else zipfile.ZIP_STORED
             z.writestr(i, open(p, "rb").read())
 P
 )

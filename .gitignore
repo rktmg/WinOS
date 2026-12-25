@@ -1,4 +1,29 @@
+# Build output
 target/
+.gradle/
+build/
 *.apk
+*.aab
+*.idsig
+
+# Signing keys and credentials: never commit these
 *.keystore
-resources/runtime/
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.pk8
+keystore.properties
+signing.properties
+local.properties
+.env
+.env.*
+google-services.json
+
+# Editors and systems
+.idea/
+.vscode/
+*.iml
+.DS_Store
+*.swp
