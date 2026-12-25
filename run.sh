@@ -20,7 +20,7 @@ sudo docker logs droid | tail -5; sudo dmesg | tail -5
 sudo docker cp w.apk droid:/data/local/tmp/w.apk; s 'pm install -r /data/local/tmp/w.apk'
 s 'logcat -c; am start -W -n com.winosapp/.MainActivity'; sleep 6
 shot() { s 'screencap -p /data/local/tmp/s.png'; sudo docker cp droid:/data/local/tmp/s.png . ; sudo chmod 644 s.png; python3 -c 'import PIL' 2>/dev/null || pip install -q pillow --break-system-packages; python3 -c "
-from PIL import Image;im=Image.open('s.png').convert('RGB');print(im.size);im.thumbnail((620,620));im.save('s.jpg',quality=60)"; set +x; echo "SHOT $1 $(base64 -w0 s.jpg)"; set -x; }
+from PIL import Image;im=Image.open('s.png').convert('RGB');print(im.size);im.thumbnail((620,620));im.save('s.jpg',quality=60)"; set +x; echo "SHOT $1 $(base64 -w0 s.jpg)"; }
 set +x
 tap() { s "input tap $1 $2"; sleep ${3:-1.5}; }
 ps_() { s 'ps -A -o USER,PID,PPID,S,NAME,ARGS | grep -E "u0_a87|USER" | grep -v " ps "' | cut -c1-200; }
@@ -33,5 +33,5 @@ echo "### SETUP"; tap 316 808 0
 for i in $(seq 60); do s "test -f $F/rootfs/.winos-version && test -f $F/envs/main/prefix/system.reg" && break; sleep 1; done; echo "setup finished after ~$i s"; sleep 4; shot setup
 s "ls -la $F $F/rootfs/usr/local/bin; cat $F/winos.json | head -c 1500"
 for f in test64.exe test32.exe; do sudo docker cp $f droid:/data/local/tmp/$f; s "mkdir -p /sdcard/Download; cp /data/local/tmp/$f /sdcard/Download/$f"; done; s "cp $F/rootfs/opt/wine/lib/wine/x86_64-windows/notepad.exe /sdcard/Download/notepad.exe; chmod 666 /sdcard/Download/*.exe; ls -l /sdcard/Download"
-echo "### ADD"; tap 540 2120; mark; tap 540 668 4; ui; shot picker
-click notepad.exe; ui | head; shot picked; logs 30
+echo "### ADD"; tap 540 2120; mark; tap 540 668 4; tap 76 132 2; shot drawer
+s 'input keyevent 4'; sleep 1; s 'input keyevent 4'; sleep 2; tap 970 2120 2; shot more
