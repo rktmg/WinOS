@@ -1,0 +1,10 @@
+[package]
+name = "winos-xserver"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Software X11 server that shows Wine windows inside WinOS"
+
+[dependencies]
+libc.workspace = true
+thiserror.workspace = true

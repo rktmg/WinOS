@@ -1,0 +1,14 @@
+[package]
+name = "winos-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Installs and runs the Wine/Box64 runtime and exposes WinOS services to the UI"
+
+[dependencies]
+libc.workspace = true
+serde_json.workspace = true
+winos-core = { path = "../winos-core" }
+winos-xserver = { path = "../winos-xserver" }
+zip = { version = "2", default-features = false, features = ["deflate-flate2", "deflate-miniz"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

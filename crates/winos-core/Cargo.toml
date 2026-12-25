@@ -1,0 +1,16 @@
+[package]
+name = "winos-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "WinOS data model, storage, archives, PE parsing and registry editing"
+
+[dependencies]
+libc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ruzstd = "0.8"
+tar = { version = "0.4", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+memchr = "2"

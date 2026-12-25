@@ -1,0 +1,10 @@
+[package]
+name = "winos-dev"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Developer harness: runs the WinOS services and interface on a Linux computer"
+
+[dependencies]
+winos-runtime = { path = "../winos-runtime" }
+png = "0.17"
