@@ -76,6 +76,7 @@ pub fn install(p: &Paths, a: &Assets, cancel: &AtomicBool, pr: Progress) -> Resu
     step(a, "runtime/extras.tzst", &root, &opt, cancel, (0.88, 0.92), "Installing audio and cursors", pr)?;
     step(a, &format!("runtime/box64-{DEFAULT_BOX64}.tzst"), &root, &opt, cancel, (0.92, 1.0), "Installing Box64", pr)?;
     finish_box64(p)?;
+    crate::patches::apply(p)?;
     std::fs::write(root.join("etc/config.box64rc"), a.read("runtime/default.box64rc")?).ctx("Could not write the Box64 settings")?;
     std::fs::create_dir_all(p.tmp()).ctx("Could not create the temporary folder")?;
     let missing = verify(p);

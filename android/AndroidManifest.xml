@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- targetSdkVersion 28: newer targets may not execute programs unpacked into private storage,
      which is how Wine and Box64 run. See docs/ANDROID_SETUP.md. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.winosapp" android:versionCode="2" android:versionName="0.1.1" android:installLocation="internalOnly">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.winosapp" android:versionCode="3" android:versionName="0.1.2" android:installLocation="internalOnly">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />

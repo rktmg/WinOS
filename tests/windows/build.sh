@@ -11,3 +11,5 @@ printf 'LIBRARY nothere.dll\nEXPORTS\nnothere\n' > "/tmp/wtest/nothere.def"
 x86_64-w64-mingw32-dlltool -d "/tmp/wtest/nothere.def" -l "/tmp/wtest/libnothere.a" -D nothere.dll
 x86_64-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/missingdll.exe" "missingdll.c" "/tmp/wtest/libnothere.a"
 x86_64-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/crash.exe" "crash.c"
+x86_64-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/audiocaps64.exe" audiocaps.c -lole32 -lksuser
+i686-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/audiocaps32.exe" audiocaps.c -lole32 -lksuser

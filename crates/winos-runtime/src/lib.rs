@@ -5,6 +5,7 @@ pub mod environment;
 pub mod gamepad;
 pub mod install;
 pub mod lnk;
+pub mod patches;
 pub mod probe;
 pub mod process;
 pub mod service;

@@ -24,7 +24,9 @@ The license texts are in `third_party/licenses` and are packed into the APK unde
 
 ## Changes to third-party files
 
-While unpacking, WinOS replaces the text `com.winlator` with `com.winosapp` inside runtime files. Nothing else is modified.
+WinOS corrects one fault in the bundled `winealsa.so` (Wine 10.10, LGPL-2.1) on the device: requests for more than 32 sound channels are refused instead of overwriting memory. The change as source is `third_party/wine/winealsa-channel-limit.patch`, and the bytes are in `crates/winos-runtime/src/patches.rs`.
+
+While unpacking, WinOS replaces the text `com.winlator` with `com.winosapp` inside runtime files. Apart from these two changes, nothing is modified.
 
 ## Before you publish WinOS
 

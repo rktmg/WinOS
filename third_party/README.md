@@ -4,3 +4,5 @@
 - `winlator/`: source of the glibc changes and the ALSA plug-in that are part of the bundled runtime. Unmodified copy from `brunodev85/winlator` at commit `21fb449e9792825dfbaa220c307c0da7f18d074d`, LGPL-2.1.
 
 See `docs/LICENSES.md` for the open points about corresponding source.
+
+`wine/` holds our correction to Wine 10.10 as a source patch (LGPL-2.1, like Wine).

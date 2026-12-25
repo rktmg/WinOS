@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs an APK in real Android (redroid) on an ARM64 Linux computer and opens Windows programs through the interface.
 # usage: test-android.sh WinOS.apk FOLDER_WITH_TEST_PROGRAMS [older.apk]   Needs Docker, gcc, sudo and the binder module.
+# EXTRA_PROGRAMS: names of more programs in that folder.
 # The container has no SELinux and no system-call filter, so the filter for apps is added here (tests/android).
 set -uo pipefail
 apk="$(realpath "$1")"; w="$(realpath "$2")"; old="${3:+$(realpath "$3")}"; cd "$(dirname "$0")/.."
@@ -29,8 +30,9 @@ echo "Android $(s 'getprop ro.build.version.release') $(s 'getprop ro.product.cp
 if [ -n "$old" ]; then
   install "$old"; open; tap 316 808 0; until_ 120 "len(s['activity'])>0"; stop
   s "echo keep > $F/envs/main/prefix/drive_c/mine.txt; mkdir -p $F/shared; echo keep > $F/shared/mine.txt"
-  install "$apk"; open; shot updated
+  install "$apk"; open; tap 970 2120 2; tap 321 1295 3; tap ${TEST_BUTTON:-400 1770} 0; until_ 120 "s.get('start_check') is not None"; shot updated
   check "update keeps files, environment and settings" "keep keep 1" "$(s "cat $F/envs/main/prefix/drive_c/mine.txt $F/shared/mine.txt" | tr '\n' ' ')$(state "len(s['envs'])")"
+  check "an existing installation gets the Wine correction" "ebe29090" "$(s "sync; xxd -s 0x75d0 -l 4 -p $F/rootfs/opt/wine/lib/wine/x86_64-unix/winealsa.so")"
   stop; s 'pm uninstall com.winosapp >/dev/null'
 fi
 install "$apk"; open; shot first; tap 316 808 0; until_ 300 "s.get('start_check') is not None or not s['activity'][0]['ok']"; sleep 2; shot setup
@@ -47,7 +49,7 @@ check "Windows starts under Android's system-call filter" "True True" "$(state "
 pick() { stop; s 'rm -f /sdcard/Download/*; mkdir -p /sdcard/Download'; sudo docker cp -q "$w/$1" droid:/data/local/tmp/p.exe; s "cp /data/local/tmp/p.exe /sdcard/Download/$1"
   open; tap 540 2120; tap 540 668 4; tap 76 132 2; tap 272 604 4; tap 295 906 4; tap 270 1840 "$2"; shot "$1"; }
 running() { s 'ps -A -o NAME' | grep -c "^$1"; }
-for p in test64.exe test32.exe; do pick $p 15; check "$p from Downloads opens and stays open" "1 True" "$(running $p) $(state "s['activity'][0]['text'].startswith('Started')")"; done
+for p in test64.exe test32.exe audiocaps64.exe ${EXTRA_PROGRAMS:-}; do pick $p 20; check "$p from Downloads opens and stays open" "1 True" "$(running $p) $(state "s['activity'][0]['text'].startswith('Started')")"; done
 pick missingdll.exe 15; check "a missing library is named" "True" "$(state "'nothere.dll is missing' in s['activity'][0]['text']")"
 check "no system call was refused" "0" "$(sudo dmesg | grep -c 'type=1326')"
 [ "$failed" = 0 ] || s 'logcat -d -t 80 "*:W"' | cut -c1-200

@@ -155,6 +155,7 @@ impl Session {
     pub fn start(p: &Paths, launch: Launch, out: Arc<dyn Output>, on_change: Arc<dyn Fn() + Send + Sync>, on_end: Box<dyn FnOnce(&Session) + Send>) -> Result<Arc<Session>> {
         process::finish(&p.rootfs(), Duration::ZERO);
         clear_tmp(p)?;
+        crate::patches::apply(p)?;
         std::fs::create_dir_all(p.logs()).ctx("Could not create the log folder")?;
         let c = &launch.config;
         let x = Arc::new(XServer::start(&p.x_socket(), &p.shm_socket(), c.width, c.height).ctx("Could not start the display")?);

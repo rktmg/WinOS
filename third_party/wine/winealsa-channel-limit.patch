@@ -1,0 +1,15 @@
+--- a/dlls/winealsa.drv/alsa.c
++++ b/dlls/winealsa.drv/alsa.c
+@@ -731,6 +731,12 @@
+ {
+     BOOL need_remap;
+ 
++    /* map has 32 entries; no ALSA device used here has more channels */
++    if(fmt->nChannels > 32){
++        *alsa_channels = fmt->nChannels;
++        return S_FALSE;
++    }
++
+     if(flow != eCapture && (fmt->wFormatTag == WAVE_FORMAT_EXTENSIBLE || fmt->nChannels > 2) ){
+         WAVEFORMATEXTENSIBLE *fmtex = (void*)fmt;
+         UINT mask, flag = SPEAKER_FRONT_LEFT;

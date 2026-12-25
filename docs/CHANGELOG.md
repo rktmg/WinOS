@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 (25 December 2026)
+
+- Fixed: programs that ask for more than 32 sound channels crashed at start. This is a fault in Wine 10.10's ALSA driver and affects programs made with JUCE. Found with NextStudio 0.06, which now opens on a device without 3D. An existing installation is corrected at the next start of a program.
+- Fixed: 0.1.1 blamed missing 3D graphics for this crash. A crash is now called a crash, and graphics libraries are mentioned only as a possibility.
+
 ## 0.1.1 (25 December 2026)
 
 - Fixed: when a program could not start, WinOS hid the reason. Wine's error output was switched off and the message only mentioned 3D games. Errors are now always recorded, and the message names the cause: a missing DLL, OpenGL, Direct3D without a supported chip, .NET, a crash, or the signal with which Android stopped Box64.
