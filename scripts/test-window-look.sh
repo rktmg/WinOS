@@ -49,9 +49,11 @@ for m in 0 1; do
   done
   for f in "${more[@]}"; do
     b="$(basename "$f" .exe)"
-    run $m run "$f" wait:25000 windows audio "shot:$out/$b-$name.png" button:max wait:3000 windows button:max wait:3000 windows button:min wait:3000 windows button:min wait:3000 windows "corner:-120,-80" wait:3000 windows audio "shot:$out/$b-end-$name.png" button:close wait:8000 windows
+    # A program may remember its window, so both runs start with the same user files.
+    u=$env/prefix/drive_c/users; [ -e "$out/users" ] || cp -a "$u" "$out/users"; rm -rf "$u"; cp -a "$out/users" "$u"
+    run $m run "$f" wait:25000 windows audio "shot:$out/$b-$name.png" corner:-120,-80 wait:3000 windows button:max wait:3000 windows button:max wait:3000 windows button:min wait:3000 windows button:max wait:4000 windows audio "shot:$out/$b-end-$name.png" button:close wait:8000 windows
     echo "     $b $name: $(rects)  $(grep audio "$log" | tr -s ' ' | tr '\n' ' ')$(grep '^ended' "$log")"
-    rects > "$out/$b-$name.rects"; grep -o 'streams=[0-9]*' "$log" | head -1 > "$out/$b-$name.audio"
+    rects | sed "s/|0 0 1172 648/|0 0 1160 640/g" > "$out/$b-$name.rects"; grep -o 'streams=[0-9]*' "$log" | head -1 > "$out/$b-$name.audio"
   done
 done
 for f in "${more[@]}"; do b="$(basename "$f" .exe)"

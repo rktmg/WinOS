@@ -83,7 +83,8 @@ if [ -f "$w/caption64.exe" ]; then
   pick caption-on.exe 12 caption64.exe
   check "on: touching each title button does what it shows" "total 0 clicked=MAX clicked=MIN clicked=CLOSE" "$(s "tail -1 $R" | grep -o 'total -\?[0-9]*') $(touch 1270) $(touch 1221) $(touch 1293)"
   pick test32-on.exe 12 test32.exe; check "on: a 32-bit program opens and stays open" "1" "$(running test32-on.exe)"
-  pick test64-on.exe 12 test64.exe; check "on: a 64-bit program opens and stays open" "1" "$(running test64-on.exe)"
+  s 'cmd uimode night yes >/dev/null'; sleep 1; open; tap 771 2134; tap 540 430; shot look-on-dark
+  pick test64-on.exe 12 test64.exe; s 'cmd uimode night no >/dev/null'; check "on, dark theme: a 64-bit program opens and stays open" "1" "$(running test64-on.exe)"
   if [ -f "$w/NextStudio.exe" ]; then pick studio-on.exe 25 NextStudio.exe; check "on: NextStudio opens and stays open" "1" "$(running studio-on.exe)"; fi
   switch off; check "switching off restores the registry and removes the record" "False 18 no" "$(state "s['settings']['modern_windows']") $(look)"
   if [ -n "$old" ]; then
