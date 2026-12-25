@@ -1,4 +1,4 @@
-//! Runtime archives (`.tzst`) and environment backups (`.tar.gz`).
+//! Runtime archives (`.tzst`). Backups of environments are in `backup.rs`.
 use crate::paths::{join_inside, PACKAGE, UPSTREAM_PACKAGE};
 use crate::{invalid, Error, IoContext, Result};
 use std::io::{self, Read, Write};
@@ -19,7 +19,8 @@ struct Meter<'a, R> {
 impl<R: Read> Read for Meter<'_, R> {
     fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
         if self.cancel.load(Ordering::Relaxed) {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, Cancel));
+            // Not `Interrupted`: that kind means "try again", and the work would never end.
+            return Err(io::Error::other(Cancel));
         }
         let n = self.r.read(b)?;
         self.done += n as u64;
@@ -137,50 +138,13 @@ fn unpack<R: Read>(tar: R, dest: &Path, opt: &Options, cancel: &AtomicBool) -> R
 /// Extracts a zstd-compressed tar. Returns the files written, relative to `dest`.
 pub fn extract_tzst(r: impl Read, dest: &Path, opt: &Options, cancel: &AtomicBool, progress: &mut dyn FnMut(u64)) -> Result<Vec<PathBuf>> {
     let m = Meter { r: io::BufReader::with_capacity(1 << 18, r), done: 0, report: progress, cancel };
-    let z = ruzstd::decoding::StreamingDecoder::new(m).map_err(|e| Error::Io("The archive is damaged".into(), io::Error::other(e.to_string())))?;
-    unpack(z, dest, opt, cancel)
-}
-
-fn add_dir<W: Write>(ar: &mut tar::Builder<W>, base: &Path, rel: &Path, cancel: &AtomicBool) -> Result<()> {
-    let mut list: Vec<_> = std::fs::read_dir(base.join(rel)).ctx("Could not read the environment")?.flatten().collect();
-    list.sort_by_key(|e| e.file_name());
-    for e in list {
+    let z = ruzstd::decoding::StreamingDecoder::new(m).map_err(|e| {
         if cancel.load(Ordering::Relaxed) {
-            return Err(Error::Cancelled);
+            return Error::Cancelled;
         }
-        let r = rel.join(e.file_name());
-        let m = e.metadata().ctx("Could not read the environment")?;
-        if m.is_dir() {
-            ar.append_dir(&r, base.join(&r)).ctx("Could not write the backup")?;
-            add_dir(ar, base, &r, cancel)?;
-        } else if m.is_file() {
-            let mut f = std::fs::File::open(base.join(&r)).ctx("Could not read the environment")?;
-            ar.append_file(&r, &mut f).ctx("Could not write the backup")?;
-        }
-        // Links are skipped: drive letters are recreated on restore.
-    }
-    Ok(())
-}
-
-/// Writes `dir` to a `.tar.gz`, through a temporary file so a failed backup leaves nothing behind.
-pub fn backup_dir(dir: &Path, to: &Path, cancel: &AtomicBool) -> Result<()> {
-    let tmp = to.with_extension("part");
-    let run = || -> Result<()> {
-        let f = std::fs::File::create(&tmp).ctx("Could not create the backup")?;
-        let z = flate2::write::GzEncoder::new(io::BufWriter::new(f), flate2::Compression::fast());
-        let mut ar = tar::Builder::new(z);
-        add_dir(&mut ar, dir, Path::new(""), cancel)?;
-        let z = ar.into_inner().ctx("Could not finish the backup")?;
-        z.finish().and_then(|w| w.into_inner().map_err(|e| e.into_error())).and_then(|f| f.sync_all()).ctx("Could not finish the backup")
-    };
-    let r = run().and_then(|_| std::fs::rename(&tmp, to).ctx("Could not finish the backup"));
-    if r.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    r
-}
-pub fn restore_backup(from: impl Read, dest: &Path, cancel: &AtomicBool) -> Result<()> {
-    unpack(flate2::read::GzDecoder::new(io::BufReader::new(from)), dest, &Options::default(), cancel).map(|_| ())
+        Error::Io("The archive is damaged".into(), io::Error::other(e.to_string()))
+    })?;
+    unpack(z, dest, opt, cancel)
 }
 
 #[cfg(test)]
@@ -234,20 +198,23 @@ mod tests {
         std::fs::remove_dir_all(d).unwrap();
     }
     #[test]
-    fn backup_round_trip_and_cancel() {
-        let (src, out) = (tmp("bk-src"), tmp("bk-out"));
-        std::fs::create_dir_all(src.join("prefix/drive_c")).unwrap();
-        std::fs::write(src.join("prefix/drive_c/नोट.txt"), "data").unwrap();
-        symlink("/", src.join("prefix/z:")).unwrap();
-        let file = out.join("b.tar.gz");
-        backup_dir(&src, &file, &AtomicBool::new(false)).unwrap();
-        restore_backup(std::fs::File::open(&file).unwrap(), &out.join("r"), &AtomicBool::new(false)).unwrap();
-        assert_eq!(std::fs::read_to_string(out.join("r/prefix/drive_c/नोट.txt")).unwrap(), "data");
-        assert!(!out.join("r/prefix/z:").is_symlink());
-        let c = out.join("c.tar.gz");
-        assert!(matches!(backup_dir(&src, &c, &AtomicBool::new(true)), Err(Error::Cancelled)));
-        assert!(!c.exists() && !c.with_extension("part").exists());
-        std::fs::remove_dir_all(src).unwrap();
-        std::fs::remove_dir_all(out).unwrap();
+    fn cancelling_ends_the_work() {
+        // Random data, so that much is left to read when the cancellation arrives.
+        let mut x = 1u64;
+        let data: Vec<u8> = (0..4 << 20).map(|_| (x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407), (x >> 33) as u8).1).collect();
+        let mut b = tar::Builder::new(vec![]);
+        b.append_data(&mut header(tar::EntryType::Regular, data.len() as u64), "f", &data[..]).unwrap();
+        let z = ruzstd::encoding::compress_to_vec(&b.into_inner().unwrap()[..], ruzstd::encoding::CompressionLevel::Uncompressed);
+        for relocate in [true, false] {
+            let (d, z) = (tmp(&format!("stop{relocate}")), z.clone());
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let c = AtomicBool::new(false);
+                let r = extract_tzst(&z[..], &d, &Options { relocate, filter: None }, &c, &mut |n| c.store(n > 1 << 20, Ordering::Relaxed));
+                let _ = std::fs::remove_dir_all(d);
+                let _ = tx.send(matches!(r, Err(Error::Cancelled)));
+            });
+            assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(20)), Ok(true), "still running after it was cancelled");
+        }
     }
 }

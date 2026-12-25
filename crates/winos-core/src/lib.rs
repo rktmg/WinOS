@@ -1,6 +1,7 @@
 //! Platform-independent core of WinOS.
 pub mod archive;
 pub mod assets;
+pub mod backup;
 pub mod model;
 pub mod paths;
 pub mod pe;

@@ -41,6 +41,10 @@ const COLORS: [(&str, &str); 14] = [
 ];
 
 pub fn create(p: &Paths, a: &Assets, id: &str) -> Result<()> {
+    create_or_stop(p, a, id, &AtomicBool::new(false), &|| Ok(()))
+}
+/// `commit` is called right before the environment gets its name. It fails when the task was cancelled.
+pub fn create_or_stop(p: &Paths, a: &Assets, id: &str, cancel: &AtomicBool, commit: &dyn Fn() -> Result<()>) -> Result<()> {
     if !valid_id(id) {
         return invalid("Invalid environment name");
     }
@@ -50,34 +54,8 @@ pub fn create(p: &Paths, a: &Assets, id: &str) -> Result<()> {
     }
     // Built under a temporary name: a half-finished environment is never used.
     let tmp = p.envs().join(format!(".new-{id}"));
-    let _ = std::fs::remove_dir_all(&tmp);
-    let build = || -> Result<()> {
-        let (r, _) = a.open("runtime/prefix.tzst")?;
-        extract_tzst(r, &tmp, &Options { relocate: true, filter: None }, &AtomicBool::new(false), &mut |_| {})?;
-        std::fs::rename(tmp.join(".wine"), tmp.join("prefix")).ctx("Could not create the environment")?;
-        let windows = tmp.join("prefix/drive_c/windows");
-        copy_common_dlls(p, a, &windows)?;
-        extract_tzst(a.open("runtime/fonts.tzst")?.0, &windows.join("Fonts"), &Options::default(), &AtomicBool::new(false), &mut |_| {})?;
-        for d in ["home/.cache", "home/.config"] {
-            std::fs::create_dir_all(tmp.join(d)).ctx("Could not create the environment")?;
-        }
-        let mut u = RegFile::open(&tmp.join("prefix/user.reg"))?;
-        u.set_str("Software\\Wine\\Drivers", "Graphics", "x11");
-        u.set_str("Software\\Wine\\Drivers", "Audio", "alsa");
-        // Wine's own flat "Light" theme instead of the classic grey look.
-        const THEME: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager";
-        for (n, v) in [("ThemeActive", "1"), ("ColorName", "Blue"), ("SizeName", "NormalSize"), ("DllName", "C:\\windows\\resources\\themes\\light\\light.msstyles")] {
-            u.set_str(THEME, n, v);
-        }
-        for (n, v) in COLORS {
-            u.set_str("Control Panel\\Colors", n, v);
-        }
-        for (from, to) in FONTS {
-            u.set_str("Software\\Wine\\Fonts\\Replacements", from, to);
-        }
-        u.save()
-    };
-    let r = build().and_then(|_| {
+    let r = build(p, a, &tmp, cancel).and_then(|_| {
+        commit()?;
         // Reached only when no usable prefix exists there.
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::rename(&tmp, &dir).ctx("Could not create the environment")
@@ -86,6 +64,34 @@ pub fn create(p: &Paths, a: &Assets, id: &str) -> Result<()> {
         let _ = std::fs::remove_dir_all(&tmp);
     }
     r
+}
+/// Writes a fresh environment to the folder `tmp`.
+pub fn build(p: &Paths, a: &Assets, tmp: &Path, cancel: &AtomicBool) -> Result<()> {
+    let _ = std::fs::remove_dir_all(tmp);
+    let (r, _) = a.open("runtime/prefix.tzst")?;
+    extract_tzst(r, tmp, &Options { relocate: true, filter: None }, cancel, &mut |_| {})?;
+    std::fs::rename(tmp.join(".wine"), tmp.join("prefix")).ctx("Could not create the environment")?;
+    let windows = tmp.join("prefix/drive_c/windows");
+    copy_common_dlls(p, a, &windows)?;
+    extract_tzst(a.open("runtime/fonts.tzst")?.0, &windows.join("Fonts"), &Options::default(), cancel, &mut |_| {})?;
+    for d in ["home/.cache", "home/.config"] {
+        std::fs::create_dir_all(tmp.join(d)).ctx("Could not create the environment")?;
+    }
+    let mut u = RegFile::open(&tmp.join("prefix/user.reg"))?;
+    u.set_str("Software\\Wine\\Drivers", "Graphics", "x11");
+    u.set_str("Software\\Wine\\Drivers", "Audio", "alsa");
+    // Wine's own flat "Light" theme instead of the classic grey look.
+    const THEME: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\ThemeManager";
+    for (n, v) in [("ThemeActive", "1"), ("ColorName", "Blue"), ("SizeName", "NormalSize"), ("DllName", "C:\\windows\\resources\\themes\\light\\light.msstyles")] {
+        u.set_str(THEME, n, v);
+    }
+    for (n, v) in COLORS {
+        u.set_str("Control Panel\\Colors", n, v);
+    }
+    for (from, to) in FONTS {
+        u.set_str("Software\\Wine\\Fonts\\Replacements", from, to);
+    }
+    u.save()
 }
 /// Deletes an environment and everything installed in it. Callers confirm with the user first.
 pub fn delete(p: &Paths, id: &str) -> Result<()> {

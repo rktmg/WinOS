@@ -61,8 +61,8 @@
 | Library: search, sort, filter, favorites, grid, list, rename, icon | Verified by automated test | Every control is tapped and its effect compared with 0.1.2 |
 | Per-app settings | Verified by automated test | Values are saved; their effect on programs was not observed |
 | Home screen shortcuts | Unverified | |
-| Create, reset, delete environments | Verified | `winos-dev selftest` |
-| Backup and restore | Verified | `winos-dev selftest` |
+| Create, reset, delete environments | Verified | `winos-dev selftest`, tests in `service.rs`; not on a phone |
+| Backup and restore | Verified | `winos-dev selftest`, `backup_tests.rs`; not on a phone |
 | Uninstall programs | Unverified | Opens Wine's uninstaller |
 | Drives C:, D:, Z: | Verified | |
 | Drive E: (phone storage) | Unverified | |

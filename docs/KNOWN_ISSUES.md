@@ -12,3 +12,5 @@
 10. **No screen reader support** and English only.
 11. **Title buttons of Windows programs** react slightly beside where they are drawn, so the right edge of Maximize closes the window. **Modern Window Appearance** corrects this. The small close button of tool windows also reacts up to 10 pixels to its left, with and without the setting. Two more things are the same with and without the setting: a quick drag of a window border can lose its last movement (5 of 24 drags in a test), and a minimized NextStudio does not come back with its Restore button, only with Maximize.
 12. **A crash in WinOS ends the whole app**, including the Windows program. The reason is saved for the next report.
+13. **Backups contain drive C: and the registry, not drive D:.** Imported files on drive D: need a copy of their own.
+14. **A reset needs space for a second environment** (about 450 MB) while it works. Files that were saved inside a program's own folder are deleted with the program, also with **Keep my files**; the question before the reset says so.

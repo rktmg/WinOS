@@ -259,9 +259,9 @@ fn main() -> Res<()> {
             expect(svc.paths.prefix("test").join("drive_c/windows/system32/kernel32.dll").is_file(), "new environment has its Windows files");
             std::fs::write(marker("test"), "keep me")?;
             svc.backup_env("test")?;
-            let Outcome::File(f) = wait_job(&svc)?.outcome else { return Err("no backup".into()) };
+            let Outcome::Backup(f, None) = wait_job(&svc)?.outcome else { return Err("no complete backup".into()) };
             println!("     backup size {} MB", std::fs::metadata(&f)?.len() >> 20);
-            svc.reset_env("test")?;
+            svc.reset_env("test", false)?;
             wait_job(&svc)?;
             expect(!marker("test").exists() && svc.paths.prefix("test").join("system.reg").is_file(), "reset removes documents and keeps a working prefix");
             let before = count();
@@ -281,6 +281,21 @@ fn main() -> Res<()> {
             expect(svc.snapshot().components.iter().any(|c| !c.bundled), "component imported");
             svc.import_component(std::fs::File::open("Cargo.toml")?, "box64-9.9.tzst")?;
             expect(wait_job(&svc).is_err(), "a fake component is refused");
+        }
+        // One task on an environment: `task backup ID`, `task restore FILE`, `task keep ID`, `task erase ID`. `cancel:MS` stops it.
+        Some("task") => {
+            match args[1].as_str() {
+                "backup" => svc.backup_env(&args[2])?,
+                "restore" => svc.restore_env(std::fs::File::open(&args[2])?)?,
+                how => svc.reset_env(&args[2], how == "keep")?,
+            }
+            if let Some(ms) = args.get(3).and_then(|a| a.strip_prefix("cancel:")) {
+                std::thread::sleep(Duration::from_millis(ms.parse()?));
+                svc.cancel_job();
+            }
+            let t = Instant::now();
+            let j = wait_job(&svc);
+            println!("{:.1} s, {:?}", t.elapsed().as_secs_f32(), j.map(|j| j.outcome));
         }
         // Only the display server, for programs that run on this computer: `x WIDTHxHEIGHT SECONDS FILE`.
         Some("x") => {
@@ -326,7 +341,7 @@ fn main() -> Res<()> {
                 let id = svc.add_app(&d)?;
                 svc.launch(&id)?;
             } else {
-                svc.launch_tool(&args[1], "main", &args[1].split(' ').collect::<Vec<_>>())?;
+                svc.launch_tool(&args[1], &std::env::var("WINOS_ENV").unwrap_or("main".into()), &args[1].split(' ').collect::<Vec<_>>())?;
             }
             let s = svc.session().ok_or("no session")?;
             while s.phase() == Phase::Starting && t.elapsed() < Duration::from_secs(180) {

@@ -86,16 +86,20 @@ pub struct Rig {
 }
 impl Drop for Rig {
     fn drop(&mut self) {
+        self.wait();
+        let _ = std::fs::remove_dir_all(&self.svc.paths.files);
+    }
+}
+impl Rig {
+    /// Until the current task has ended.
+    fn wait(&self) {
         for _ in 0..400 {
             if self.svc.snapshot().job.is_none_or(|j| j.done) {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        let _ = std::fs::remove_dir_all(&self.svc.paths.files);
     }
-}
-impl Rig {
     pub fn new(f: Fixture, w: i32, h: i32, scale: f32) -> Self {
         let svc = service(f);
         Self { app: App::new(svc.clone(), w, h, scale, None), svc, t: 0.0 }
@@ -203,6 +207,8 @@ fn dialog_name(d: &Option<Dialog>) -> String {
     match d {
         None => String::new(),
         Some(Dialog::Confirm { title, act, .. }) => format!("dialog Confirm {title} {act:?}"),
+        // The question before a reset has more parts now, but asks the same.
+        Some(Dialog::Reset { id, name, .. }) => format!("dialog Confirm Reset {name}? ResetEnv({id:?})"),
         Some(Dialog::Message { title, .. }) => format!("dialog Message {title}"),
         Some(Dialog::NewEnv(_)) => "dialog NewEnv".into(),
         Some(Dialog::Pair { dll, app, name, .. }) => format!("dialog Pair {dll} {app:?} {name}"),
@@ -334,6 +340,14 @@ fn explore(s: &Start, name: &str, path: Vec<(f32, f32)>, out: &mut BTreeSet<Stri
             jobs.retain(|j| !j.is_empty() && !before.view.contains(j));
             let base = r.svc.paths.files.to_string_lossy().into_owned();
             let mut e = effects(&mut r, &before);
+            // What a task reports at its end must not depend on the speed of this computer.
+            if !jobs.is_empty() {
+                r.wait();
+                let toasts = r.app.ui_state().2.len();
+                r.frames(vec![], 1);
+                e.extend(r.app.take_cmds().into_iter().filter(|c| matches!(c, HostCmd::SaveFile(_))).map(|c| format!("host {c:?}").replace(&base, "")));
+                e.extend(r.app.ui_state().2.into_iter().skip(toasts).map(|t| format!("toast {}", t.replace(&base, ""))));
+            }
             e.extend(jobs);
             for l in &e {
                 out.insert(clean(&format!("{name} | {l}"), &base));
@@ -533,4 +547,66 @@ fn a_window_can_be_moved_on_a_wide_display_and_stays_inside() {
     r.frames(vec![t(P::Up, x + 5000.0, y - 5000.0)], 2);
     let c = r.app.win.unwrap();
     assert!(c.right() <= 1200.0 && c.y >= 0.0 && c.w == a.w, "{c:?}");
+}
+/// A reset asks, names what it deletes and keeps, and erases personal files only after a second yes.
+#[test]
+fn reset_shows_what_goes_and_asks_twice_before_erasing() {
+    let show = |r: &Rig| match &r.app.dialog {
+        Some(Dialog::Reset { erase, sure, .. }) => Some((*erase, *sure)),
+        _ => None,
+    };
+    let open = |r: &mut Rig| {
+        let c = r.svc.paths.prefix("main").join("drive_c");
+        std::fs::create_dir_all(c.join("users/me/Documents")).unwrap();
+        std::fs::write(c.join("users/me/Documents/thesis.txt"), "x").unwrap();
+        r.app.go(Page::Runtime);
+        r.app.ask_reset("main", "Main");
+        r.settle();
+    };
+    let mut r = Rig::new(Fixture::Full, 400, 800, 1.0);
+    open(&mut r);
+    let Some(Dialog::Reset { plan, .. }) = &r.app.dialog else { panic!() };
+    let (plan, apps) = (plan.get().unwrap().clone(), r.svc.snapshot().state.apps);
+    let (keep, erase) = (reset_text(&plan, false, &apps, "main"), reset_text(&plan, true, &apps, "main"));
+    let at = |t: &str, s: &str| t.find(s).unwrap_or_else(|| panic!("{s} is not in {t}"));
+    assert!(at(&keep, "C:\\users\\me\\Documents (1 file") > at(&keep, "KEPT"));
+    assert!(at(&erase, "C:\\users\\me\\Documents (1 file") < at(&erase, "KEPT"));
+    // A dialog of this width has its two buttons side by side at the bottom, the confirming one first.
+    let buttons = |r: &Rig| {
+        let mut b: Vec<R> = r.app.hits();
+        let low = b.iter().map(|h| h.y).fold(0.0, f32::max);
+        b.retain(|h| h.y == low);
+        b.sort_by(|a, b| a.x.total_cmp(&b.x));
+        b
+    };
+    let press = |r: &mut Rig, a: R| {
+        r.tap(a.center().0, a.center().1);
+        r.frames(vec![], 1);
+    };
+    let b = buttons(&r);
+    assert_eq!(b.len(), 2, "Reset and Cancel");
+    let (yes, cancel) = (b[0], b[1]);
+    press(&mut r, cancel);
+    assert!(show(&r).is_none() && r.svc.snapshot().job.is_none(), "Cancel closes the question and nothing happens");
+    open(&mut r);
+    assert_eq!(show(&r), Some((false, false)), "keeping files is the first choice");
+    let tabs: Vec<R> = r.app.hits().into_iter().filter(|h| h.y < 300.0 && h.h < 60.0 && h.w < 250.0).collect();
+    press(&mut r, *tabs.last().unwrap());
+    r.settle();
+    assert_eq!(show(&r), Some((true, false)), "the second tab erases");
+    // The dialog has grown, so everything is looked up again.
+    let foot = r.app.hits().iter().map(|h| h.y).fold(0.0, f32::max);
+    let place = r_at(yes.x, foot, yes.w, yes.h);
+    press(&mut r, place);
+    assert_eq!(show(&r), Some((true, false)), "nothing without the switch");
+    assert!(r.svc.snapshot().job.is_none());
+    let switch = r.app.hits().into_iter().find(|h| h.h == 46.0 && h.w > 250.0).expect("switch");
+    press(&mut r, switch);
+    r.settle();
+    assert_eq!(show(&r), Some((true, true)));
+    press(&mut r, place);
+    assert!(show(&r).is_none(), "confirmed");
+}
+fn r_at(x: f32, y: f32, w: f32, h: f32) -> R {
+    R { x, y, w, h }
 }

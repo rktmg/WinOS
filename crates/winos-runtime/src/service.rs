@@ -4,14 +4,14 @@ use crate::install::{self, Component};
 use crate::probe::Device;
 use crate::session::{self, Launch, Phase, Session};
 use crate::window_look::{self, Look};
-use crate::{environment, process};
+use crate::{environment, process, reset};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use winos_core::archive;
 use winos_core::assets::Assets;
+use winos_core::backup;
 use winos_core::model::*;
 use winos_core::paths::{dir_size, disk_space, is_inside, safe_file_name, Paths};
 use winos_core::pe::{self, Icon};
@@ -40,6 +40,8 @@ pub enum Outcome {
     /// Programs that appeared after an installer finished.
     Installed(Vec<(String, String, String)>, String),
     File(PathBuf),
+    /// A finished and checked backup, and what it does not contain.
+    Backup(PathBuf, Option<String>),
 }
 #[derive(Clone, Debug)]
 pub struct Job {
@@ -47,6 +49,8 @@ pub struct Job {
     pub detail: String,
     pub progress: f32,
     pub done: bool,
+    /// Cancelling still has an effect. Turned off once a task can no longer be undone.
+    pub can_cancel: bool,
     pub error: Option<String>,
     pub outcome: Outcome,
 }
@@ -88,6 +92,8 @@ pub struct Service {
     inner: Mutex<Inner>,
     cancel: Mutex<Arc<AtomicBool>>,
     rev: AtomicU64,
+    #[cfg(test)]
+    fake_free: Mutex<Option<u64>>,
 }
 
 fn copy_limited(from: &mut dyn std::io::Read, to: &Path, cancel: &AtomicBool, pr: &mut dyn FnMut(u64)) -> Result<u64> {
@@ -162,12 +168,29 @@ impl Service {
             audio,
             cancel: Mutex::new(Arc::new(AtomicBool::new(false))),
             rev: AtomicU64::new(1),
+            #[cfg(test)]
+            fake_free: Mutex::default(),
             paths,
         });
         // A crash or a killed app can leave guest processes behind.
         process::finish(&s.paths.rootfs(), Duration::ZERO);
+        s.recover();
         s.refresh_storage();
         s
+    }
+    /// Completes or undoes a reset, restore or backup during which WinOS was stopped.
+    fn recover(&self) {
+        let known: Vec<String> = self.snapshot().state.envs.into_iter().map(|e| e.id).collect();
+        let (resets, problems) = reset::recover(&self.paths, &known);
+        for (id, keep) in resets {
+            match self.finish_reset(&id, keep) {
+                Ok(()) => self.update(|s| s.log(now(), true, "Finished an interrupted reset")),
+                Err(e) => self.update(|s| s.log(now(), false, format!("Interrupted reset: {e}"))),
+            }
+        }
+        problems.into_iter().for_each(|t| self.update(|s| s.log(now(), false, t)));
+        let p = self.paths.clone();
+        let _ = std::thread::Builder::new().name("winos-trash".into()).spawn(move || reset::empty_trash(&p));
     }
     /// Changes whenever something visible changed.
     pub fn revision(&self) -> u64 {
@@ -198,14 +221,19 @@ impl Service {
     }
     /// Changes the persistent state and saves it.
     pub fn update(&self, f: impl FnOnce(&mut State)) {
+        if let Err(e) = self.try_update(f) {
+            eprintln!("state: {e}");
+        }
+    }
+    /// Like [`Self::update`], for callers that must know whether the change is on the disk.
+    fn try_update(&self, f: impl FnOnce(&mut State)) -> Result<()> {
         let mut i = self.inner.lock().unwrap();
         f(&mut i.state);
         i.state.normalize();
-        if let Err(e) = self.store.save(&i.state) {
-            eprintln!("state: {e}");
-        }
+        let r = self.store.save(&i.state);
         drop(i);
         self.touch();
+        r
     }
     pub fn refresh_storage(self: &Arc<Self>) {
         let me = self.clone();
@@ -228,7 +256,7 @@ impl Service {
             if i.session.as_ref().is_some_and(|s| s.phase() != Phase::Ended) {
                 return invalid("Close the running app first");
             }
-            i.job = Some(Job { title: title.into(), detail: String::new(), progress: 0.0, done: false, error: None, outcome: Outcome::None });
+            i.job = Some(Job { title: title.into(), detail: String::new(), progress: 0.0, done: false, can_cancel: true, error: None, outcome: Outcome::None });
         }
         let cancel = Arc::new(AtomicBool::new(false));
         *self.cancel.lock().unwrap() = cancel.clone();
@@ -240,7 +268,7 @@ impl Service {
                 let r = f(&me, &cancel, &mut |p, text| {
                     if let Some(j) = &mut me.inner.lock().unwrap().job {
                         j.progress = p;
-                        if j.detail != text {
+                        if j.detail != text && !cancel.load(Ordering::Relaxed) {
                             j.detail = text.into();
                         }
                     }
@@ -259,7 +287,7 @@ impl Service {
                     i.ready = install::is_ready(&me.paths);
                     i.components = install::components(&me.paths);
                     if let Some(j) = &mut i.job {
-                        (j.done, j.error, j.outcome, j.progress) = (true, error, outcome, 1.0);
+                        (j.done, j.can_cancel, j.error, j.outcome, j.progress) = (true, false, error, outcome, 1.0);
                     }
                 }
                 me.refresh_storage();
@@ -269,7 +297,42 @@ impl Service {
         Ok(())
     }
     pub fn cancel_job(&self) {
-        self.cancel.lock().unwrap().store(true, Ordering::Relaxed);
+        {
+            let mut i = self.inner.lock().unwrap();
+            let Some(j) = i.job.as_mut().filter(|j| !j.done && j.can_cancel) else { return };
+            (j.can_cancel, j.detail) = (false, "Stopping. Nothing is changed".into());
+            self.cancel.lock().unwrap().store(true, Ordering::Relaxed);
+        }
+        self.touch();
+    }
+    /// The point after which the current task runs to its end. Fails when it was cancelled before.
+    fn no_return(&self, cancel: &AtomicBool) -> Result<()> {
+        {
+            let mut i = self.inner.lock().unwrap();
+            if cancel.load(Ordering::Relaxed) {
+                return Err(Error::Cancelled);
+            }
+            if let Some(j) = &mut i.job {
+                j.can_cancel = false;
+            }
+        }
+        self.touch();
+        Ok(())
+    }
+    /// Free bytes for WinOS. Tests can pretend that the disk is full.
+    fn free(&self) -> u64 {
+        #[cfg(test)]
+        if let Some(n) = *self.fake_free.lock().unwrap() {
+            return n;
+        }
+        disk_space(&self.paths.files).map_or(u64::MAX, |d| d.0)
+    }
+    fn need(&self, bytes: u64) -> Result<()> {
+        let free = self.free();
+        if free < bytes {
+            return Err(Error::NoSpace { need_mb: bytes.div_ceil(1 << 20), free_mb: free >> 20 });
+        }
+        Ok(())
     }
     /// Removes a finished job and returns it.
     pub fn take_job(&self) -> Option<Job> {
@@ -690,8 +753,15 @@ impl Service {
         });
         if !new.is_empty() {
             let mut i = self.inner.lock().unwrap();
-            i.job =
-                Some(Job { title: "Installation finished".into(), detail: String::new(), progress: 1.0, done: true, error: None, outcome: Outcome::Installed(new, env_id.into()) });
+            i.job = Some(Job {
+                title: "Installation finished".into(),
+                detail: String::new(),
+                progress: 1.0,
+                done: true,
+                can_cancel: false,
+                error: None,
+                outcome: Outcome::Installed(new, env_id.into()),
+            });
         }
         self.refresh_storage();
     }
@@ -708,10 +778,10 @@ impl Service {
         if name.is_empty() {
             return invalid("Enter a name");
         }
-        self.job("Creating environment", move |me, _, pr| {
+        self.job("Creating environment", move |me, cancel, pr| {
             pr(0.2, "Copying Windows files");
             let id = make_id(&name, |c| me.paths.env(c).exists() || me.inner.lock().unwrap().state.env(c).is_some());
-            environment::create(&me.paths, &me.assets, &id)?;
+            environment::create_or_stop(&me.paths, &me.assets, &id, cancel, &|| me.no_return(cancel))?;
             me.update(|s| {
                 s.envs.push(Environment { id, name: name.clone(), created: now(), ..Environment::default() });
                 s.log(now(), true, format!("Created environment {name}"));
@@ -725,7 +795,8 @@ impl Service {
         if id == DEFAULT_ENV {
             return invalid("The main environment can be reset, but not deleted");
         }
-        self.job("Deleting environment", move |me, _, pr| {
+        self.job("Deleting environment", move |me, cancel, pr| {
+            me.no_return(cancel)?; // Half an environment is of no use.
             pr(0.3, "Deleting files");
             environment::delete(&me.paths, &id)?;
             me.update(|s| {
@@ -736,24 +807,45 @@ impl Service {
             Ok(Outcome::None)
         })
     }
-    /// Returns an environment to its first state. Programs on drive C: are removed.
-    pub fn reset_env(self: &Arc<Self>, id: &str) -> Result<()> {
+    /// What a reset of this environment deletes and keeps.
+    pub fn reset_plan(&self, id: &str) -> reset::Plan {
+        reset::plan(&self.paths, id)
+    }
+    /// Gives an environment fresh Windows files. Installed programs, the registry and Windows settings go.
+    /// With `keep`, everything else on drive C: stays; without it, drive C: is emptied. The interface
+    /// shows both lists and asks first.
+    pub fn reset_env(self: &Arc<Self>, id: &str, keep: bool) -> Result<()> {
+        /// A new environment, with some room to spare.
+        const NEED: u64 = 450 << 20;
         let id = id.to_string();
-        self.job("Resetting environment", move |me, _, pr| {
-            pr(0.2, "Deleting files");
-            if me.paths.env(&id).exists() {
-                environment::delete(&me.paths, &id)?;
+        self.job("Resetting environment", move |me, cancel, pr| {
+            let mut run = || {
+                if me.snapshot().state.env(&id).is_none() {
+                    return invalid("Environment not found");
+                }
+                me.need(NEED)?;
+                pr(0.2, "Preparing new Windows files. The old ones are still in place");
+                reset::run(&me.paths, &me.assets, &id, keep, cancel, &|| me.no_return(cancel))
+            };
+            if let Err(e) = run() {
+                // Before the swap the old environment is untouched; after it, the next start goes on.
+                return if reset::unfinished(&me.paths, &id) { Err(e) } else { invalid(format!("{e}. The environment was not changed")) };
             }
-            pr(0.5, "Copying Windows files");
-            environment::create(&me.paths, &me.assets, &id)?;
-            me.update(|s| {
-                s.apps.retain(|a| a.env_id != id || !a.path.to_lowercase().starts_with("c:"));
-                s.envs.iter_mut().filter(|e| e.id == id).for_each(|e| e.directx_installed.clear());
-                s.log(now(), true, "Reset an environment");
-            });
+            me.finish_reset(&id, keep)?;
+            me.update(|s| s.log(now(), true, if keep { "Reset an environment and kept personal files" } else { "Reset an environment and erased drive C:" }));
             Ok(Outcome::None)
         })
     }
+    /// Takes programs that are gone out of the library, then deletes the old files.
+    fn finish_reset(&self, id: &str, keep: bool) -> Result<()> {
+        self.try_update(|s| {
+            s.apps.retain(|a| a.env_id != id || !reset::leaves_library(&a.path, keep));
+            // Direct3D files are installed again at the next start.
+            s.envs.iter_mut().filter(|e| e.id == id).for_each(|e| e.directx_installed.clear());
+        })?;
+        reset::settle(&self.paths, id)
+    }
+    /// Saves an environment to a file. It counts as saved only after it was read back and compared.
     pub fn backup_env(self: &Arc<Self>, id: &str) -> Result<()> {
         let id = id.to_string();
         self.job("Creating backup", move |me, cancel, pr| {
@@ -761,52 +853,100 @@ impl Service {
             if !dir.is_dir() {
                 return invalid("Start an app in this environment once before backing it up");
             }
-            pr(0.1, "Compressing files. This can take several minutes");
+            if reset::unfinished(&me.paths, &id) {
+                return invalid("The last reset of this environment is not finished. Close WinOS completely and open it again");
+            }
             std::fs::create_dir_all(me.paths.backups()).ctx("Could not create the backup folder")?;
             let meta = {
                 let i = me.inner.lock().unwrap();
                 let apps: Vec<_> = i.state.apps.iter().filter(|a| a.env_id == id).cloned().collect();
-                serde_json::to_vec_pretty(&(i.state.env(&id), apps)).unwrap_or_default()
+                serde_json::to_vec_pretty(&(i.state.env(&id), apps)).map_err(std::io::Error::other).ctx("Could not write the backup")?
             };
-            std::fs::write(dir.join("winos-env.json"), meta).ctx("Could not write the backup")?;
-            let to = me.paths.backups().join(format!("{id}-{}.tar.gz", now()));
-            archive::backup_dir(&dir, &to, cancel)?;
-            me.update(|s| s.log(now(), true, "Created a backup"));
-            Ok(Outcome::File(to))
+            let to = (now()..).map(|t| me.paths.backups().join(format!("{id}-{t}.tar.gz"))).find(|p| !p.exists()).unwrap();
+            let text = |p: f32| if p < 0.7 { "Saving files. This can take several minutes" } else { "Checking the backup" };
+            let s = backup::create(&dir, &to, &[(backup::META, &meta)], cancel, &mut |p| pr(p, text(p))).map_err(|e| Error::Invalid(format!("{e}. No backup was saved")))?;
+            let note = (!s.left_out.is_empty()).then(|| {
+                let more = if s.left_out.len() > 10 { format!("\nand {} more", s.left_out.len() - 10) } else { String::new() };
+                format!("The backup is complete except for these entries, which lead out of the environment:\n\n{}{more}", s.left_out[..s.left_out.len().min(10)].join("\n"))
+            });
+            me.update(|st| {
+                st.log(
+                    now(),
+                    note.is_none(),
+                    format!("Created and checked a backup of {} files{}", s.files, if note.is_some() { ", not everything could be included" } else { "" }),
+                )
+            });
+            Ok(Outcome::Backup(to, note))
         })
     }
-    /// Restores a backup as a new environment, so nothing existing is overwritten.
+    /// Restores a backup as a new environment, so nothing existing is overwritten. The file is read
+    /// completely before anything is written.
     pub fn restore_env(self: &Arc<Self>, f: File) -> Result<()> {
         self.job("Restoring backup", move |me, cancel, pr| {
-            pr(0.2, "Unpacking files");
-            let id = make_id("restored", |c| me.paths.env(c).exists() || me.inner.lock().unwrap().state.env(c).is_some());
-            let tmp = me.paths.envs().join(".restore");
-            let _ = std::fs::remove_dir_all(&tmp);
-            let r =
-                archive::restore_backup(f, &tmp, cancel).and_then(|_| if tmp.join("prefix/system.reg").is_file() { Ok(()) } else { invalid("This file is not a WinOS backup") });
-            if let Err(e) = r {
-                let _ = std::fs::remove_dir_all(&tmp);
-                return Err(e);
+            let r = me.restore(f, cancel, pr);
+            if r.is_err() {
+                let _ = reset::discard(&me.paths, &me.paths.envs().join(".restore"));
             }
-            let (env, apps): (Option<Environment>, Vec<App>) = std::fs::read(tmp.join("winos-env.json")).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default();
-            std::fs::rename(&tmp, me.paths.env(&id)).ctx("Could not finish restoring")?;
-            me.update(|s| {
-                let old = env.unwrap_or_default();
-                let name = if old.name.is_empty() { "Restored".into() } else { format!("{} (restored)", old.name) };
-                s.envs.push(Environment { id: id.clone(), name, created: now(), ..old });
-                for mut a in apps {
-                    a.id = make_id(&a.name, |c| s.app(c).is_some());
-                    a.env_id = id.clone();
-                    s.apps.push(a);
-                }
-                s.log(now(), true, "Restored a backup");
-            });
-            Ok(Outcome::None)
+            let _ = std::fs::remove_file(me.paths.envs().join(".incoming"));
+            r.map_err(|e| Error::Invalid(format!("{e}. Your environments were not changed, and the backup file is still there")))
         })
+    }
+    fn restore(&self, mut f: File, cancel: &AtomicBool, pr: install::Progress) -> Result<Outcome> {
+        use std::io::Seek;
+        /// Block size on disk, for each file, and room for the rest of the phone.
+        const EXTRA: (u64, u64) = (4096, 64 << 20);
+        let (tmp, incoming) = (self.paths.envs().join(".restore"), self.paths.envs().join(".incoming"));
+        std::fs::create_dir_all(self.paths.envs()).ctx("Could not prepare the restore")?;
+        reset::discard(&self.paths, &tmp)?;
+        if f.rewind().is_err() {
+            // Some cloud apps hand over a stream that can be read only once.
+            copy_limited(&mut f, &incoming, cancel, &mut |_| pr(0.0, "Getting the backup"))?;
+            f = File::open(&incoming).ctx("Could not open the backup")?;
+        }
+        let sum = backup::verify(f.try_clone().ctx("Could not open the backup")?, cancel, &mut |p| pr(p * 0.4, "Checking the backup"))?;
+        self.need(sum.data + sum.files * EXTRA.0 + EXTRA.1)?;
+        f.rewind().ctx("Could not read the backup")?;
+        backup::extract(f, &tmp, cancel, &mut |p| pr(0.4 + p * 0.58, "Restoring files"))?;
+        if !tmp.join("prefix/system.reg").is_file() {
+            return invalid("This file is not a WinOS backup");
+        }
+        let meta = std::fs::read(tmp.join(backup::META)).ok();
+        let (env, apps): (Option<Environment>, Vec<App>) = meta.and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default();
+        let _ = std::fs::remove_file(tmp.join(reset::MARK));
+        std::fs::write(tmp.join(reset::RESTORING), "").ctx("Could not finish restoring")?;
+        // SAFETY: no arguments. The files must be on the disk before the library names them.
+        unsafe { libc::sync() };
+        self.no_return(cancel)?;
+        let id = make_id("restored", |c| self.paths.env(c).exists() || self.snapshot().state.env(c).is_some());
+        std::fs::rename(&tmp, self.paths.env(&id)).ctx("Could not finish restoring")?;
+        let from_old = sum.old;
+        let saved = self.try_update(|s| {
+            let old = env.unwrap_or_default();
+            let name = if old.name.is_empty() { "Restored".into() } else { format!("{} (restored)", old.name) };
+            s.envs.push(Environment { id: id.clone(), name, created: now(), ..old });
+            for mut a in apps {
+                a.id = make_id(&a.name, |c| s.app(c).is_some());
+                a.env_id = id.clone();
+                s.apps.push(a);
+            }
+            s.log(now(), true, if from_old { "Restored a backup of an older version, which has no list of checksums" } else { "Restored a backup" });
+        });
+        if let Err(e) = saved {
+            // The library on the disk does not know it, so it must not stay.
+            self.update(|s| {
+                s.envs.retain(|e| e.id != id);
+                s.apps.retain(|a| a.env_id != id);
+            });
+            let _ = reset::discard(&self.paths, &self.paths.env(&id));
+            return Err(e);
+        }
+        let _ = std::fs::remove_file(self.paths.env(&id).join(reset::RESTORING));
+        Ok(Outcome::None)
     }
     pub fn export_registry(self: &Arc<Self>, id: &str, key: &str) -> Result<()> {
         let (id, key) = (id.to_string(), key.to_string());
-        self.job("Exporting registry", move |me, _, _| {
+        self.job("Exporting registry", move |me, cancel, _| {
+            me.no_return(cancel)?;
             let to = free_name(&me.paths.shared(), "registry.reg");
             let win = environment::windows_path(&me.paths, &id, &to).unwrap_or_default();
             session::run_tool(&me.paths, &id, &["reg", "export", &key, &win], Duration::from_secs(90))?;
@@ -928,7 +1068,7 @@ mod tests {
         Service::new(d.clone(), Assets::dir(d.join("none")), Arc::new(NullOutput), Device::default())
     }
     fn wait(s: &Service) -> Job {
-        for _ in 0..200 {
+        for _ in 0..3000 {
             if let Some(j) = s.take_job() {
                 return j;
             }
@@ -1003,6 +1143,336 @@ mod tests {
         assert!(v[0].ends_with("App/game.exe"));
         let bad = make("bad.zip", "../../evil.exe");
         assert!(unzip(&bad, &s.paths.shared().join("bad"), &AtomicBool::new(false)).is_err());
+        end(s);
+    }
+    fn tzst(files: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut b = tar::Builder::new(vec![]);
+        for (n, d) in files {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(d.len() as u64);
+            h.set_mode(0o644);
+            b.append_data(&mut h, n, *d).unwrap();
+        }
+        ruzstd::encoding::compress_to_vec(&b.into_inner().unwrap()[..], ruzstd::encoding::CompressionLevel::Uncompressed)
+    }
+    /// A service that can really create environments, from a small stand-in for the Windows files.
+    fn with_windows(n: &str) -> Arc<Service> {
+        with_large_windows(n, b"stock")
+    }
+    /// Its kernel32.dll has these contents: a large one makes a task long enough to be stopped.
+    fn with_large_windows(n: &str, dll: &[u8]) -> Arc<Service> {
+        const REG: &[u8] = b"WINE REGISTRY Version 2\n\n[Software\\\\New] 1\n\"A\"=\"1\"\n";
+        let d = std::env::temp_dir().join(format!("winos-svc-{n}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let a = d.join("assets/runtime");
+        std::fs::create_dir_all(&a).unwrap();
+        let c = ".wine/drive_c";
+        let names: Vec<String> =
+            ["windows/system32/kernel32.dll", "Program Files/Common Files/x", "users/xuser/Documents/desktop.ini"].iter().map(|f| format!("{c}/{f}")).collect();
+        let mut files: Vec<(&str, &[u8])> = vec![(".wine/system.reg", REG), (".wine/user.reg", REG)];
+        files.extend(names.iter().map(|n| (n.as_str(), if n.ends_with("dll") { dll } else { b"stock" })));
+        std::fs::write(a.join("prefix.tzst"), tzst(&files)).unwrap();
+        std::fs::write(a.join("fonts.tzst"), tzst(&[("f.ttf", b"font")])).unwrap();
+        std::fs::write(a.join("common_dlls.json"), "{}").unwrap();
+        let s = Service::new(d.clone(), Assets::dir(d.join("assets")), Arc::new(NullOutput), Device::default());
+        environment::create(&s.paths, &s.assets, "main").unwrap();
+        s
+    }
+    fn c(s: &Service, id: &str, f: &str) -> PathBuf {
+        s.paths.prefix(id).join("drive_c").join(f)
+    }
+    fn put(p: PathBuf, t: &str) {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, t).unwrap();
+    }
+    const MINE: [&str; 5] = ["users/xuser/Documents/thesis.txt", "users/xuser/AppData/Roaming/Game/save.dat", "users/xuser/song.wav", "Projects/one/main.c", "loose file.txt"];
+    const GONE: [&str; 4] = ["Program Files/App/app.exe", "ProgramData/App/data", "windows/extra.dll", "users/xuser/AppData/Roaming/Microsoft/Windows/Start Menu/App.lnk"];
+    /// Personal files, an installed program and library entries for both.
+    fn lived_in(s: &Service) {
+        MINE.iter().chain(&GONE).for_each(|f| put(c(s, "main", f), f));
+        put(c(s, "main", "users/xuser/Documents/desktop.ini"), "changed by me");
+        put(s.paths.shared().join("d.exe"), "x");
+        for (n, p) in [("Gone", "C:\\Program Files\\App\\app.exe"), ("Portable", "C:\\Projects\\one\\main.c"), ("OnD", "D:\\d.exe")] {
+            s.add_app(&Draft { name: n.into(), path: p.into(), env_id: "main".into(), ..Draft::default() }).unwrap();
+        }
+        s.update(|st| st.envs[0].directx_installed = "Dxvk2-1".into());
+    }
+    fn names(s: &Service) -> Vec<String> {
+        s.snapshot().state.apps.iter().map(|a| a.name.clone()).collect()
+    }
+    fn hidden(s: &Service) -> Vec<String> {
+        std::fs::read_dir(s.paths.envs()).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).filter(|n| n.starts_with('.')).collect()
+    }
+    /// Every file of an environment with its size and a hash of its contents.
+    fn all(d: &Path) -> std::collections::BTreeMap<PathBuf, (usize, u64)> {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut o = std::collections::BTreeMap::new();
+        for e in std::fs::read_dir(d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                o.extend(all(&p));
+            } else {
+                let (data, mut h) = (std::fs::read(&p).unwrap(), DefaultHasher::new());
+                data.hash(&mut h);
+                o.insert(p, (data.len(), h.finish()));
+            }
+        }
+        o
+    }
+    fn again(s: &Service) -> Arc<Service> {
+        Service::new(s.paths.files.clone(), Assets::dir(s.paths.files.join("assets")), Arc::new(NullOutput), Device::default())
+    }
+    #[test]
+    fn reset_can_keep_personal_files() {
+        let s = with_windows("keep");
+        lived_in(&s);
+        let plan = s.reset_plan("main");
+        let list = |v: &[reset::Part]| v.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
+        assert_eq!(list(&plan.programs), ["C:\\Program Files\\App", "C:\\ProgramData\\App"]);
+        assert_eq!(list(&plan.personal), ["C:\\Projects", "C:\\loose file.txt", "C:\\users\\xuser\\AppData", "C:\\users\\xuser\\Documents", "C:\\users\\xuser\\song.wav"]);
+        s.reset_env("main", true).unwrap();
+        assert_eq!(wait(&s).error, None);
+        MINE.iter().for_each(|f| assert_eq!(std::fs::read_to_string(c(&s, "main", f)).unwrap(), *f));
+        assert_eq!(std::fs::read_to_string(c(&s, "main", "users/xuser/Documents/desktop.ini")).unwrap(), "changed by me");
+        GONE.iter().for_each(|f| assert!(!c(&s, "main", f).exists(), "{f}"));
+        assert_eq!(names(&s), ["Portable", "OnD"]);
+        assert!(s.snapshot().state.envs[0].directx_installed.is_empty() && hidden(&s).is_empty() && !reset::unfinished(&s.paths, "main"));
+        end(s);
+    }
+    #[test]
+    fn reset_can_erase_drive_c_but_never_drive_d() {
+        let s = with_windows("erase");
+        lived_in(&s);
+        s.reset_env("main", false).unwrap();
+        assert_eq!(wait(&s).error, None);
+        MINE.iter().chain(&GONE).for_each(|f| assert!(!c(&s, "main", f).exists(), "{f}"));
+        assert!(c(&s, "main", "windows/system32/kernel32.dll").exists() && s.paths.shared().join("d.exe").exists());
+        assert_eq!(names(&s), ["OnD"]);
+        assert!(hidden(&s).is_empty());
+        end(s);
+    }
+    #[test]
+    fn a_reset_that_fails_or_is_cancelled_changes_nothing() {
+        let s = with_windows("rfail");
+        lived_in(&s);
+        let before = (all(&s.paths.env("main")), names(&s));
+        let same = |what: &str, want: &str| {
+            let e = wait(&s).error.unwrap_or_else(|| panic!("{what} succeeded"));
+            assert!(e.contains(want) && e.contains("The environment was not changed"), "{what}: {e}");
+            assert_eq!((all(&s.paths.env("main")), names(&s)), before, "{what}");
+            assert!(hidden(&s).is_empty(), "{what}: {:?}", hidden(&s));
+        };
+        for keep in [true, false] {
+            *s.fake_free.lock().unwrap() = Some(100 << 20);
+            s.reset_env("main", keep).unwrap();
+            same("full disk", "Not enough storage");
+            *s.fake_free.lock().unwrap() = None;
+            let f = s.paths.files.join("assets/runtime/fonts.tzst");
+            let fonts = std::fs::read(&f).unwrap();
+            std::fs::write(&f, &fonts[..20]).unwrap();
+            s.reset_env("main", keep).unwrap();
+            same("damaged Windows files", "damaged");
+            std::fs::write(&f, fonts).unwrap();
+            // The last moment at which a reset can be cancelled.
+            let r = reset::run(&s.paths, &s.assets, "main", keep, &AtomicBool::new(false), &|| Err(Error::Cancelled));
+            assert!(matches!(r, Err(Error::Cancelled)));
+            let r = reset::run(&s.paths, &s.assets, "main", keep, &AtomicBool::new(true), &|| panic!("went on after it was cancelled"));
+            assert!(matches!(r, Err(Error::Cancelled)));
+            assert_eq!(all(&s.paths.env("main")), before.0);
+            assert!(hidden(&s).is_empty());
+        }
+        end(s);
+    }
+    /// WinOS is killed at each step of a reset and opened again.
+    #[test]
+    fn an_interrupted_reset_is_undone_or_finished_at_the_next_start() {
+        // While the new environment was built: the old one stays.
+        let s = with_windows("int1");
+        lived_in(&s);
+        let before = all(&s.paths.env("main"));
+        put(s.paths.envs().join(".new-main/prefix/system.reg"), "half");
+        drop(again(&s));
+        assert_eq!(all(&s.paths.env("main")), before);
+        // Between the two renames: the old one comes back.
+        std::fs::rename(s.paths.env("main"), s.paths.envs().join(".old-main")).unwrap();
+        let t = again(&s);
+        assert_eq!(all(&s.paths.env("main")), before);
+        assert_eq!(names(&t), ["Gone", "Portable", "OnD"]);
+        end(s);
+        // After the swap, with some files moved already: it is finished, for both kinds.
+        for keep in [true, false] {
+            let s = with_windows(if keep { "int2" } else { "int3" });
+            lived_in(&s);
+            reset::run(&s.paths, &s.assets, "main", keep, &AtomicBool::new(false), &|| Ok(())).unwrap();
+            if keep {
+                // Put one back, as if the last move had not happened.
+                put(s.paths.envs().join(".old-main/prefix/drive_c/Projects/two/b.c"), "b");
+            }
+            assert!(reset::unfinished(&s.paths, "main") && s.paths.envs().join(".old-main").exists());
+            assert!(s.backup_env("main").is_ok() && wait(&s).error.unwrap().contains("not finished"));
+            assert!(s.reset_env("main", false).is_ok() && wait(&s).error.unwrap().contains("not finished"));
+            let t = again(&s);
+            MINE.iter().for_each(|f| assert_eq!(c(&s, "main", f).exists(), keep, "{f}"));
+            assert_eq!(c(&s, "main", "Projects/two/b.c").exists(), keep);
+            assert_eq!(names(&t), if keep { vec!["Portable", "OnD"] } else { vec!["OnD"] });
+            assert!(!reset::unfinished(&s.paths, "main") && !s.paths.envs().join(".old-main").exists());
+            end(s);
+        }
+    }
+    fn backup_of(s: &Arc<Service>) -> PathBuf {
+        s.backup_env("main").unwrap();
+        let j = wait(s);
+        let Outcome::Backup(f, None) = j.outcome else { panic!("{:?} {:?}", j.error, j.outcome) };
+        f
+    }
+    fn restore(s: &Arc<Service>, f: &Path) -> Option<String> {
+        s.restore_env(File::open(f).unwrap()).unwrap();
+        wait(s).error
+    }
+    #[test]
+    fn backup_and_restore_keep_every_file_and_never_replace_anything() {
+        let s = with_windows("bak");
+        lived_in(&s);
+        let before = all(&s.paths.env("main"));
+        let f = backup_of(&s);
+        assert_eq!(all(&s.paths.env("main")), before, "a backup writes nothing into the environment");
+        for id in ["restored", "restored-2"] {
+            assert_eq!(restore(&s, &f), None);
+            let mut got = all(&s.paths.env(id));
+            assert!(got.remove(&s.paths.env(id).join(backup::META)).is_some());
+            let rel = |m: &std::collections::BTreeMap<PathBuf, (usize, u64)>, id: &str| {
+                m.iter().map(|(k, v)| (k.strip_prefix(s.paths.env(id)).unwrap().to_path_buf(), *v)).collect::<Vec<_>>()
+            };
+            assert_eq!(rel(&got, id), rel(&before, "main"));
+            assert_eq!(all(&s.paths.env("main")), before);
+        }
+        let st = s.snapshot().state;
+        assert_eq!((st.envs.len(), st.apps.len()), (3, 9));
+        assert_eq!(st.envs[1].name, "Main (restored)");
+        assert!(hidden(&s).is_empty() && f.exists());
+        end(s);
+    }
+    #[test]
+    fn a_restore_that_cannot_work_changes_nothing() {
+        let s = with_windows("rbad");
+        lived_in(&s);
+        let f = backup_of(&s);
+        let before = (all(&s.paths.envs()), s.snapshot().state.envs, names(&s));
+        let refuse = |f: &Path, want: &str| {
+            let e = restore(&s, f).expect(want);
+            assert!(e.contains(want) && e.contains("were not changed"), "{e}");
+            assert_eq!((all(&s.paths.envs()), s.snapshot().state.envs, names(&s)), before, "{want}");
+            assert!(hidden(&s).is_empty());
+        };
+        let good = std::fs::read(&f).unwrap();
+        let bad = s.paths.files.join("bad");
+        std::fs::write(&bad, &good[..good.len() / 2]).unwrap();
+        refuse(&bad, "damaged or incomplete");
+        std::fs::write(&bad, "text").unwrap();
+        refuse(&bad, "damaged or incomplete");
+        std::fs::create_dir_all(s.paths.files.join("other")).unwrap();
+        let other = s.paths.files.join("other.tar.gz");
+        backup::create(&s.paths.files.join("other"), &other, &[], &AtomicBool::new(false), &mut |_| {}).unwrap();
+        refuse(&other, "not a WinOS backup");
+        *s.fake_free.lock().unwrap() = Some(10 << 20);
+        refuse(&f, "Not enough storage");
+        *s.fake_free.lock().unwrap() = None;
+        assert_eq!(restore(&s, &f), None, "the same backup works once there is room");
+        end(s);
+    }
+    #[test]
+    fn a_library_that_cannot_be_saved_undoes_the_restore() {
+        let s = with_windows("rsave");
+        let f = backup_of(&s);
+        // The temporary name of the library is taken by a folder, so saving fails.
+        let block = s.paths.state().with_extension("json.new");
+        std::fs::create_dir(&block).unwrap();
+        assert!(restore(&s, &f).is_some());
+        assert!(s.snapshot().state.envs.len() == 1 && !s.paths.env("restored").exists());
+        std::fs::remove_dir(block).unwrap();
+        end(s);
+    }
+    #[test]
+    fn an_interrupted_restore_or_backup_is_cleaned_up() {
+        let s = with_windows("rint");
+        lived_in(&s);
+        let f = backup_of(&s);
+        assert_eq!(restore(&s, &f), None);
+        let before = all(&s.paths.env("main"));
+        put(s.paths.envs().join(".restore/prefix/system.reg"), "half");
+        put(s.paths.backups().join("main-1.tar.part"), "half");
+        // Renamed, but WinOS stopped before the library was saved.
+        put(s.paths.env("restored-2").join(reset::RESTORING), "");
+        // The library was saved, only the mark is left.
+        put(s.paths.env("restored").join(reset::RESTORING), "");
+        drop(again(&s));
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!s.paths.env("restored-2").exists() && s.paths.prefix("restored").join("system.reg").exists());
+        assert!(!s.paths.env("restored").join(reset::RESTORING).exists() && hidden(&s).is_empty());
+        assert_eq!(std::fs::read_dir(s.paths.backups()).unwrap().count(), 1);
+        assert_eq!(all(&s.paths.env("main")), before);
+        end(s);
+    }
+    /// Cancels through the same call as the button, at many moments of every task.
+    #[test]
+    fn cancel_works_during_backup_restore_reset_and_creation() {
+        let big: Vec<u8> = (0..24_000_000u32).map(|i| (i.wrapping_mul(2654435761) >> 13) as u8).collect();
+        let s = with_large_windows("cancel", &big);
+        lived_in(&s);
+        std::fs::write(c(&s, "main", "Projects/big.bin"), big).unwrap();
+        let f = backup_of(&s);
+        let mut stopped = [0; 4];
+        for (n, count) in stopped.iter_mut().enumerate() {
+            let before = all(&s.paths.envs());
+            for ms in [0, 0, 1, 3, 8, 15, 30, 60, 90] {
+                match n {
+                    0 => s.backup_env("main"),
+                    1 => s.restore_env(File::open(&f).unwrap()),
+                    2 => s.reset_env("main", true),
+                    _ => s.create_env("Extra"),
+                }
+                .unwrap();
+                std::thread::sleep(Duration::from_millis(ms));
+                s.cancel_job();
+                let accepted = s.snapshot().job.unwrap().detail.starts_with("Stopping");
+                let j = wait(&s);
+                match j.error {
+                    Some(e) => {
+                        assert!(e.contains("Cancelled"), "{e}");
+                        *count += 1;
+                        assert_eq!(all(&s.paths.envs()), before, "task {n} after {ms} ms");
+                        assert_eq!(std::fs::read_dir(s.paths.backups()).unwrap().count(), 1);
+                        assert!(hidden(&s).is_empty());
+                    }
+                    None => {
+                        assert!(!accepted, "task {n} accepted Cancel after {ms} ms, but went on");
+                        break; // It was faster than the button.
+                    }
+                }
+            }
+            // Leave the starting point for the next task.
+            for e in s.snapshot().state.envs.iter().filter(|e| e.id != "main") {
+                s.delete_env(&e.id).unwrap();
+                assert_eq!(wait(&s).error, None);
+            }
+            for b in std::fs::read_dir(s.paths.backups()).unwrap().map(|e| e.unwrap().path()).filter(|p| *p != f) {
+                std::fs::remove_file(b).unwrap();
+            }
+        }
+        assert!(stopped.iter().all(|n| *n > 0), "{stopped:?}");
+        end(s);
+    }
+    #[test]
+    fn a_task_past_its_last_step_cannot_be_cancelled() {
+        let s = service("late");
+        s.job("Late", |me, cancel, _| {
+            me.no_return(cancel)?;
+            me.cancel_job();
+            assert!(!cancel.load(Ordering::Relaxed));
+            Ok(Outcome::None)
+        })
+        .unwrap();
+        assert_eq!(wait(&s).error, None);
         end(s);
     }
     #[test]

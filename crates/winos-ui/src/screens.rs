@@ -731,7 +731,7 @@ impl App {
                     let r = self.svc.export_registry(&e.id, "HKEY_CURRENT_USER");
                     self.check(ui, r);
                 }
-                Some(2) => self.dialog = Some(Dialog::Confirm { title: format!("Reset {}?", e.name), body: warn.into(), yes: "Reset".into(), act: Act::ResetEnv(e.id.clone()) }),
+                Some(2) => self.ask_reset(&e.id, &e.name),
                 Some(3) => self.dialog = Some(Dialog::Confirm { title: format!("Delete {}?", e.name), body: warn.into(), yes: "Delete".into(), act: Act::DeleteEnv(e.id.clone()) }),
                 _ => {}
             }

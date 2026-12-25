@@ -58,3 +58,20 @@ On a phone the ten settings categories were a strip above every category. They a
 Differences from a phone: no SELinux, no vendor changes (such as HyperOS battery rules), software graphics, no sound hardware. The system-call filter of Android 16 is added by the test (`tests/android`).
 
 Checked once by hand on 25 December 2026, not part of the automatic runs: update from 0.1.0 with user files kept, leaving the app while a program starts, locking the screen, and the same runtime on a kernel with 39-bit addresses and as Cortex-A53 and Cortex-A55.
+
+## Backup, restore and reset (stage 1)
+
+Automatic: `cargo test -p winos-core backup` and `cargo test -p winos-runtime service`. A disk that is really full: `mount -t tmpfs -o size=20m tmpfs /mnt/small`, then `WINOS_TEST_DISK=/mnt/small cargo test -p winos-core -- --ignored full_disk`.
+
+With the real Wine files, by hand with `winos-dev task backup|restore|keep|erase` on 26 December 2026 (x86_64 Linux, QEMU):
+
+| Test | Result |
+|---|---|
+| Environment with a 1.3 GB file and a 700 MB sparse file: backup, restore, `sha256sum` of every file | All equal; the sparse file still uses 1 MB |
+| Cancel during backup, restore and reset | Nothing changed, nothing left behind |
+| Reset killed at 80 moments, then started again | Personal files and Windows files complete every time, nothing left behind |
+| Backup and restore killed, then started again | Half files removed, environments unchanged |
+| One changed bit in a 1.5 GB backup | Refused, environments unchanged |
+| Notepad in a restored environment, and in one after a reset | Opens and closes normally |
+
+Not tested on a phone.

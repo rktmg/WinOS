@@ -8,6 +8,7 @@ pub mod lnk;
 pub mod patches;
 pub mod probe;
 pub mod process;
+pub mod reset;
 pub mod service;
 pub mod session;
 pub mod window_look;

@@ -18,7 +18,7 @@ The files are in `resources/runtime` with checksums in `SHA256SUMS`. `scripts/co
 
 ## Rust crates used in the app
 
-`serde`, `serde_json`, `thiserror`, `libc`, `memchr`, `ruzstd`, `tar`, `flate2`, `zip`, `png`, `ab_glyph`, `tiny-skia`, `svgtypes`, `jni-sys`. All are pure Rust, so no C compiler for Android is needed. `x11rb` is used in tests only. Exact versions are in `Cargo.lock`.
+`serde`, `serde_json`, `thiserror`, `libc`, `memchr`, `ruzstd`, `tar`, `flate2`, `sha2` (checksums of backups), `zip`, `png`, `ab_glyph`, `tiny-skia`, `svgtypes`, `jni-sys`. All are pure Rust, so no C compiler for Android is needed. `x11rb` is used in tests only. Exact versions are in `Cargo.lock`.
 
 ## Assets
 

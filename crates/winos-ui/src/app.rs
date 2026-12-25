@@ -7,9 +7,10 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use winos_runtime::core::model::*;
 use winos_runtime::gamepad::Pad;
+use winos_runtime::reset::{Part, Plan};
 use winos_runtime::service::{Draft, Outcome, Service, Snapshot};
 use winos_runtime::session::{Phase, Session};
 use winos_runtime::xserver::{keys, Input};
@@ -128,7 +129,8 @@ pub(crate) const NAV: [(Page, &str, &str); 7] = [
 pub(crate) enum Act {
     RemoveApp(String),
     DeleteEnv(String),
-    ResetEnv(String),
+    /// The second value keeps personal files.
+    ResetEnv(String, bool),
     DeleteFile(PathBuf),
     Reinstall,
 }
@@ -154,6 +156,15 @@ pub(crate) enum Dialog {
     Installed {
         list: Vec<(String, String, String, bool)>,
         env: String,
+    },
+    /// Asks how to reset an environment and shows what goes and what stays.
+    Reset {
+        id: String,
+        name: String,
+        /// Filled in by a thread, because counting files can take a moment.
+        plan: Arc<OnceLock<Plan>>,
+        erase: bool,
+        sure: bool,
     },
     /// Start menu.
     Start,
@@ -580,6 +591,13 @@ impl App {
                 ui.toast(format!("Saved {}", f.file_name().unwrap_or_default().to_string_lossy()), true);
                 self.cmds.push(HostCmd::SaveFile(f));
             }
+            Outcome::Backup(f, note) => {
+                match note {
+                    Some(body) => self.dialog = Some(Dialog::Message { title: "Backup is not complete".into(), body }),
+                    None => ui.toast(format!("Saved {}", f.file_name().unwrap_or_default().to_string_lossy()), true),
+                }
+                self.cmds.push(HostCmd::SaveFile(f));
+            }
             Outcome::None => ui.toast(format!("{}: done", j.title), true),
         }
     }
@@ -593,7 +611,7 @@ impl App {
         ui.label(&pct, a.right() - pw, a.y + 19.0, T_BODY, Semibold, t.text);
         ui.label_fit(&j.detail, a.x + 36.0, a.y + 19.0, T_BODY, Regular, t.text2, a.w - 48.0 - pw);
         ui.progress(r(a.x, a.y + 44.0, a.w, 4.0), j.progress);
-        if ui.dialog_buttons(foot, &[("Cancel", Kind::Secondary, true)]).is_some() {
+        if ui.dialog_buttons(foot, &[("Cancel", Kind::Secondary, j.can_cancel)]).is_some() {
             self.svc.cancel_job();
         }
     }
@@ -715,9 +733,49 @@ impl App {
                     _ => self.dialog = Some(Dialog::Installed { list, env }),
                 }
             }
+            Dialog::Reset { id, name, plan, mut erase, mut sure } => {
+                let text = plan.get().map_or("Looking at the files on drive C:…".into(), |p| reset_text(p, erase, &self.snap.state.apps, &id));
+                let w = text_w(ui);
+                let extra = 50.0 + if erase { 56.0 } else { 0.0 };
+                let h = ui.para_height(&text, w, T_BODY) + extra;
+                let (a, foot) = ui.dialog(&format!("Reset {name}?"), Some(("warning", t.warn)), 468.0, h);
+                if let Some(i) = ui.tabs("reset-kind", a.x, a.y, a.w, &["Keep my files", "Erase everything"], erase as usize) {
+                    (erase, sure) = (i == 1, false);
+                }
+                ui.dialog_text(r(a.x, a.y + 50.0, a.w, a.h - extra), &text);
+                if erase {
+                    let b = r(a.x, a.bottom() - 48.0, a.w, 46.0);
+                    ui.label_fit("Delete my files on drive C: too", b.x, b.y + 28.0, T_BODY, Semibold, t.text, b.w - 56.0);
+                    ui.toggle("reset-sure", b.right() - 42.0, b.y + 23.0, sure);
+                    if ui.tap(b) {
+                        sure = !sure;
+                    }
+                }
+                let yes = if erase { "Erase and reset" } else { "Reset" };
+                match buttons(ui, foot, yes, Kind::Danger, plan.get().is_some() && (sure || !erase)) {
+                    (true, _) => self.act(ui, Act::ResetEnv(id, !erase)),
+                    (_, true) => {}
+                    _ => {
+                        ui.busy |= plan.get().is_none();
+                        self.dialog = Some(Dialog::Reset { id, name, plan, erase, sure });
+                    }
+                }
+            }
             Dialog::Start => self.start_menu(ui),
             Dialog::Activity => self.activity_panel(ui),
         }
+    }
+    /// Opens the question before a reset.
+    pub(crate) fn ask_reset(&mut self, id: &str, name: &str) {
+        let plan = Arc::new(OnceLock::new());
+        let (svc, to, env) = (self.svc.clone(), plan.clone(), id.to_string());
+        let look = move || drop(to.set(svc.reset_plan(&env)));
+        if cfg!(test) {
+            look();
+        } else {
+            std::thread::spawn(look);
+        }
+        self.dialog = Some(Dialog::Reset { id: id.into(), name: name.into(), plan, erase: false, sure: false });
     }
     fn act(&mut self, ui: &mut Ui, a: Act) {
         let r = match a {
@@ -729,7 +787,7 @@ impl App {
                 Ok(())
             }
             Act::DeleteEnv(id) => self.svc.delete_env(&id),
-            Act::ResetEnv(id) => self.svc.reset_env(&id),
+            Act::ResetEnv(id, keep) => self.svc.reset_env(&id, keep),
             Act::DeleteFile(p) => self.svc.delete_file(&p),
             Act::Reinstall => self.svc.install_runtime(),
         };
@@ -944,6 +1002,24 @@ impl App {
     }
 }
 
+/// Says exactly what a reset deletes and what it keeps.
+pub(crate) fn reset_text(p: &Plan, erase: bool, apps: &[winos_runtime::core::model::App], env: &str) -> String {
+    let line = |x: &Part| format!("\n-  {} ({} file{}, {})", x.name, x.files, if x.files == 1 { "" } else { "s" }, crate::screens::size_text(x.bytes));
+    let list = |v: &[Part]| v.iter().map(line).collect::<String>();
+    let mut o = String::from("DELETED\n-  The registry and all Windows settings\n-  C:\\windows, with everything added to it");
+    o += &if p.programs.is_empty() { "\n-  Installed programs: none found".into() } else { list(&p.programs) };
+    let gone: Vec<&str> = apps.iter().filter(|a| a.env_id == env && winos_runtime::reset::leaves_library(&a.path, !erase)).map(|a| a.name.as_str()).collect();
+    if !gone.is_empty() {
+        o += &format!("\n-  In your library: {}", gone.join(", "));
+    }
+    let mine = if p.personal.is_empty() { "\n-  Drive C: has no files of yours".into() } else { list(&p.personal) };
+    if erase {
+        o += &format!("\n\nYOUR FILES, ALSO DELETED{mine}\n\nKEPT\n-  Drive D: and the files on your phone\n\nThis cannot be undone. Make a backup first if you are not sure.");
+    } else {
+        o += &format!("\n-  Start menu shortcuts\n\nKEPT{mine}\n-  Drive D: and the files on your phone\n\nDeleted things cannot be brought back. Files that you saved inside a program's own folder go with the program.");
+    }
+    o
+}
 /// The WinOS mark: two offset window panes with a play notch.
 pub(crate) fn logo(ui: &mut Ui, a: R) {
     let k = a.w / 36.0;
