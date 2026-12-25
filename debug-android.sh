@@ -41,19 +41,16 @@ fi
 install "$apk"; open; shot first; tap 330 1142 0; until_ 300 "s.get('start_check') is not None or not s['activity'][0]['ok']"; sleep 2; shot setup
 check "setup opens a real Windows program" "True" "$(state "s['start_check']['ok']")"; state "s['start_check']['text']"
 
-# Taps the text $1 wherever it is on the screen; waits up to 20 s for it.
-find_tap() { local i xy; for i in $(seq 10); do
-    s 'uiautomator dump /data/local/tmp/u.xml >/dev/null 2>&1'
-    xy="$(s 'cat /data/local/tmp/u.xml' | python3 -c "
-import re, sys
-for t, *b in re.findall(r'text=\"([^\"]*)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"', sys.stdin.read()):
-    if t == '$1': print((int(b[0]) + int(b[2])) // 2, (int(b[1]) + int(b[3])) // 2); break")"
-    [ -n "$xy" ] && { tap $xy "${2:-2}"; return 0; }; sleep 1; done
-  echo "     \"$1\" is not on the screen"; return 1; }
-# Opens one program through the interface. The file is chosen by its name: Android's list can still show files that are gone.
-pick() { stop; s "rm -f /sdcard/Download/* $F/shared/caption-result.txt; mkdir -p /sdcard/Download"; sudo docker cp -q "$w/$1" droid:/data/local/tmp/p.exe; s "cp /data/local/tmp/p.exe /sdcard/Download/$1"
-  open; tap 507 2134; tap 540 815 4; tap 76 132 2; tap 272 604 4; shot "list-$1"; echo "LIST $1: $(s "uiautomator dump /data/local/tmp/u.xml >/dev/null 2>&1; cat /data/local/tmp/u.xml" | grep -o "text=.[a-zA-Z0-9]*\.exe" | tr "\n" " ") disk: $(s "ls /sdcard/Download" | tr "\n" " ")"; find_tap "$1" 4; tap 247 1925 "$2"; shot "$1"; }
+# Opens one program through the interface. Files deleted from the shell can stay in Android's own list, and the file picker
+# keeps what it showed before, so both are cleared; otherwise the tap hits a file that is gone.
+listed() { s "content query --uri content://media/external/file --projection _display_name --where \"_data LIKE '%/Download/%'\"" | grep -o '_display_name=.*' | cut -d= -f2 | tr '\n' ' '; }
+pick() { stop; s "rm -f /sdcard/Download/* $F/shared/caption-result.txt; mkdir -p /sdcard/Download; content delete --uri content://media/external/file --where \"_data LIKE '%/Download/%'\"; am force-stop com.android.documentsui"
+  sudo docker cp -q "$w/$1" droid:/data/local/tmp/p.exe; s "cp /data/local/tmp/p.exe /sdcard/Download/$1"
+  open; tap 507 2134; tap 540 815 5; tap 76 132 2; tap 272 604 4; list="$(listed)"; [ "$list" = "$1 " ] || { echo "     Android lists: $list"; shot "list-$1"; }
+  tap 295 906 4; tap 247 1925 "$2"; shot "$1"; }
 running() { s 'ps -A -o NAME' | grep -c "^$1"; }
+for p in test64.exe test32.exe audiocaps64.exe ${EXTRA_PROGRAMS:-}; do pick $p 20; check "$p from Downloads opens and stays open" "1 True" "$(running $p) $(state "s['activity'][0]['text'].startswith('Started')")"; done
+pick missingdll.exe 15; check "a missing library is named" "True" "$(state "'nothere.dll is missing' in s['activity'][0]['text']")"
 # "Modern Window Appearance", turned on and off in Settings, with a finger on the title buttons.
 if [ -f "$w/caption64.exe" ]; then
   R=$F/shared/caption-result.txt
