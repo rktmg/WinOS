@@ -63,9 +63,9 @@ s "cd $bin; u=\$(stat -c %u box64); mv box64 box64.real; cp /data/local/tmp/filt
 sudo dmesg -C; t="$(state "s['start_check']['time']")"; open; tap 670 190 3; shot diagnostics
 tap 400 1880 0; until_ 120 "s['start_check']['time']!=$t"; sleep 2; shot retest
 check "Windows starts under Android's system-call filter" "True True" "$(state "s['start_check']['ok'], s['start_check']['time']!=$t" | tr -d '(),')"
-# The old file must also leave Android's own list, or the file picker still shows it and the tap hits a file that is gone.
-pick() { stop; s "rm -f /sdcard/Download/* $F/shared/caption-result.txt; mkdir -p /sdcard/Download"; sudo docker cp -q "$w/$1" droid:/data/local/tmp/p.exe; s "cp /data/local/tmp/p.exe /sdcard/Download/$1"
-  s 'content call --uri content://media --method scan_volume --arg external_primary >/dev/null'
+# Opens one program through the interface: pick NAME SECONDS [FILE]. Android's file picker keeps showing deleted files, newest
+# first, so a program that is opened again needs a new NAME; otherwise the tap hits a file that is gone.
+pick() { stop; s "rm -f /sdcard/Download/* $F/shared/caption-result.txt; mkdir -p /sdcard/Download"; sudo docker cp -q "$w/${3:-$1}" droid:/data/local/tmp/p.exe; s "cp /data/local/tmp/p.exe /sdcard/Download/$1"
   open; tap 507 2134; tap 540 815 4; tap 76 132 2; tap 272 604 4; tap 295 906 4; tap 247 1925 "$2"; shot "$1"; }
 running() { s 'ps -A -o NAME' | grep -c "^$1"; }
 for p in test64.exe test32.exe audiocaps64.exe ${EXTRA_PROGRAMS:-}; do pick $p 20; check "$p from Downloads opens and stays open" "1 True" "$(running $p) $(state "s['activity'][0]['text'].startswith('Started')")"; done
@@ -80,10 +80,11 @@ if [ -f "$w/caption64.exe" ]; then
   pick caption64.exe 12
   check "off: the edge of Maximize closes the window, as in 0.3.0" "18 no clicked=CLOSE" "$(look) $(touch 1280)"; shot caption-off
   switch on; check "the switch changes the registry and keeps a record" "True 25 yes" "$(state "s['settings']['modern_windows']") $(look)"
-  pick caption64.exe 12; shot caption-on
+  pick caption-on.exe 12 caption64.exe
   check "on: touching each title button does what it shows" "total 0 clicked=MAX clicked=MIN clicked=CLOSE" "$(s "tail -1 $R" | grep -o 'total -\?[0-9]*') $(touch 1270) $(touch 1221) $(touch 1293)"
-  pick test32.exe 12; check "on: a 32-bit program opens and stays open" "1" "$(running test32.exe)"
-  if [ -f "$w/NextStudio.exe" ]; then pick NextStudio.exe 25; check "on: NextStudio opens and stays open" "1" "$(running NextStudio.exe)"; fi
+  pick test32-on.exe 12 test32.exe; check "on: a 32-bit program opens and stays open" "1" "$(running test32-on.exe)"
+  pick test64-on.exe 12 test64.exe; check "on: a 64-bit program opens and stays open" "1" "$(running test64-on.exe)"
+  if [ -f "$w/NextStudio.exe" ]; then pick studio-on.exe 25 NextStudio.exe; check "on: NextStudio opens and stays open" "1" "$(running studio-on.exe)"; fi
   switch off; check "switching off restores the registry and removes the record" "False 18 no" "$(state "s['settings']['modern_windows']") $(look)"
   if [ -n "$old" ]; then
     stop; install "$old"; open; shot back
