@@ -177,14 +177,7 @@ impl Service {
     }
     pub fn snapshot(&self) -> Snapshot {
         let i = self.inner.lock().unwrap();
-        Snapshot {
-            state: i.state.clone(),
-            job: i.job.clone(),
-            ready: i.ready,
-            device: i.device.clone(),
-            storage: i.storage,
-            components: i.components.clone(),
-        }
+        Snapshot { state: i.state.clone(), job: i.job.clone(), ready: i.ready, device: i.device.clone(), storage: i.storage, components: i.components.clone() }
     }
     pub fn session(&self) -> Option<Arc<Session>> {
         self.inner.lock().unwrap().session.clone()
@@ -193,6 +186,10 @@ impl Service {
     pub fn set_host(&self, phone: Option<PathBuf>, utc_offset: i32) {
         let mut i = self.inner.lock().unwrap();
         (i.phone, i.utc_offset) = (phone, utc_offset);
+    }
+    pub fn set_phone(&self, p: Option<PathBuf>) {
+        self.inner.lock().unwrap().phone = p;
+        self.touch();
     }
     pub fn set_gpu_name(&self, n: &str) {
         self.inner.lock().unwrap().device.set_gpu(n);
@@ -236,35 +233,38 @@ impl Service {
         *self.cancel.lock().unwrap() = cancel.clone();
         self.touch();
         let (me, title) = (self.clone(), title.to_string());
-        std::thread::Builder::new().name("winos-job".into()).spawn(move || {
-            let r = f(&me, &cancel, &mut |p, text| {
-                if let Some(j) = &mut me.inner.lock().unwrap().job {
-                    j.progress = p;
-                    if j.detail != text {
-                        j.detail = text.into();
+        std::thread::Builder::new()
+            .name("winos-job".into())
+            .spawn(move || {
+                let r = f(&me, &cancel, &mut |p, text| {
+                    if let Some(j) = &mut me.inner.lock().unwrap().job {
+                        j.progress = p;
+                        if j.detail != text {
+                            j.detail = text.into();
+                        }
+                    }
+                    me.touch();
+                });
+                let (error, outcome) = match r {
+                    Ok(o) => (None, o),
+                    Err(e) => (Some(e.to_string()), Outcome::None),
+                };
+                if let Some(e) = &error {
+                    let t = format!("{title}: {e}");
+                    me.update(|s| s.log(now(), false, t));
+                }
+                {
+                    let mut i = me.inner.lock().unwrap();
+                    i.ready = install::is_ready(&me.paths);
+                    i.components = install::components(&me.paths);
+                    if let Some(j) = &mut i.job {
+                        (j.done, j.error, j.outcome, j.progress) = (true, error, outcome, 1.0);
                     }
                 }
+                me.refresh_storage();
                 me.touch();
-            });
-            let (error, outcome) = match r {
-                Ok(o) => (None, o),
-                Err(e) => (Some(e.to_string()), Outcome::None),
-            };
-            if let Some(e) = &error {
-                let t = format!("{title}: {e}");
-                me.update(|s| s.log(now(), false, t));
-            }
-            {
-                let mut i = me.inner.lock().unwrap();
-                i.ready = install::is_ready(&me.paths);
-                i.components = install::components(&me.paths);
-                if let Some(j) = &mut i.job {
-                    (j.done, j.error, j.outcome, j.progress) = (true, error, outcome, 1.0);
-                }
-            }
-            me.refresh_storage();
-            me.touch();
-        }).ctx("Could not start the task")?;
+            })
+            .ctx("Could not start the task")?;
         Ok(())
     }
     pub fn cancel_job(&self) {
@@ -303,11 +303,10 @@ impl Service {
         self.job("Adding component", move |me, cancel, pr| {
             std::fs::create_dir_all(me.paths.components()).ctx("Could not store the component")?;
             let tmp = me.paths.components().join(".incoming");
-            let r = copy_limited(&mut f, &tmp, cancel, &mut |_| pr(0.3, "Copying"))
-                .and_then(|_| {
-                    pr(0.6, "Checking");
-                    install::import_component(&me.paths, &tmp, &name, cancel)
-                });
+            let r = copy_limited(&mut f, &tmp, cancel, &mut |_| pr(0.3, "Copying")).and_then(|_| {
+                pr(0.6, "Checking");
+                install::import_component(&me.paths, &tmp, &name, cancel)
+            });
             let _ = std::fs::remove_file(tmp);
             let c = r?;
             me.update(|s| s.log(now(), true, format!("Added {} {}", c.kind, c.version)));
@@ -590,14 +589,8 @@ impl Service {
         });
         if !new.is_empty() {
             let mut i = self.inner.lock().unwrap();
-            i.job = Some(Job {
-                title: "Installation finished".into(),
-                detail: String::new(),
-                progress: 1.0,
-                done: true,
-                error: None,
-                outcome: Outcome::Installed(new, env_id.into()),
-            });
+            i.job =
+                Some(Job { title: "Installation finished".into(), detail: String::new(), progress: 1.0, done: true, error: None, outcome: Outcome::Installed(new, env_id.into()) });
         }
         self.refresh_storage();
     }
@@ -688,15 +681,13 @@ impl Service {
             let id = make_id("restored", |c| me.paths.env(c).exists() || me.inner.lock().unwrap().state.env(c).is_some());
             let tmp = me.paths.envs().join(".restore");
             let _ = std::fs::remove_dir_all(&tmp);
-            let r = archive::restore_backup(f, &tmp, cancel).and_then(|_| {
-                if tmp.join("prefix/system.reg").is_file() { Ok(()) } else { invalid("This file is not a WinOS backup") }
-            });
+            let r =
+                archive::restore_backup(f, &tmp, cancel).and_then(|_| if tmp.join("prefix/system.reg").is_file() { Ok(()) } else { invalid("This file is not a WinOS backup") });
             if let Err(e) = r {
                 let _ = std::fs::remove_dir_all(&tmp);
                 return Err(e);
             }
-            let (env, apps): (Option<Environment>, Vec<App>) =
-                std::fs::read(tmp.join("winos-env.json")).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default();
+            let (env, apps): (Option<Environment>, Vec<App>) = std::fs::read(tmp.join("winos-env.json")).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default();
             std::fs::rename(&tmp, me.paths.env(&id)).ctx("Could not finish restoring")?;
             me.update(|s| {
                 let old = env.unwrap_or_default();
@@ -763,6 +754,9 @@ impl Service {
         );
         for a in s.state.activity.iter().take(15) {
             o += &format!("[{}] {} {}\n", a.time, if a.ok { "ok  " } else { "FAIL" }, a.text);
+        }
+        if let Ok(c) = std::fs::read_to_string(self.paths.logs().join("crash.log")) {
+            o += &format!("\nLast crash of WinOS:\n{c}");
         }
         if let Ok(l) = std::fs::read(self.paths.logs().join("last-run.log")) {
             o += "\nLast run:\n";

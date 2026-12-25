@@ -94,7 +94,7 @@ mod tests {
     use super::*;
     #[test]
     fn damaged_shortcuts_are_ignored() {
-        let mut d = vec![0u8; 0x80];
+        let mut d = [0u8; 0x80];
         d[0] = 0x4c;
         d[0x14] = 0xff;
         for n in 0..d.len() {

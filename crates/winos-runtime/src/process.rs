@@ -42,12 +42,7 @@ pub fn list(rootfs: &Path) -> Vec<Proc> {
                 .unwrap_or_else(|| "wine".into());
             let status = std::fs::read_to_string(e.path().join("status")).unwrap_or_default();
             let get = |k: &str| status.lines().find_map(|l| l.strip_prefix(k)).map(str::trim).unwrap_or("").to_string();
-            Some(Proc {
-                pid,
-                name,
-                memory_kb: get("VmRSS:").split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0),
-                stopped: get("State:").starts_with('T'),
-            })
+            Some(Proc { pid, name, memory_kb: get("VmRSS:").split_whitespace().next().and_then(|v| v.parse().ok()).unwrap_or(0), stopped: get("State:").starts_with('T') })
         })
         .collect();
     v.sort_by_key(|p| p.pid);

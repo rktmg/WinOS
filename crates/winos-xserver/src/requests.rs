@@ -15,7 +15,11 @@ fn unpack32(row: &[u8]) -> Vec<u32> {
     row.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
 }
 fn stride(w: i32, depth: u8) -> usize {
-    if depth == 1 { (w as usize).div_ceil(32) * 4 } else { w as usize * 4 }
+    if depth == 1 {
+        (w as usize).div_ceil(32) * 4
+    } else {
+        w as usize * 4
+    }
 }
 
 impl Server {
@@ -28,7 +32,11 @@ impl Server {
         }
     }
     pub(crate) fn check_new_id(&self, c: usize, id: u32) -> XResult<()> {
-        if id & !ID_MASK != Self::id_base(c) || self.res.contains_key(&id) { err(BAD_ID, id) } else { Ok(()) }
+        if id & !ID_MASK != Self::id_base(c) || self.res.contains_key(&id) {
+            err(BAD_ID, id)
+        } else {
+            Ok(())
+        }
     }
     fn gc(&self, id: u32) -> XResult<&Gc> {
         match self.res.get(&id) {
@@ -430,9 +438,7 @@ impl Server {
                 // Either nobody owns it, or WinOS itself offers the Android clipboard.
                 let (targets, utf8, text) = (self.atom("TARGETS"), self.atom("UTF8_STRING"), self.clipboard.clone());
                 let data = match owner {
-                    Some(_) if target == targets => {
-                        Some((4, 32, [targets, utf8, 31].iter().flat_map(|a| a.to_le_bytes()).collect::<Vec<u8>>()))
-                    }
+                    Some(_) if target == targets => Some((4, 32, [targets, utf8, 31].iter().flat_map(|a| a.to_le_bytes()).collect::<Vec<u8>>())),
                     Some(_) if target == utf8 => Some((utf8, 8, text.into_bytes())),
                     Some(_) if target == 31 => Some((31, 8, text.chars().map(|c| if (c as u32) < 256 { c as u8 } else { b'?' }).collect())),
                     _ => None,
@@ -586,7 +592,11 @@ impl Server {
             let st = stride(w + left, 1);
             let b = r.bytes(st * h as usize)?;
             let bits = b.chunks_exact(st).flat_map(|row| unpack_bits(row, w + left).into_iter().skip(left as usize));
-            if format == 0 { bits.map(|v| if v != 0 { g.fg } else { g.bg }).collect() } else { bits.collect() }
+            if format == 0 {
+                bits.map(|v| if v != 0 { g.fg } else { g.bg }).collect()
+            } else {
+                bits.collect()
+            }
         } else if format == 2 && depth >= 24 && dd >= 24 {
             unpack32(r.bytes(w as usize * h as usize * 4)?)
         } else {
@@ -781,9 +791,7 @@ impl Server {
                 let a = self.abs_rect(id);
                 self.win(id)?;
                 let (x, y) = self.ptr;
-                let child = self.win(id)?.children.iter().rev().copied().find(|k| {
-                    self.win(*k).is_ok_and(|w| w.mapped && w.rect.offset(a.x, a.y).contains(x, y))
-                });
+                let child = self.win(id)?.children.iter().rev().copied().find(|k| self.win(*k).is_ok_and(|w| w.mapped && w.rect.offset(a.x, a.y).contains(x, y)));
                 let o = Out::reply(1, seq).u32(ROOT).u32(child.unwrap_or(0)).i16(x).i16(y).i16(x - a.x).i16(y - a.y).u16(self.state_mask());
                 self.reply(c, o);
             }
@@ -794,9 +802,7 @@ impl Server {
                 self.win(d)?;
                 let (a, b) = (self.abs_rect(s), self.abs_rect(d));
                 let (sx, sy) = (x + a.x, y + a.y);
-                let child = self.win(d)?.children.iter().rev().copied().find(|k| {
-                    self.win(*k).is_ok_and(|w| w.mapped && w.rect.offset(b.x, b.y).contains(sx, sy))
-                });
+                let child = self.win(d)?.children.iter().rev().copied().find(|k| self.win(*k).is_ok_and(|w| w.mapped && w.rect.offset(b.x, b.y).contains(sx, sy)));
                 self.reply(c, Out::reply(1, seq).u32(child.unwrap_or(0)).i16(sx - b.x).i16(sy - b.y));
             }
             41 => {
@@ -837,10 +843,8 @@ impl Server {
             45 | 78 | 94 => {
                 // Fonts, colormaps and glyph cursors: accepted, drawn client-side by Wine.
                 let id = r.u32()?;
-                if op == 94 {
-                    self.check_new_id(c, id)?;
-                }
-                self.res.entry(id).or_insert(Resource::Inert);
+                self.check_new_id(c, id)?;
+                self.res.insert(id, Resource::Inert);
             }
             46 | 54 | 60 | 79 | 95 => {
                 let id = r.u32()?;
@@ -972,8 +976,7 @@ impl Server {
             }
             // Requests without a reply and without a visible effect here: save sets, key and button
             // grabs, allow-events, server grabs, dashes, text, bell, pointer control, close-down mode.
-            6 | 13 | 27..=29 | 32..=37 | 48 | 51 | 58 | 68 | 71 | 74..=77 | 80..=83 | 88..=90 | 96 | 100 | 102 | 104 | 105 | 107
-            | 109 | 111..=115 | 127 => {}
+            6 | 13 | 27..=29 | 32..=37 | 48 | 51 | 58 | 68 | 71 | 74..=77 | 80..=83 | 88..=90 | 96 | 100 | 102 | 104 | 105 | 107 | 109 | 111..=115 | 127 => {}
             128.. => self.dispatch_ext(c, op, data, r)?,
             _ => return err(BAD_REQUEST, op as u32),
         }
@@ -1009,9 +1012,7 @@ impl Server {
                 last = Some((x, y));
             }
         }
-        let area = lines.iter().fold(Rect::default(), |a, ((x0, y0), (x1, y1))| {
-            a.union(&Rect::new(*x0.min(x1), *y0.min(y1), (x1 - x0).abs() + 1, (y1 - y0).abs() + 1))
-        });
+        let area = lines.iter().fold(Rect::default(), |a, ((x0, y0), (x1, y1))| a.union(&Rect::new(*x0.min(x1), *y0.min(y1), (x1 - x0).abs() + 1, (y1 - y0).abs() + 1)));
         let (clips, f, fg) = (Self::clips(g), g.function, g.fg);
         self.draw(d, area, |s| {
             // Outlines are drawn on a scratch copy when clipped, then copied through each clip rectangle.

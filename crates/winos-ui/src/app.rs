@@ -35,9 +35,18 @@ pub enum HostCmd {
     Foreground(Option<String>),
     CopyText(String),
     ShareText(String),
-    Shortcut { id: String, name: String },
+    Shortcut {
+        id: String,
+        name: String,
+    },
     StorageAccess,
     Rumble(u32),
+    /// Locks a physical mouse to the app, for games that turn the camera with it.
+    CaptureMouse(bool),
+    /// Colour of the system bar icons.
+    Bars {
+        dark: bool,
+    },
     Leave,
 }
 #[derive(Debug)]
@@ -47,15 +56,27 @@ pub enum HostEvent {
     Backspace,
     Enter,
     /// Hardware key with Android's code and the character it types.
-    Key { code: i32, down: bool, ch: Option<char> },
+    Key {
+        code: i32,
+        down: bool,
+        ch: Option<char>,
+    },
     Back,
     /// Mouse position in dp.
     MouseAt(f32, f32),
     MouseBy(f32, f32),
     MouseButton(u8, bool),
     Wheel(f32),
-    Pad { slot: usize, name: Option<String>, pad: Pad },
-    Picked { pick: Pick, name: String, file: File },
+    Pad {
+        slot: usize,
+        name: Option<String>,
+        pad: Pad,
+    },
+    Picked {
+        pick: Pick,
+        name: String,
+        file: File,
+    },
     Clipboard(String),
     Dark(bool),
     /// Top, right, bottom, left in dp.
@@ -109,12 +130,28 @@ pub(crate) enum Act {
     Reinstall,
 }
 pub(crate) enum Dialog {
-    Confirm { title: String, body: String, yes: String, act: Act },
-    Message { title: String, body: String },
+    Confirm {
+        title: String,
+        body: String,
+        yes: String,
+        act: Act,
+    },
+    Message {
+        title: String,
+        body: String,
+    },
     NewEnv(String),
     /// Edits a name/value pair: environment variables or DLL overrides.
-    Pair { dll: bool, app: Option<String>, name: String, value: String },
-    Installed { list: Vec<(String, String, String, bool)>, env: String },
+    Pair {
+        dll: bool,
+        app: Option<String>,
+        name: String,
+        value: String,
+    },
+    Installed {
+        list: Vec<(String, String, String, bool)>,
+        env: String,
+    },
     More,
 }
 
@@ -150,6 +187,8 @@ pub struct App {
     awake: bool,
     clock: f32,
     first: Option<i32>,
+    bars: Option<bool>,
+    captured: bool,
 }
 
 impl App {
@@ -186,6 +225,8 @@ impl App {
             awake: false,
             clock: 0.0,
             first: None,
+            bars: None,
+            captured: false,
         }
     }
     pub fn resize(&mut self, w: i32, h: i32, scale: f32) {
@@ -291,6 +332,9 @@ impl App {
             Theme::System => LIGHT,
         };
         ui.th = theme;
+        if self.bars.replace(theme.dark) != Some(theme.dark) {
+            self.cmds.push(HostCmd::Bars { dark: theme.dark });
+        }
         let session = self.svc.session().filter(|s| s.phase() != Phase::Ended);
         let mut evs = vec![];
         let mut out = vec![];
@@ -319,6 +363,12 @@ impl App {
             }
         }
         ui.end();
+        let playing = session.is_some_and(|s| s.phase() == Phase::Running);
+        let capture = playing && !self.bar && !self.tasks && self.mouse.mode == PointerMode::Trackpad;
+        if capture != self.captured {
+            self.captured = capture;
+            self.cmds.push(HostCmd::CaptureMouse(capture));
+        }
         if let Some(k) = ui.keyboard.take() {
             self.cmds.push(HostCmd::Keyboard(k));
         }
@@ -441,7 +491,11 @@ impl App {
     fn go_back(&mut self, ui: &mut Ui, s: Option<&Session>) {
         if ui.close_popup() {
         } else if s.is_some() {
-            if self.tasks { self.tasks = false } else { self.bar = !self.bar }
+            if self.tasks {
+                self.tasks = false
+            } else {
+                self.bar = !self.bar
+            }
         } else if self.dialog.take().is_some() || self.draft.take().is_some() {
         } else if let Some(p) = self.back.pop() {
             self.page = p;
@@ -540,7 +594,13 @@ impl App {
         let t = ui.th;
         ui.fill(a, 0.0, t.nav);
         ui.fill(r(a.x, a.y, a.w, 1.0), 0.0, t.border);
-        let items = [(Some(Page::Home), "home", "Home"), (Some(Page::Apps), "apps", "Apps"), (Some(Page::Add), "add", "Add"), (Some(Page::Files), "folder", "Files"), (None, "menu", "More")];
+        let items = [
+            (Some(Page::Home), "home", "Home"),
+            (Some(Page::Apps), "apps", "Apps"),
+            (Some(Page::Add), "add", "Add"),
+            (Some(Page::Files), "folder", "Files"),
+            (None, "menu", "More"),
+        ];
         let bw = a.w / items.len() as f32;
         for (i, (p, icon, name)) in items.into_iter().enumerate() {
             let ir = r(a.x + i as f32 * bw, a.y, bw, 62.0);
@@ -639,7 +699,8 @@ impl App {
             Dialog::Pair { dll, app, mut name, mut value } => {
                 let a = ui.dialog(if dll { "DLL override" } else { "Environment variable" }, 440.0, 160.0);
                 ui.text_field("pair-n", r(a.x, a.y + 4.0, a.w, 42.0), &mut name, if dll { "DLL name, for example d3d9" } else { "Name" });
-                const ORDER: [(&str, &str); 4] = [("Native, then built-in", "native,builtin"), ("Built-in, then native", "builtin,native"), ("Built-in only", "builtin"), ("Disabled", "disabled")];
+                const ORDER: [(&str, &str); 4] =
+                    [("Native, then built-in", "native,builtin"), ("Built-in, then native", "builtin,native"), ("Built-in only", "builtin"), ("Disabled", "disabled")];
                 if dll {
                     let sel = ORDER.iter().position(|o| o.1 == value).unwrap_or(0);
                     if let Some(i) = ui.dropdown("pair-v", r(a.x, a.y + 56.0, a.w, 42.0), &ORDER.map(|o| o.0), sel) {
@@ -757,7 +818,8 @@ impl App {
                 _ => "Try the Stable CPU preset or another Direct3D option in the app's settings.",
             };
             let detail = if tail.is_empty() { String::new() } else { format!("\n\n{}", tail.into_iter().rev().collect::<Vec<_>>().join("\n")) };
-            self.dialog = Some(Dialog::Message { title: format!("{} did not start", s.launch.title), body: format!("The program ended before it showed a window. {hint}{detail}") });
+            self.dialog =
+                Some(Dialog::Message { title: format!("{} did not start", s.launch.title), body: format!("The program ended before it showed a window. {hint}{detail}") });
         }
         ui.busy = true;
     }
@@ -824,11 +886,15 @@ impl App {
         let items: [(&str, &str, bool); 6] = [
             ("keyboard", "Keyboard", self.typing),
             ("cursor", if self.mouse.mode == PointerMode::Direct { "Touch" } else { "Trackpad" }, false),
-            ("pad", match self.pads.kind {
-                Controls::Off => "Controls off",
-                Controls::Gamepad => "Gamepad",
-                Controls::Keyboard => "Keys",
-            }, self.pads.kind != Controls::Off),
+            (
+                "pad",
+                match self.pads.kind {
+                    Controls::Off => "Controls off",
+                    Controls::Gamepad => "Gamepad",
+                    Controls::Keyboard => "Keys",
+                },
+                self.pads.kind != Controls::Off,
+            ),
             ("window", "Windows", false),
             ("back", "Resume", false),
             ("close", "Close app", false),
@@ -844,7 +910,13 @@ impl App {
             if on || ui.held(b) {
                 ui.fill(b.inset(2.0), 6.0, if on { t.soft } else { t.hover });
             }
-            let c = if i == 5 { t.bad } else if on { t.accent } else { t.text };
+            let c = if i == 5 {
+                t.bad
+            } else if on {
+                t.accent
+            } else {
+                t.text
+            };
             ui.icon(icon, on, b.x + bw / 2.0 - 11.0, b.y + 10.0, 22.0, c);
             ui.label_center(name, r(b.x, b.y + 38.0, bw, 16.0), 11.5, Regular, c);
             if !hit {
@@ -930,10 +1002,37 @@ impl App {
 pub(crate) fn logo(ui: &mut Ui, a: R) {
     let k = a.w / 36.0;
     let s = ui.s;
-    ui.cv.gradient(a.scaled(s), 9.0 * k * s, rgb(0x14a096), rgb(0x0a4f57));
-    ui.stroke(r(a.x + 7.5 * k, a.y + 8.0 * k, 16.0 * k, 13.0 * k), 3.0 * k, Color(255, 255, 255, 170));
+    ui.cv.gradient(a.scaled(s), 9.0 * k * s, BRAND[0], BRAND[1]);
+    mark(ui, a);
+}
+const BRAND: [Color; 2] = [rgb(0x14a096), rgb(0x0a4f57)];
+fn mark(ui: &mut Ui, a: R) {
+    let k = a.w / 36.0;
+    let back = r(a.x + 7.5 * k, a.y + 8.0 * k, 16.0 * k, 13.0 * k).scaled(ui.s);
+    ui.cv.stroke(back, 3.0 * k * ui.s, 1.6 * k * ui.s, Color(255, 255, 255, 190));
     ui.fill(r(a.x + 12.5 * k, a.y + 14.0 * k, 16.5 * k, 14.0 * k), 3.0 * k, rgb(0xffffff));
     ui.icon("play", true, a.x + 15.6 * k, a.y + 15.8 * k, 10.6 * k, rgb(0x0b6b64));
+}
+/// Launcher artwork as straight-alpha RGBA: `background`, `foreground`, `status` or the full tile.
+pub fn brand_image(kind: &str, size: i32) -> Vec<u8> {
+    let n = size as f32;
+    let mut ui = Ui::new(size, size, 1.0);
+    let all = r(0.0, 0.0, n, n);
+    match kind {
+        "background" => ui.cv.gradient(all, 0.0, BRAND[0], BRAND[1]),
+        // Launchers crop adaptive icons to the middle two thirds.
+        "foreground" => mark(&mut ui, all.inset(n * 0.2)),
+        "status" => ui.icon("window", true, n * 0.08, n * 0.08, n * 0.84, rgb(0xffffff)),
+        _ => logo(&mut ui, all),
+    }
+    ui.cv
+        .px
+        .iter()
+        .flat_map(|p| {
+            let f = |v: u8| if p[3] == 0 { 0 } else { (v as u32 * 255 / p[3] as u32).min(255) as u8 };
+            [f(p[0]), f(p[1]), f(p[2]), p[3]]
+        })
+        .collect()
 }
 pub(crate) fn letter_icon(ui: &mut Ui, name: &str, a: R) {
     const C: [u32; 6] = [0x0b6b64, 0x7a4b9a, 0xa8501f, 0x2f5fa8, 0x8a3552, 0x4d6b1f];

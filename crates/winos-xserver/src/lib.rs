@@ -36,7 +36,6 @@ pub enum Input {
     Clipboard(String),
     CloseWindow(u32),
     ActivateWindow(u32),
-    HideDesktop(bool),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -64,7 +63,6 @@ pub(crate) struct Shared {
     windows: Mutex<Vec<WindowInfo>>,
     clipboard_out: Mutex<Option<String>>,
     client_count: AtomicUsize,
-    hide_desktop: AtomicBool,
     show_cursor: AtomicBool,
     trace: AtomicBool,
 }
@@ -90,7 +88,6 @@ impl XServer {
             windows: Mutex::default(),
             clipboard_out: Mutex::default(),
             client_count: AtomicUsize::new(0),
-            hide_desktop: AtomicBool::new(true),
             show_cursor: AtomicBool::new(true),
             trace: AtomicBool::new(std::env::var_os("WINOS_XTRACE").is_some()),
         });
@@ -110,10 +107,6 @@ impl XServer {
         Ok(Self { shared, tx, wake: Mutex::new(wake), stop, threads: vec![main, shm_thread] })
     }
     pub fn input(&self, i: Input) {
-        match i {
-            Input::HideDesktop(v) => self.shared.hide_desktop.store(v, Ordering::Relaxed),
-            _ => {}
-        }
         if self.tx.send(i).is_ok() {
             let _ = self.wake.lock().unwrap().write(&[1]);
         }

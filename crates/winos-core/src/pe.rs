@@ -83,7 +83,14 @@ fn decode_dib(d: &[u8]) -> Option<Icon> {
     if head < 40 || w == 0 || h == 0 || w > 512 || h > 512 || b.u32(16)? != 0 || !matches!(bpp, 1 | 4 | 8 | 24 | 32) {
         return None;
     }
-    let colors = if bpp <= 8 { match b.u32(32)? as usize { 0 => 1 << bpp, n => n.min(256) } } else { 0 };
+    let colors = if bpp <= 8 {
+        match b.u32(32)? as usize {
+            0 => 1 << bpp,
+            n => n.min(256),
+        }
+    } else {
+        0
+    };
     let pal = b.get(head, colors * 4)?;
     let (st, mst) = ((w * bpp).div_ceil(32) * 4, w.div_ceil(32) * 4);
     let px = b.get(head + colors * 4, st * h)?;
@@ -212,8 +219,8 @@ pub fn parse(d: &[u8]) -> Result<PeInfo> {
     }
     let text = format!("{} {}", i.product, i.description).to_lowercase();
     let sig = |s: &[u8]| memchr::memmem::find(&d[..d.len().min(4 << 20)], s).is_some();
-    i.installer = ["setup", "installer", "installation"].iter().any(|w| text.contains(w))
-        || sig(b"Inno Setup") || sig(b"Nullsoft.NSIS") || sig(b"NullsoftInst") || sig(b"InstallShield");
+    i.installer =
+        ["setup", "installer", "installation"].iter().any(|w| text.contains(w)) || sig(b"Inno Setup") || sig(b"Nullsoft.NSIS") || sig(b"NullsoftInst") || sig(b"InstallShield");
     Ok(i)
 }
 /// Reads at most the first 64 MB, which covers headers and resources of large self-extractors.

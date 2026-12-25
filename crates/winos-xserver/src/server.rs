@@ -66,7 +66,13 @@ pub struct Window {
 pub enum Pixmap {
     Local(Surface),
     /// GPU or shared buffer handed over through DRI3.
-    Mapped { map: Mapping, stride: usize, w: i32, h: i32, depth: u8 },
+    Mapped {
+        map: Mapping,
+        stride: usize,
+        w: i32,
+        h: i32,
+        depth: u8,
+    },
 }
 
 #[derive(Clone)]
@@ -95,7 +101,10 @@ pub enum Resource {
     Gc(Gc),
     Cursor(Cursor),
     Shm(Mapping),
-    Fence { triggered: bool, map: Option<Mapping> },
+    Fence {
+        triggered: bool,
+        map: Option<Mapping>,
+    },
     Counter(i64),
     /// Known id without server-side behaviour (fonts, colormaps).
     Inert,
@@ -207,8 +216,25 @@ pub struct Server {
 
 fn arrow_cursor() -> Cursor {
     const ART: [&str; 19] = [
-        "X", "XX", "X.X", "X..X", "X...X", "X....X", "X.....X", "X......X", "X.......X", "X........X", "X.........X",
-        "X......XXXXX", "X...X..X", "X..XX..X", "X.X  X..X", "XX   X..X", "X     X..X", "      X..X", "       XX",
+        "X",
+        "XX",
+        "X.X",
+        "X..X",
+        "X...X",
+        "X....X",
+        "X.....X",
+        "X......X",
+        "X.......X",
+        "X........X",
+        "X.........X",
+        "X......XXXXX",
+        "X...X..X",
+        "X..XX..X",
+        "X.X  X..X",
+        "XX   X..X",
+        "X     X..X",
+        "      X..X",
+        "       XX",
     ];
     let mut px = vec![0; 12 * 19];
     for (y, l) in ART.iter().enumerate() {
@@ -409,18 +435,7 @@ impl Server {
     fn input_event(&self, code: u8, detail: u8, win: u32, child: u32) -> Out {
         let a = self.abs_rect(win);
         let (x, y) = self.ptr;
-        Out::event(code, detail)
-            .u32(self.now())
-            .u32(ROOT)
-            .u32(win)
-            .u32(child)
-            .i16(x)
-            .i16(y)
-            .i16(x - a.x)
-            .i16(y - a.y)
-            .u16(self.state_mask())
-            .u8(1)
-            .u8(0)
+        Out::event(code, detail).u32(self.now()).u32(ROOT).u32(win).u32(child).i16(x).i16(y).i16(x - a.x).i16(y - a.y).u16(self.state_mask()).u8(1).u8(0)
     }
     /// Walks up from `from` to the first window where somebody selected `m`.
     fn find_target(&self, from: u32, m: u32) -> Option<(u32, u32, usize)> {
@@ -581,15 +596,7 @@ impl Server {
             let hit = self.deliver_pointer(4, b, mask::BUTTON_PRESS);
             if let (None, Some((window, client))) = (&self.grab, hit) {
                 let m = self.win(window).ok().and_then(|w| w.masks.iter().find(|x| x.0 == client).map(|x| x.1));
-                self.grab = Some(Grab {
-                    client,
-                    window,
-                    mask: m.unwrap_or(0),
-                    owner_events: true,
-                    implicit: true,
-                    cursor: 0,
-                    confine: 0,
-                });
+                self.grab = Some(Grab { client, window, mask: m.unwrap_or(0), owner_events: true, implicit: true, cursor: 0, confine: 0 });
             }
             self.buttons |= bit;
         } else {
@@ -643,7 +650,6 @@ impl Server {
             Input::ActivateWindow(w) => {
                 self.client_message(w, "WM_TAKE_FOCUS");
             }
-            Input::HideDesktop(_) => self.add_damage(Rect::new(0, 0, self.w, self.h)),
         }
     }
 
@@ -679,10 +685,7 @@ impl Server {
     /// Wine's virtual desktop: a full-screen root child owned by explorer. It stays invisible,
     /// so apps appear directly on the WinOS backdrop.
     pub fn is_desktop(&self, id: u32) -> bool {
-        self.shared.hide_desktop.load(Ordering::Relaxed)
-            && self.win(id).is_ok_and(|w| {
-                w.parent == ROOT && w.rect == Rect::new(0, 0, self.w, self.h) && self.class_of(w) == "explorer.exe"
-            })
+        self.win(id).is_ok_and(|w| w.parent == ROOT && w.rect == Rect::new(0, 0, self.w, self.h) && self.class_of(w) == "explorer.exe")
     }
     fn class_of(&self, w: &Window) -> String {
         w.props.get(&67).map(|p| String::from_utf8_lossy(p.data.split(|&b| b == 0).next().unwrap_or(&[])).to_lowercase()).unwrap_or_default()
@@ -783,10 +786,7 @@ impl Server {
             }
             self.next_client = id + 1;
             if stream.set_nonblocking(true).is_ok() {
-                self.clients.insert(
-                    id,
-                    Client { stream, inbuf: vec![], fds: VecDeque::new(), out: VecDeque::new(), queued: 0, seq: 0, ready: false, dead: false },
-                );
+                self.clients.insert(id, Client { stream, inbuf: vec![], fds: VecDeque::new(), out: VecDeque::new(), queued: 0, seq: 0, ready: false, dead: false });
             }
         }
     }

@@ -23,7 +23,7 @@ for name in ("libc", "libm", "libdl"):
         if re.search(r"\b(arm|x86|x86_64|arm x86)\b\s*$", tags.strip()) and "arm64" not in tags: a = 99
         avail[m.group(1)] = min(a, avail.get(m.group(1), 99))
 # NDK symbols used directly by WinOS, with the API level documented in the NDK reference.
-ndk = {"__android_log_write": 3, "__android_log_print": 3, "ANativeWindow_fromSurface": 9, "ANativeWindow_release": 9,
+ndk = {"__android_log_write": 3, "ASharedMemory_create": 26, "__android_log_print": 3, "ANativeWindow_fromSurface": 9, "ANativeWindow_release": 9,
        "ANativeWindow_setBuffersGeometry": 9, "ANativeWindow_lock": 9, "ANativeWindow_unlockAndPost": 9,
        "ANativeWindow_getWidth": 9, "ANativeWindow_getHeight": 9, "ANativeWindow_acquire": 9}
 aaudio = "createStreamBuilder|convertResultToText|StreamBuilder_(setFormat|setChannelCount|setSampleRate|setPerformanceMode|setBufferCapacityInFrames|setSharingMode|setDirection|openStream|delete)|Stream_(requestStart|requestPause|requestFlush|requestStop|close|write|getBufferCapacityInFrames|setBufferSizeInFrames|getFramesPerBurst|getXRunCount|getState|getSampleRate|getFramesRead|getChannelCount|getFormat|waitForStateChange)"

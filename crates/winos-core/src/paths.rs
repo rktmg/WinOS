@@ -68,7 +68,11 @@ pub fn safe_file_name(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or("");
     let s: String = base.chars().map(|c| if c.is_control() || "<>:\"|?*".contains(c) { '_' } else { c }).take(120).collect();
     let s = s.trim().trim_matches('.').trim();
-    if s.is_empty() { "file".into() } else { s.into() }
+    if s.is_empty() {
+        "file".into()
+    } else {
+        s.into()
+    }
 }
 
 /// Joins `rel` below `base`, refusing absolute paths and `..`.

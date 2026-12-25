@@ -104,9 +104,21 @@ impl App {
         let st = snap.storage;
         let turnip = snap.device.turnip();
         let cards = [
-            ("runtime", "Windows support", if missing == 0 { "Ready".to_string() } else { format!("{missing} files missing") }, if missing == 0 { t.ok } else { t.bad }, Page::Runtime),
+            (
+                "runtime",
+                "Windows support",
+                if missing == 0 { "Ready".to_string() } else { format!("{missing} files missing") },
+                if missing == 0 { t.ok } else { t.bad },
+                Page::Runtime,
+            ),
             ("speed", "3D graphics", if turnip { "Vulkan available".into() } else { "Not available on this device".into() }, if turnip { t.ok } else { t.warn }, Page::Diagnostics),
-            ("storage", "Storage", format!("{} used, {} free", size_text(st.runtime + st.envs + st.shared + st.backups), size_text(st.free)), if st.free > 2_000_000_000 { t.ok } else { t.warn }, Page::Files),
+            (
+                "storage",
+                "Storage",
+                format!("{} used, {} free", size_text(st.runtime + st.envs + st.shared + st.backups), size_text(st.free)),
+                if st.free > 2_000_000_000 { t.ok } else { t.warn },
+                Page::Files,
+            ),
         ];
         for (i, (icon, name, text, c, page)) in cards.into_iter().enumerate() {
             let a = r(x + (i % cols) as f32 * (cw + GAP), y + (i / cols) as f32 * 76.0, cw, 64.0);
@@ -325,7 +337,9 @@ impl App {
             Some(2) => {
                 self.dialog = Some(Dialog::Confirm {
                     title: format!("Remove {}?", a.name),
-                    body: "The app leaves your library. Its files and saved data stay in the environment. To uninstall it completely, open Runtime and use Uninstall programs first.".into(),
+                    body:
+                        "The app leaves your library. Its files and saved data stay in the environment. To uninstall it completely, open Runtime and use Uninstall programs first."
+                            .into(),
                     yes: "Remove".into(),
                     act: Act::RemoveApp(id.into()),
                 })
@@ -427,7 +441,11 @@ impl App {
     fn pair_rows(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32, c: &mut RunConfig, app: Option<&str>) -> f32 {
         let t = ui.th;
         for dll in [false, true] {
-            let (icon, title, sub) = if dll { ("puzzle", "DLL overrides", "Choose between Wine's and the program's own libraries") } else { ("list", "Environment variables", "For advanced troubleshooting") };
+            let (icon, title, sub) = if dll {
+                ("puzzle", "DLL overrides", "Choose between Wine's and the program's own libraries")
+            } else {
+                ("list", "Environment variables", "For advanced troubleshooting")
+            };
             let (a, h) = ui.row(x, y, w, icon, title, sub, 96.0);
             if ui.button(a, "plus", "Add", Kind::Secondary) {
                 self.dialog = Some(Dialog::Pair { dll, app: app.map(str::to_string), name: String::new(), value: String::new() });
@@ -634,7 +652,9 @@ impl App {
             ui.label_fit(&e.name, x + 56.0, y + 29.0, T_BODY, Semibold, t.text, w - 290.0);
             ui.label_fit(&format!("{n} app{}", if n == 1 { "" } else { "s" }), x + 56.0, y + 48.0, T_SMALL, Regular, t.text2, w - 290.0);
             let key = format!("win-{}", e.id);
-            if let Some(i) = ui.dropdown(&key, r(c.right() - 208.0, y + 14.0, 148.0, 36.0), &labels(WindowsVersion::ALL, WindowsVersion::label), at(WindowsVersion::ALL, &e.windows)) {
+            if let Some(i) =
+                ui.dropdown(&key, r(c.right() - 208.0, y + 14.0, 148.0, 36.0), &labels(WindowsVersion::ALL, WindowsVersion::label), at(WindowsVersion::ALL, &e.windows))
+            {
                 let id = e.id.clone();
                 self.svc.update(|s| {
                     s.envs.iter_mut().filter(|e| e.id == id).for_each(|e| e.windows = WindowsVersion::ALL[i]);
@@ -745,7 +765,15 @@ impl App {
             self.dir = root.clone();
         }
         if self.file_tab == 2 && self.phone.is_none() {
-            let (c, h) = ui.row(x, y, w, "folder", "Phone storage is not connected", "Allow access to browse Downloads and use the phone's files as drive E:. You can also import single files without this.", 100.0);
+            let (c, h) = ui.row(
+                x,
+                y,
+                w,
+                "folder",
+                "Phone storage is not connected",
+                "Allow access to browse Downloads and use the phone's files as drive E:. You can also import single files without this.",
+                100.0,
+            );
             if ui.button(c, "", "Allow", Kind::Primary) {
                 self.cmds.push(HostCmd::StorageAccess);
             }
@@ -793,7 +821,20 @@ impl App {
             if ui.held(c) {
                 ui.fill(c, 6.0, t.hover);
             }
-            ui.icon(if !is_file { "folder" } else if program { "window" } else { "doc" }, !is_file, x + 10.0, c.y + 14.0, 22.0, if is_file && !program { t.text2 } else { t.accent });
+            ui.icon(
+                if !is_file {
+                    "folder"
+                } else if program {
+                    "window"
+                } else {
+                    "doc"
+                },
+                !is_file,
+                x + 10.0,
+                c.y + 14.0,
+                22.0,
+                if is_file && !program { t.text2 } else { t.accent },
+            );
             let s = if is_file { size_text(size) } else { String::new() };
             let sw = ui.width(&s, T_SMALL, Regular);
             ui.label(&s, c.right() - 54.0 - sw, c.y + 30.0, T_SMALL, Regular, t.text2);
@@ -801,14 +842,27 @@ impl App {
             match more {
                 Some(0) if is_file => self.cmds.push(HostCmd::SaveFile(path.clone())),
                 Some(0) => ui.toast("Only single files can be saved", false),
-                Some(_) => self.dialog = Some(Dialog::Confirm { title: format!("Delete {name}?"), body: "This cannot be undone. Apps that start from this file will stop working.".into(), yes: "Delete".into(), act: Act::DeleteFile(path.clone()) }),
+                Some(_) => {
+                    self.dialog = Some(Dialog::Confirm {
+                        title: format!("Delete {name}?"),
+                        body: "This cannot be undone. Apps that start from this file will stop working.".into(),
+                        yes: "Delete".into(),
+                        act: Act::DeleteFile(path.clone()),
+                    })
+                }
                 None if hit && !is_file => {
                     self.dir = path;
                     ui.scroll_top("page");
                 }
                 None if hit && program => {
                     let env = self.add_env.clone();
-                    let r = if self.file_tab == 2 { std::fs::File::open(&path).map_err(|e| winos_runtime::core::Error::Io("Could not open the file".into(), e)).and_then(|f| self.svc.import_file(f, &name, &env)) } else { self.svc.add_existing(path, &env) };
+                    let r = if self.file_tab == 2 {
+                        std::fs::File::open(&path)
+                            .map_err(|e| winos_runtime::core::Error::Io("Could not open the file".into(), e))
+                            .and_then(|f| self.svc.import_file(f, &name, &env))
+                    } else {
+                        self.svc.add_existing(path, &env)
+                    };
                     self.check(ui, r);
                 }
                 _ => {}
@@ -829,8 +883,16 @@ impl App {
     // ---- Settings --------------------------------------------------------
     pub(crate) fn settings(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32) -> f32 {
         const S: [(&str, &str); 10] = [
-            ("brush", "Appearance"), ("apps", "Applications"), ("runtime", "Runtime"), ("image", "Graphics"), ("speaker", "Audio"),
-            ("cursor", "Input"), ("storage", "Storage"), ("speed", "Performance"), ("tune", "Advanced"), ("info", "About WinOS"),
+            ("brush", "Appearance"),
+            ("apps", "Applications"),
+            ("runtime", "Runtime"),
+            ("image", "Graphics"),
+            ("speaker", "Audio"),
+            ("cursor", "Input"),
+            ("storage", "Storage"),
+            ("speed", "Performance"),
+            ("tune", "Advanced"),
+            ("info", "About WinOS"),
         ];
         let t = ui.th;
         y = head(ui, x, y, w, "Settings");
@@ -952,11 +1014,37 @@ impl App {
         // (status 0 ok, 1 limited, 2 problem)
         let checks = [
             (if arm { 0 } else { 2 }, "Processor", if arm { format!("64-bit ARM, {} cores", d.cores) } else { format!("{} is not supported on phones", d.arch) }),
-            (if self.snap.ready && miss.is_empty() { 0 } else { 2 }, "Windows support", if !self.snap.ready { "Not set up yet".into() } else if miss.is_empty() { "Installed and complete".into() } else { format!("Missing: {}", miss.join(", ")) }),
-            (if d.turnip() { 0 } else { 1 }, "3D graphics", if d.turnip() { format!("{gpu}. DirectX 9 to 12 through Vulkan") } else { format!("{gpu}. Desktop programs work, 3D games do not. 3D needs a Qualcomm Adreno 6xx or newer") }),
-            (if d.memory_mb >= 5500 { 0 } else { 1 }, "Memory", format!("{:.1} GB{}", d.memory_mb as f64 / 1024.0, if d.memory_mb >= 5500 { "" } else { ". Large programs may close" })),
+            (
+                if self.snap.ready && miss.is_empty() { 0 } else { 2 },
+                "Windows support",
+                if !self.snap.ready {
+                    "Not set up yet".into()
+                } else if miss.is_empty() {
+                    "Installed and complete".into()
+                } else {
+                    format!("Missing: {}", miss.join(", "))
+                },
+            ),
+            (
+                if d.turnip() { 0 } else { 1 },
+                "3D graphics",
+                if d.turnip() {
+                    format!("{gpu}. DirectX 9 to 12 through Vulkan")
+                } else {
+                    format!("{gpu}. Desktop programs work, 3D games do not. 3D needs a Qualcomm Adreno 6xx or newer")
+                },
+            ),
+            (
+                if d.memory_mb >= 5500 { 0 } else { 1 },
+                "Memory",
+                format!("{:.1} GB{}", d.memory_mb as f64 / 1024.0, if d.memory_mb >= 5500 { "" } else { ". Large programs may close" }),
+            ),
             (if free > 2_000_000_000 { 0 } else { 1 }, "Free storage", size_text(free)),
-            (if d.page_size == 4096 { 0 } else { 2 }, "Memory page size", if d.page_size == 4096 { "4 KB".into() } else { format!("{} KB. The included Wine needs 4 KB pages", d.page_size / 1024) }),
+            (
+                if d.page_size == 4096 { 0 } else { 2 },
+                "Memory page size",
+                if d.page_size == 4096 { "4 KB".into() } else { format!("{} KB. The included Wine needs 4 KB pages", d.page_size / 1024) },
+            ),
         ];
         for (s, k, v) in checks {
             let (icon, c) = [("check", t.ok), ("warning", t.warn), ("error", t.bad)][s];

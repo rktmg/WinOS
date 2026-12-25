@@ -3,5 +3,17 @@ name = "winos-android"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Android glue: JNI entry points, surfaces, sound and the render loop"
 
-[dependencies]
+[lib]
+name = "winos"
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+libc.workspace = true
+jni-sys = "0.3"
+winos-runtime = { path = "../winos-runtime" }
+winos-ui = { path = "../winos-ui" }
+
+[lints]
+workspace = true

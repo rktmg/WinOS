@@ -8,7 +8,10 @@ use std::path::{Path, PathBuf};
 pub enum Assets {
     Dir(PathBuf),
     /// Uncompressed zip entries under `assets/`: name to `(offset, size)`.
-    Apk { path: PathBuf, entries: HashMap<String, (u64, u64)> },
+    Apk {
+        path: PathBuf,
+        entries: HashMap<String, (u64, u64)>,
+    },
 }
 
 fn u16le(b: &[u8], at: usize) -> usize {

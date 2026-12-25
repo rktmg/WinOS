@@ -26,13 +26,22 @@ pub fn is_ready(p: &Paths) -> bool {
 /// Files that must exist for the runtime to start. Returns what is missing.
 pub fn verify(p: &Paths) -> Vec<String> {
     let r = p.rootfs();
-    ["usr/local/bin/box64", "usr/lib/ld-linux-aarch64.so.1", "usr/lib/libc.so.6", "opt/wine/bin/wine", "opt/wine/bin/wineserver",
-        "opt/wine/lib/wine/x86_64-unix/ntdll.so", "opt/wine/lib/wine/x86_64-unix/winex11.so", "opt/wine/lib/wine/x86_64-windows/ntdll.dll",
-        "opt/wine/lib/wine/i386-windows/ntdll.dll", "etc/config.box64rc"]
-        .iter()
-        .filter(|f| std::fs::metadata(r.join(f)).map_or(true, |m| m.len() == 0))
-        .map(|f| f.to_string())
-        .collect()
+    [
+        "usr/local/bin/box64",
+        "usr/lib/ld-linux-aarch64.so.1",
+        "usr/lib/libc.so.6",
+        "opt/wine/bin/wine",
+        "opt/wine/bin/wineserver",
+        "opt/wine/lib/wine/x86_64-unix/ntdll.so",
+        "opt/wine/lib/wine/x86_64-unix/winex11.so",
+        "opt/wine/lib/wine/x86_64-windows/ntdll.dll",
+        "opt/wine/lib/wine/i386-windows/ntdll.dll",
+        "etc/config.box64rc",
+    ]
+    .iter()
+    .filter(|f| std::fs::metadata(r.join(f)).map_or(true, |m| m.len() == 0))
+    .map(|f| f.to_string())
+    .collect()
 }
 
 fn step(a: &Assets, name: &str, dest: &Path, opt: &Options, cancel: &AtomicBool, range: (f32, f32), text: &str, pr: Progress) -> Result<Vec<PathBuf>> {
@@ -122,10 +131,7 @@ pub struct Component {
 }
 fn split_name(f: &str) -> Option<(String, String)> {
     let (k, v) = f.strip_suffix(".tzst")?.split_once('-')?;
-    let ok = matches!(k, "box64" | "dxvk" | "vkd3d" | "turnip")
-        && !v.is_empty()
-        && v.len() < 40
-        && v.bytes().all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b));
+    let ok = matches!(k, "box64" | "dxvk" | "vkd3d" | "turnip") && !v.is_empty() && v.len() < 40 && v.bytes().all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b));
     ok.then(|| (k.into(), v.into()))
 }
 pub fn components(p: &Paths) -> Vec<Component> {

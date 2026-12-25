@@ -70,15 +70,16 @@ pub fn send_with_fd(s: &UnixStream, data: &[u8], fd: Option<RawFd>) -> io::Resul
         }
         libc::sendmsg(s.as_raw_fd(), &msg, libc::MSG_NOSIGNAL)
     };
-    if n < 0 { Err(io::Error::last_os_error()) } else { Ok(n as usize) }
+    if n < 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(n as usize)
+    }
 }
 
 /// Waits until one descriptor is ready. Returns the ready flags in the same order.
 pub fn poll(fds: &[(RawFd, bool)], timeout_ms: i32) -> io::Result<Vec<(bool, bool)>> {
-    let mut p: Vec<libc::pollfd> = fds
-        .iter()
-        .map(|&(fd, w)| libc::pollfd { fd, events: libc::POLLIN | if w { libc::POLLOUT } else { 0 }, revents: 0 })
-        .collect();
+    let mut p: Vec<libc::pollfd> = fds.iter().map(|&(fd, w)| libc::pollfd { fd, events: libc::POLLIN | if w { libc::POLLOUT } else { 0 }, revents: 0 }).collect();
     // SAFETY: `p` is a valid array of `p.len()` entries.
     let r = unsafe { libc::poll(p.as_mut_ptr(), p.len() as _, timeout_ms) };
     if r < 0 {

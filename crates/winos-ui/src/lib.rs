@@ -8,4 +8,4 @@ mod screens;
 pub mod text;
 pub mod ui;
 
-pub use app::{App, HostCmd, HostEvent, Page, Pick};
+pub use app::{brand_image, App, HostCmd, HostEvent, Page, Pick};

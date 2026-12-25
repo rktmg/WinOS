@@ -121,7 +121,12 @@ impl Canvas {
                     self.row(y, x0, x1).fill([c.0, c.1, c.2, 255]);
                 }
             }
-            for part in [r(a.x, a.y, a.w, core.y - a.y), r(a.x, core.bottom(), a.w, a.bottom() - core.bottom()), r(a.x, core.y, core.x - a.x, core.h), r(core.right(), core.y, a.right() - core.right(), core.h)] {
+            for part in [
+                r(a.x, a.y, a.w, core.y - a.y),
+                r(a.x, core.bottom(), a.w, a.bottom() - core.bottom()),
+                r(a.x, core.y, core.x - a.x, core.h),
+                r(core.right(), core.y, a.right() - core.right(), core.h),
+            ] {
                 self.push_clip(part);
                 self.paint(a, rad, |_, _| c);
                 self.pop_clip();

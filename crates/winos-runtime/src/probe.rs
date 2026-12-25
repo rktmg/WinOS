@@ -20,9 +20,7 @@ impl Device {
     pub fn detect() -> Self {
         let read = |p: &str| std::fs::read_to_string(p).unwrap_or_default();
         let cpuinfo = read("/proc/cpuinfo");
-        let field = |k: &str| {
-            cpuinfo.lines().rev().find_map(|l| l.split_once(':').filter(|x| x.0.trim() == k).map(|x| x.1.trim().to_string()))
-        };
+        let field = |k: &str| cpuinfo.lines().rev().find_map(|l| l.split_once(':').filter(|x| x.0.trim() == k).map(|x| x.1.trim().to_string()));
         let mem = read("/proc/meminfo");
         let kb: u64 = mem.lines().find(|l| l.starts_with("MemTotal")).and_then(|l| l.split_whitespace().nth(1)?.parse().ok()).unwrap_or(0);
         let gpu = read("/sys/class/kgsl/kgsl-3d0/gpu_model").trim().to_string();
@@ -48,6 +46,8 @@ impl Device {
         if let Some(i) = name.to_lowercase().find("adreno") {
             let n: String = name[i + 6..].chars().skip_while(|c| !c.is_ascii_digit()).take_while(|c| c.is_ascii_digit()).collect();
             self.adreno = n.parse().ok().or(self.adreno);
+            // Some phones hide the device node from `stat`; a working Adreno driver proves it exists.
+            self.kgsl |= cfg!(target_os = "android");
         }
     }
     /// The bundled Turnip driver covers Adreno 6xx and 7xx, and early 8xx support.

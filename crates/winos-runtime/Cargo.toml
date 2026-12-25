@@ -12,3 +12,6 @@ winos-core = { path = "../winos-core" }
 winos-xserver = { path = "../winos-xserver" }
 zip = { version = "2", default-features = false, features = ["deflate-flate2", "deflate-miniz"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+[lints]
+workspace = true

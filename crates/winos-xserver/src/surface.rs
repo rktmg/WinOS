@@ -17,7 +17,11 @@ impl Rect {
     pub fn intersect(&self, o: &Rect) -> Rect {
         let (x, y) = (self.x.max(o.x), self.y.max(o.y));
         let (r, b) = ((self.x + self.w).min(o.x + o.w), (self.y + self.h).min(o.y + o.h));
-        Rect::new(x, y, (r - x).max(0), (b - y).max(0))
+        // An empty result has no position, so callers can slice rows with it safely.
+        if r <= x || b <= y {
+            return Rect::default();
+        }
+        Rect::new(x, y, r - x, b - y)
     }
     pub fn union(&self, o: &Rect) -> Rect {
         if self.is_empty() {

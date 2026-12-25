@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- targetSdkVersion 28: newer targets may not execute programs unpacked into private storage,
+     which is how Wine and Box64 run. See docs/ANDROID_SETUP.md. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.winosapp" android:versionCode="1" android:versionName="0.1.0" android:installLocation="internalOnly">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="28" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <!-- Windows programs that use the network, and local controller messages. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Asked for only when the user connects phone storage. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <application android:label="WinOS" android:icon="@mipmap/ic_launcher" android:theme="@style/App" android:allowBackup="false"
+        android:extractNativeLibs="true" android:hardwareAccelerated="true" android:isGame="false">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|navigation|locale|layoutDirection|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service android:name=".SessionService" android:exported="false" android:stopWithTask="false" />
+    </application>
+</manifest>

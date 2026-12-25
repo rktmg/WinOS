@@ -13,6 +13,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 
+[workspace.lints.clippy]
+# Drawing calls name every coordinate; a parameter struct would hide more than it helps.
+too_many_arguments = "allow"
+chunks_exact_to_as_chunks = "allow"
+large_enum_variant = "allow"
+
 [profile.release]
 opt-level = 3
 lto = "thin"

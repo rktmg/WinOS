@@ -368,7 +368,20 @@ impl Default for Pads {
 
 /// Keys that phone keyboards lack.
 pub const EXTRA_KEYS: [(&str, u8); 14] = [
-    ("Esc", 9), ("Tab", 23), ("Ctrl", 37), ("Alt", 64), ("Shift", 50), ("Win", 133), ("Del", 119), ("←", 113), ("↑", 111), ("↓", 116), ("→", 114), ("Home", 110), ("End", 115), ("F4", 70),
+    ("Esc", 9),
+    ("Tab", 23),
+    ("Ctrl", 37),
+    ("Alt", 64),
+    ("Shift", 50),
+    ("Win", 133),
+    ("Del", 119),
+    ("←", 113),
+    ("↑", 111),
+    ("↓", 116),
+    ("→", 114),
+    ("Home", 110),
+    ("End", 115),
+    ("F4", 70),
 ];
 /// Row of extra keys above the soft keyboard. Modifiers stay pressed until tapped again.
 pub fn key_row(ui: &mut Ui, y: f32, sticky: &mut Vec<u8>, out: &mut Vec<Input>) {
@@ -386,7 +399,11 @@ pub fn key_row(ui: &mut Ui, y: f32, sticky: &mut Vec<u8>, out: &mut Vec<Input>) 
         if ui.tap(a) {
             if matches!(k, 37 | 64 | 50 | 133) {
                 out.push(Input::Key(*k, !on));
-                if on { sticky.retain(|s| s != k) } else { sticky.push(*k) }
+                if on {
+                    sticky.retain(|s| s != k)
+                } else {
+                    sticky.push(*k)
+                }
             } else {
                 out.extend([Input::Key(*k, true), Input::Key(*k, false)]);
                 out.extend(sticky.drain(..).map(|s| Input::Key(s, false)));
@@ -437,7 +454,17 @@ mod tests {
         let mut m = mouse(PointerMode::Trackpad);
         let v = run(&mut m, &[(0, Down, 5.0, 5.0, 0.0), (1, Down, 50.0, 5.0, 0.02), (0, Up, 5.0, 5.0, 0.1), (1, Up, 50.0, 5.0, 0.12)]);
         assert_eq!(v, ["Button(3, true)", "Button(3, false)"]);
-        let v = run(&mut m, &[(0, Down, 5.0, 100.0, 1.0), (1, Down, 50.0, 100.0, 1.0), (0, Move, 5.0, 140.0, 1.1), (1, Move, 50.0, 140.0, 1.1), (0, Up, 5.0, 140.0, 1.5), (1, Up, 50.0, 140.0, 1.5)]);
+        let v = run(
+            &mut m,
+            &[
+                (0, Down, 5.0, 100.0, 1.0),
+                (1, Down, 50.0, 100.0, 1.0),
+                (0, Move, 5.0, 140.0, 1.1),
+                (1, Move, 50.0, 140.0, 1.1),
+                (0, Up, 5.0, 140.0, 1.5),
+                (1, Up, 50.0, 140.0, 1.5),
+            ],
+        );
         assert_eq!(v, ["Button(4, true)", "Button(4, false)", "Button(4, true)", "Button(4, false)"]);
     }
     #[test]

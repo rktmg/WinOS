@@ -79,7 +79,11 @@ fn unpack<R: Read>(tar: R, dest: &Path, opt: &Options, cancel: &AtomicBool) -> R
         dest.canonicalize().ctx("Could not open the destination")?
     };
     let bad = |e: io::Error| {
-        if cancel.load(Ordering::Relaxed) { Error::Cancelled } else { Error::Io("The archive is damaged".into(), e) }
+        if cancel.load(Ordering::Relaxed) {
+            Error::Cancelled
+        } else {
+            Error::Io("The archive is damaged".into(), e)
+        }
     };
     for e in ar.entries().map_err(bad)? {
         let mut e = e.map_err(bad)?;

@@ -14,16 +14,30 @@ const D3D: [&str; 9] = ["d3d8.dll", "d3d9.dll", "d3d10.dll", "d3d10_1.dll", "d3d
 const OVERRIDES: &str = "Software\\Wine\\DllOverrides";
 /// Fonts that Windows programs expect, with freely licensed look-alikes shipped by WinOS.
 const FONTS: [(&str, &str); 6] = [
-    ("Arial", "Liberation Sans"), ("Times New Roman", "Liberation Serif"), ("Courier New", "Liberation Mono"),
-    ("Segoe UI", "Liberation Sans"), ("MS Shell Dlg 2", "Tahoma"), ("Helvetica", "Liberation Sans"),
+    ("Arial", "Liberation Sans"),
+    ("Times New Roman", "Liberation Serif"),
+    ("Courier New", "Liberation Mono"),
+    ("Segoe UI", "Liberation Sans"),
+    ("MS Shell Dlg 2", "Tahoma"),
+    ("Helvetica", "Liberation Sans"),
 ];
 
 /// System colours that go with the light theme.
 const COLORS: [(&str, &str); 14] = [
-    ("ActiveTitle", "245 245 245"), ("GradientActiveTitle", "245 245 245"), ("TitleText", "0 0 0"), ("InactiveTitle", "255 255 255"),
-    ("GradientInactiveTitle", "255 255 255"), ("InactiveTitleText", "132 132 132"), ("ButtonFace", "245 245 245"), ("Menu", "245 245 245"),
-    ("MenuBar", "245 245 245"), ("Hilight", "0 95 184"), ("MenuHilight", "0 95 184"), ("ActiveBorder", "245 245 245"),
-    ("InactiveBorder", "255 255 255"), ("AppWorkSpace", "171 171 171"),
+    ("ActiveTitle", "245 245 245"),
+    ("GradientActiveTitle", "245 245 245"),
+    ("TitleText", "0 0 0"),
+    ("InactiveTitle", "255 255 255"),
+    ("GradientInactiveTitle", "255 255 255"),
+    ("InactiveTitleText", "132 132 132"),
+    ("ButtonFace", "245 245 245"),
+    ("Menu", "245 245 245"),
+    ("MenuBar", "245 245 245"),
+    ("Hilight", "0 95 184"),
+    ("MenuHilight", "0 95 184"),
+    ("ActiveBorder", "245 245 245"),
+    ("InactiveBorder", "255 255 255"),
+    ("AppWorkSpace", "171 171 171"),
 ];
 
 pub fn create(p: &Paths, a: &Assets, id: &str) -> Result<()> {

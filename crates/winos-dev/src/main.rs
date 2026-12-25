@@ -80,8 +80,17 @@ fn steps(s: &Session, list: &[String]) -> Res<()> {
             "windows" => s.x.windows().iter().for_each(|w| println!("  window {:?} class={} {:?} focused={}", w.title, w.class, w.rect, w.focused)),
             "clip" => s.x.input(Input::Clipboard(v.into())),
             "clipget" => println!("  clipboard from guest: {:?}", s.x.take_clipboard()),
+            // `pad:BUTTONS,LX,LY` moves a virtual controller.
+            "pad" => {
+                let v: Vec<f32> = v.split(',').map(str::parse).collect::<Result<_, _>>()?;
+                let p = s.pads.as_ref().ok_or("no controller service")?;
+                p.connect(0, Some("Test pad".into()));
+                p.update(0, winos_runtime::gamepad::Pad { buttons: v[0] as u16, axes: [v[1], v[2], 0.0, 0.0], ..Default::default() });
+            }
             "procs" => s.processes().iter().for_each(|p| println!("  process {} {} {} KB", p.pid, p.name, p.memory_kb)),
-            "audio" => println!("  audio streams={} bytes={}", s.audio.streams.load(std::sync::atomic::Ordering::Relaxed), s.audio.bytes.load(std::sync::atomic::Ordering::Relaxed)),
+            "audio" => {
+                println!("  audio streams={} bytes={}", s.audio.streams.load(std::sync::atomic::Ordering::Relaxed), s.audio.bytes.load(std::sync::atomic::Ordering::Relaxed))
+            }
             _ => return Err(format!("unknown step {st}").into()),
         }
     }
@@ -168,9 +177,9 @@ fn ui_run(svc: Arc<Service>, size: &str, list: &[String]) -> Res<()> {
                 let mut rgb = Vec::with_capacity((w * h * 3) as usize);
                 for (i, p) in cv.px.iter().enumerate() {
                     let (x, y) = ((i as i32 % w) as f32 / k, (i as i32 / w) as f32 / k);
-                    let below = pic.as_ref().and_then(|(r, gw, gh, px)| {
-                        r.contains(x, y).then(|| px[(((y - r.y) / r.h * *gh as f32) as i32 * gw + ((x - r.x) / r.w * *gw as f32) as i32) as usize])
-                    });
+                    let below = pic
+                        .as_ref()
+                        .and_then(|(r, gw, gh, px)| r.contains(x, y).then(|| px[(((y - r.y) / r.h * *gh as f32) as i32 * gw + ((x - r.x) / r.w * *gw as f32) as i32) as usize]));
                     let b = below.unwrap_or(0);
                     let inv = 255 - p[3] as u32;
                     for (c, s) in [(p[0], 16), (p[1], 8), (p[2], 0)] {
@@ -194,9 +203,35 @@ fn main() -> Res<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let files = std::env::var("WINOS_FILES").unwrap_or("/data/data/com.winosapp/files".into());
     let assets = std::env::var("WINOS_ASSETS").unwrap_or("resources".into());
-    let svc = Service::new(PathBuf::from(files), Assets::dir(assets), Arc::new(NullOutput), Device::detect());
+    // An APK works as an asset source too, which tests the exact file a phone installs.
+    let assets = if assets.ends_with(".apk") { Assets::apk(Path::new(&assets))? } else { Assets::dir(assets) };
+    let svc = Service::new(PathBuf::from(files), assets, Arc::new(NullOutput), Device::detect());
     svc.set_host(None, 9 * 3600);
     match args.first().map(String::as_str) {
+        // Only the display server, for programs that run on this computer: `x WIDTHxHEIGHT SECONDS FILE`.
+        Some("x") => {
+            let (w, h) = args[1].split_once('x').ok_or("WxH")?;
+            let x = winos_runtime::xserver::XServer::start(Path::new("/tmp/.X11-unix/X0"), Path::new("/tmp/winos-shm/SM0"), w.parse()?, h.parse()?)?;
+            let end = Instant::now() + Duration::from_secs(args[2].parse()?);
+            let (mut seen, mut frames) = (0, 0);
+            while Instant::now() < end {
+                if let Some((n, _)) = x.with_frame(seen, Duration::from_millis(200), |_| ()) {
+                    (seen, frames) = (n, frames + 1);
+                }
+            }
+            println!("windows {:?}\nframes {frames}", x.windows());
+            let (_, (w, h, rgb)) = x
+                .with_frame(0, Duration::from_secs(1), |f| (f.w as u32, f.h as u32, f.px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect::<Vec<u8>>()))
+                .ok_or("no frame")?;
+            save_png(&args[3], w, h, &rgb)?;
+        }
+        Some("icon") => {
+            let n: i32 = args[2].parse()?;
+            let mut e = png::Encoder::new(std::io::BufWriter::new(std::fs::File::create(&args[3])?), n as u32, n as u32);
+            e.set_color(png::ColorType::Rgba);
+            e.set_depth(png::BitDepth::Eight);
+            e.write_header()?.write_image_data(&winos_ui::brand_image(&args[1], n))?;
+        }
         Some("ui") => return ui_run(svc, &args[1], &args[2..]),
         Some("setup") => {
             let t = Instant::now();
@@ -238,7 +273,7 @@ fn main() -> Res<()> {
                 println!("installed programs: {l:?}");
             }
         }
-        _ => println!("usage: winos-dev setup | run FILE [steps] | tool 'notepad' [steps]"),
+        _ => println!("usage: winos-dev setup | ui SIZE [steps] | icon KIND SIZE FILE | run FILE [steps] | tool 'notepad' [steps]"),
     }
     Ok(())
 }

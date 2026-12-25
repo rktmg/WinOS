@@ -84,7 +84,11 @@ impl RegFile {
         Some((i + 1, end))
     }
     fn value_prefix(name: &str) -> String {
-        if name.is_empty() { "@=".into() } else { format!("\"{}\"=", escape(name)) }
+        if name.is_empty() {
+            "@=".into()
+        } else {
+            format!("\"{}\"=", escape(name))
+        }
     }
     fn find(&self, key: &str, name: &str) -> Option<usize> {
         let (a, b) = self.section(key)?;

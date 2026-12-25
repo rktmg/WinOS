@@ -20,7 +20,11 @@ fn create_fd(size: usize) -> io::Result<OwnedFd> {
     // SAFETY: the name is a NUL-terminated literal; the call returns an owned descriptor or a negative value.
     let fd = unsafe { ASharedMemory_create(c"winos-shm".as_ptr(), size) };
     // SAFETY: `fd` was just created and is owned by nobody else.
-    if fd < 0 { Err(io::Error::last_os_error()) } else { Ok(unsafe { OwnedFd::from_raw_fd(fd) }) }
+    if fd < 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(unsafe { OwnedFd::from_raw_fd(fd) })
+    }
 }
 
 #[cfg(not(target_os = "android"))]
@@ -61,10 +65,7 @@ impl Mapping {
             let map_len = len + skip;
             // A guest can pass a descriptor shorter than it claims; touching the hole would raise SIGBUS.
             let mut st: libc::stat = std::mem::zeroed();
-            if libc::fstat(fd.as_raw_fd(), &mut st) == 0
-                && (st.st_mode & libc::S_IFMT) == libc::S_IFREG
-                && (st.st_size as usize) < offset + len
-            {
+            if libc::fstat(fd.as_raw_fd(), &mut st) == 0 && (st.st_mode & libc::S_IFMT) == libc::S_IFREG && (st.st_size as usize) < offset + len {
                 return Err(io::ErrorKind::UnexpectedEof.into());
             }
             let prot = libc::PROT_READ | if writable { libc::PROT_WRITE } else { 0 };

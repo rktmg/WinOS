@@ -312,7 +312,11 @@ pub fn run_tool(p: &Paths, env_id: &str, argv: &[&str], timeout: Duration) -> Re
     process::finish(&p.rootfs(), Duration::from_secs(6));
     drop(x);
     let text = std::fs::read_to_string(out).unwrap_or_default();
-    if ok { Ok(text) } else { winos_core::invalid(format!("The Windows tool failed. {}", text.lines().last().unwrap_or(""))) }
+    if ok {
+        Ok(text)
+    } else {
+        winos_core::invalid(format!("The Windows tool failed. {}", text.lines().last().unwrap_or("")))
+    }
 }
 
 #[cfg(test)]

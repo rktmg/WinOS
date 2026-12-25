@@ -7,4 +7,9 @@ description = "Software X11 server that shows Wine windows inside WinOS"
 
 [dependencies]
 libc.workspace = true
-thiserror.workspace = true
+
+[dev-dependencies]
+x11rb = { version = "0.13", features = ["shm", "present", "dri3", "xinput"] }
+
+[lints]
+workspace = true
