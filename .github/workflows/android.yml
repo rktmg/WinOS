@@ -15,6 +15,4 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/checkout@v6
         with: { ref: ui-redesign, path: winos, persist-credentials: false }
-      - uses: actions/download-artifact@v7
-        with: { name: windows-test-input, path: in/out, run-id: 51790760986, github-token: "${{ github.token }}" }
-      - run: bash run.sh artifact
+      - run: bash run.sh release
