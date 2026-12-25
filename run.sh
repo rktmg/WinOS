@@ -33,6 +33,5 @@ echo "### SETUP"; tap 316 808 0
 for i in $(seq 60); do s "test -f $F/rootfs/.winos-version && test -f $F/envs/main/prefix/system.reg" && break; sleep 1; done; echo "setup finished after ~$i s"; sleep 4; shot setup
 s "ls -la $F $F/rootfs/usr/local/bin; cat $F/winos.json | head -c 1500"
 for f in test64.exe test32.exe; do sudo docker cp $f droid:/data/local/tmp/$f; s "mkdir -p /sdcard/Download; cp /data/local/tmp/$f /sdcard/Download/$f"; done; s "cp $F/rootfs/opt/wine/lib/wine/x86_64-windows/notepad.exe /sdcard/Download/notepad.exe; chmod 666 /sdcard/Download/*.exe; ls -l /sdcard/Download"
-echo "### ADD"; tap 540 2120; mark; tap 540 668 4; tap 76 132 2; tap 272 604 4; shot downloads
-s 'input keyevent 4'; sleep 1; s 'input keyevent 4'; sleep 2
-echo "### RUNTIME"; tap 970 2120 2; tap 321 1008 3; shot runtime; s 'input swipe 540 1700 540 700 600'; sleep 2; shot runtime2
+report() { shot $1; echo "--- ps"; ps_; echo "--- box64 status"; s 'for p in $(pgrep -f box64); do echo "$p $(tr "\0" " " </proc/$p/cmdline | cut -c1-120)"; grep -E "State|SigBlk|SigIgn|Seccomp:" /proc/$p/status | tr "\n" " "; echo; done'; echo "--- last-run.log"; s "tail -c 3000 $F/logs/last-run.log; tail -c 800 $F/logs/crash.log"; echo "--- activity"; s "grep -A60 activity $F/winos.json"; logs; }
+echo "### NOTEPAD"; tap 970 2120 2; tap 321 1008 3; s 'input swipe 540 1700 540 700 600'; sleep 2; mark; tap 748 1069 2; shot starting; sleep 6; report notepad8s; sleep 20; report notepad28s
