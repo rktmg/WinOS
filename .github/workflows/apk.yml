@@ -1,0 +1,27 @@
+# Takes the APK out of the ZIP from an earlier run and offers it as a separate download.
+# Nothing is built here. Both checksums must match, or nothing is uploaded.
+name: APK only
+on:
+  push:
+    branches: [apk-artifact]
+permissions:
+  actions: read
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults: { run: { shell: bash } }
+    steps:
+      - name: Download the artifact of run 51729284491
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51729284491/artifacts" --jq '.artifacts[] | select(.name == "WinOS-0.1.0.zip") | .id')"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > WinOS-0.1.0.zip
+          echo "6006dcd294bd5bf99e4f7a80a108857ce3e8794bfb2471baf831965397e8d47f  WinOS-0.1.0.zip" | sha256sum -c
+      - name: Take out the APK and check it
+        run: |
+          unzip -j WinOS-0.1.0.zip WinOS-0.1.0/WinOS-0.1.0-arm64.apk
+          echo "8b65971ae0b48bf22c32f167574ac6f780131340a550e3610109ffb963a96323  WinOS-0.1.0-arm64.apk" | sha256sum -c
+          echo "::notice title=APK::$(sha256sum WinOS-0.1.0-arm64.apk) $(stat -c %s WinOS-0.1.0-arm64.apk) bytes"
+      - uses: actions/upload-artifact@v7
+        with: { path: WinOS-0.1.0-arm64.apk, archive: false, if-no-files-found: error }
