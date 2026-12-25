@@ -20,6 +20,9 @@ An Android app that installs and runs Windows programs with Wine and Box64. The 
 | `crates/winos-android` | JNI, surfaces, AAudio, render loop |
 | `crates/winos-dev` | Runs all of the above on a Linux computer |
 | `android/` | Manifest, resources and the Java bridge |
+| `resources/runtime` | Bundled Wine, Box64 and drivers with checksums |
+| `third_party/` | License texts and LGPL sources |
+| `release/` | Release notes and checksum. The APK itself is on the Releases page |
 | `docs/` | Audit, architecture, licenses, building, testing |
 
 Start with [docs/BUILDING.md](docs/BUILDING.md).

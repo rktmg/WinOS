@@ -14,7 +14,7 @@
 | ALSA plug-in, DMZ cursors | from Winlator | `extras.tzst` |
 | Liberation fonts | 2.x | Ubuntu `fonts-liberation` |
 
-`scripts/collect-runtime.sh` gathers them from a Winlator checkout. They are not in the Git repository.
+The files are in `resources/runtime` with checksums in `SHA256SUMS`. `scripts/collect-runtime.sh` recreates them, byte for byte, from Winlator commit `21fb449`.
 
 ## Rust crates used in the app
 

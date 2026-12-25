@@ -17,7 +17,7 @@ apk = sys.argv[1]
 files = content(apk)
 badging = run("aapt", "dump", "badging", apk)
 def field(k):
-    m = re.search(rf"{k}:?='?([^' \n]+)", badging)
+    m = re.search(rf"{k}[:=]'?([^' \n]+)", badging)
     return m and m.group(1)
 with zipfile.ZipFile(apk) as z:
     lib = z.read("lib/arm64-v8a/libwinos.so")

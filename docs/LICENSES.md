@@ -20,14 +20,15 @@ This is a working summary, not legal advice.
 | Fluent UI System Icons | MIT | https://github.com/microsoft/fluentui-system-icons |
 | Rust crates | MIT, Apache-2.0, zlib or BSD | crates.io |
 
+The license texts are in `third_party/licenses` and are packed into the APK under `assets/licenses`. The published source of the glibc changes and the ALSA plug-in is in `third_party/winlator`.
+
 ## Changes to third-party files
 
 While unpacking, WinOS replaces the text `com.winlator` with `com.winosapp` inside runtime files. Nothing else is modified.
 
 ## Before you publish WinOS
 
-1. **Provide source.** LGPL and GPL components require offering the exact corresponding source with the binaries. The Winlator repository contains the glibc and ALSA changes, but the changes in its Wine build and its build scripts were not found there. Ask the Winlator author for them or build these components yourself.
+1. **Provide source.** LGPL and GPL components require offering the exact corresponding source with the binaries. `third_party/winlator` holds the glibc and ALSA changes, but the changes in its Wine build and its build scripts were not found there. Ask the Winlator author for them or build these components yourself.
 2. **Review the codecs.** libmpeg2 is GPL and FDK AAC has its own terms. Removing `libgstmpeg2dec.so`, `libmpeg2*` and `libfdk_aac.so` avoids both questions at the cost of some video formats.
-3. **Add full license texts** to the package. This file only lists them.
-4. **Check the name.** "WinOS" is close to Microsoft's trademark. Clear it with a lawyer before a public release.
-5. **Do not add** Microsoft fonts or DLLs from Winlator's `rootfs_patches.tzst` and `wincomponents/`.
+3. **Check the name.** "WinOS" is close to Microsoft's trademark. Clear it with a lawyer before a public release.
+4. **Do not add** Microsoft fonts or DLLs from Winlator's `rootfs_patches.tzst` and `wincomponents/`.

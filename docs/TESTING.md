@@ -9,6 +9,7 @@
 | `cargo clippy --workspace --all-targets` | no warnings |
 | Imports of `libwinos.so` against Android 8 | 136 checked, none missing |
 | Runtime install from the signed APK | passed |
+| Second build from a fresh clone in another folder | every file in the APK identical |
 
 ## Windows programs
 

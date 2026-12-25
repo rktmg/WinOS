@@ -7,14 +7,41 @@ sudo apt install clang lld llvm aapt apksigner zipalign dalvik-exchange libandro
      openjdk-21-jdk zstd fonts-liberation python3
 rustup component add rust-src
 
-git clone --recurse-submodules https://github.com/brunodev85/winlator ../winlator
-scripts/collect-runtime.sh ../winlator
+git clone https://github.com/rktmg/WinOS && cd WinOS
 scripts/build-apk.sh            # writes target/apk/WinOS.apk
+```
+
+The same through Gradle: `./gradlew assembleRelease`, `./gradlew check`, `./gradlew release`. Gradle only starts the scripts. There is no Android Gradle plug-in, so Android Studio's own Run button does not work.
+
+## Signing
+
+- Without a key, the script creates `android/winos-dev.keystore`. Git ignores it. **Keep a private copy**: Android installs an update only when it is signed with the same key.
+- To use your own key: `WINOS_KEYSTORE=/path/key.keystore WINOS_KEYPASS=... scripts/build-apk.sh`. The alias must be `winos`.
+
+## Reproducing a release
+
+Use the Rust version in `toolchain/rust-version.txt`, then compare:
+
+```bash
+scripts/build-apk.sh
+python3 scripts/verify-apk.py release-download.apk target/apk/WinOS.apk
+```
+
+Every file in the APK must match. Only the signature differs, because the private key is not in the repository. For the same reason the SHA-256 of the whole file matches only for the owner of the key.
+
+## Runtime files
+
+`resources/runtime` contains the bundled Wine, Box64 and drivers. To recreate them from upstream:
+
+```bash
+git clone https://github.com/brunodev85/winlator ../winlator
+git -C ../winlator checkout 21fb449e9792825dfbaa220c307c0da7f18d074d
+git -C ../winlator submodule update --init
+scripts/collect-runtime.sh ../winlator
 ```
 
 - `toolchain/make-sysroot.sh` creates empty stand-ins for Android's system libraries, so the linker can record them. Set `BIONIC_MAPS` to a folder with `libc.map.txt`, `libm.map.txt` and `libdl.map.txt` from AOSP to verify that every imported function exists on Android 8.
 - The Rust standard library is built from source with `-Zbuild-std`. The script sets `RUSTC_BOOTSTRAP=1` for this.
-- The first build creates `android/winos-dev.keystore`. **Keep this file**: updates install only when signed with the same key. For a release, use your own key through `WINOS_KEYSTORE` and `WINOS_KEYPASS`.
 
 ## Running without a phone
 
