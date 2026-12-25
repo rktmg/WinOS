@@ -12,9 +12,6 @@ cargo build --release -p winos-android --target aarch64-linux-android -Zbuild-st
 lib=target/aarch64-linux-android/release/libwinos.so
 [ -z "${BIONIC_MAPS:-}" ] || python3 scripts/check-symbols.py "$lib" 26 "$BIONIC_MAPS"
 rm -rf "$out"; mkdir -p "$out"/{gen,classes,res,pkg/lib/arm64-v8a,pkg/assets/runtime}
-env -u RUSTC_BOOTSTRAP cargo build --release -q -p winos-dev
-d="$root/android/res/drawable-nodpi"; mkdir -p "$d"
-for k in "background 432" "foreground 432" "status 96" "shortcut 192"; do set -- $k; target/release/winos-dev icon "$1" "$2" "$d/ic_$1.png"; done
 aapt2 compile --dir android/res -o "$out/res.zip"
 aapt2 link -I "$jar" --manifest android/AndroidManifest.xml --java "$out/gen" --min-sdk-version 26 --target-sdk-version 28 -o "$out/base.apk" "$out/res.zip"
 javac -nowarn -source 8 -target 8 -bootclasspath "$jar" -d "$out/classes" $(find android/java "$out/gen" -name '*.java') 2>&1 | grep -vE 'Picked up|warning: \[options\]|^[0-9]+ warnings?$|^Note:' || true

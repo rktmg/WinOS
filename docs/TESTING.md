@@ -10,10 +10,11 @@
 | Imports of `libwinos.so` against Android 8 | 136 checked, none missing |
 | Runtime install from the signed APK | passed |
 | Second build from a fresh clone in another folder | every file in the APK identical |
+| Build on GitHub Actions | see the latest run, which compares it with the released APK |
 
 ## Windows programs
 
-Environment for all rows: x86_64 Linux, QEMU 8.2 user mode as ARMv8 processor, no GPU. **No phone was available**, so no Android version, SoC or GPU is listed.
+Environment for the table: x86_64 Linux, QEMU 8.2 user mode as ARMv8 processor, no GPU. `scripts/test-runtime.sh` repeats the rows without Direct3D, and GitHub Actions runs it on a real ARM64 Linux server (passed on 25 December 2026). That is not Android and not a phone. **No phone was available**, so no Android version, SoC or GPU is listed.
 
 | Program | Type | Runtime | Result |
 |---|---|---|---|
