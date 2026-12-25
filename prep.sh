@@ -13,3 +13,12 @@ i = Image.open('$2').convert('RGB'); i.thumbnail((620, 620)); b = io.BytesIO(); 
 R=$F/rootfs
 wine_() { # extra env as VAR=val ... -- args ; plain wine inside a running display is not needed for tools
   :; }
+# conf 'json for settings.run changes'
+conf() { python3 - "$1" <<'P'
+import json,sys
+f='/data/data/com.winosapp/files/winos.json'; s=json.load(open(f)); r=s['settings']['run']; r['env']={}; r['cpu']='balanced'; r['directx']='auto'
+for k,v in json.loads(sys.argv[1]).items(): r[k]=v
+json.dump(s,open(f,'w'))
+P
+}
+go() { echo "### $1"; conf "$2"; timeout 200 $D run "$E" wait:${3:-12000} windows shot:/tmp/r.png > /tmp/o 2>&1; grep -E 'window |reason|^ended|^phase' /tmp/o; [ -n "${4:-}" ] || grep -E 'fault|Unhandled' $F/logs/last-run.log; shot r /tmp/r.png; rm -f /tmp/r.png; }
