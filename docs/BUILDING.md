@@ -27,7 +27,7 @@ scripts/build-apk.sh
 python3 scripts/verify-apk.py release-download.apk target/apk/WinOS.apk
 ```
 
-Every file in the APK must match. GitHub Actions makes this comparison on another computer. The icons are committed files: run `scripts/make-icons.sh` only after changing their design. Only the signature differs, because the private key is not in the repository. For the same reason the SHA-256 of the whole file matches only for the owner of the key.
+Every file in the APK must match. For the icons, the script compares the images, because their compression depends on the installed zlib version. GitHub Actions makes this comparison on another computer. The icons are committed files: run `scripts/make-icons.sh` only after changing their design. Only the signature differs, because the private key is not in the repository. For the same reason the SHA-256 of the whole file matches only for the owner of the key.
 
 ## Runtime files
 

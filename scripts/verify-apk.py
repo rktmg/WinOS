@@ -1,16 +1,32 @@
 #!/usr/bin/env python3
 """Checks an APK, and optionally that a second one was built from the same source.
-usage: verify-apk.py WinOS.apk [other.apk]   (signatures are ignored in the comparison)"""
-import hashlib, re, struct, subprocess, sys, zipfile
+usage: verify-apk.py WinOS.apk [other.apk]
+The comparison ignores signatures. For PNG files it compares the unpacked image, because aapt2
+compresses them with the zlib of the computer, and zlib versions give different bytes."""
+import hashlib, re, struct, subprocess, sys, zipfile, zlib
 
 def run(*a):
     return subprocess.run(a, capture_output=True, text=True).stdout
+
+def image(b):
+    """A PNG with its pixel data unpacked. All other chunks stay as they are."""
+    out, idat, p = [], b"", 8
+    while p < len(b):
+        n, kind = struct.unpack_from(">I4s", b, p)
+        if kind == b"IDAT": idat += b[p + 8:p + 8 + n]
+        else: out.append(b[p:p + 12 + n])
+        p += 12 + n
+    return b"".join(out) + zlib.decompress(idat)
+
+def digest(name, b):
+    b = image(b) if name.endswith(".png") else b
+    return hashlib.sha256(b).hexdigest(), len(b)
 
 def content(path):
     with zipfile.ZipFile(path) as z:
         bad = z.testzip()
         assert bad is None, f"damaged entry {bad}"
-        return {i.filename: (hashlib.sha256(z.read(i)).hexdigest(), i.file_size) for i in z.infolist()
+        return {i.filename: digest(i.filename, z.read(i)) for i in z.infolist()
                 if not re.match(r"META-INF/(MANIFEST\.MF|.*\.(SF|RSA|DSA|EC))$", i.filename)}
 
 apk = sys.argv[1]
