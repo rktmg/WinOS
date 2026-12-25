@@ -1,10 +1,10 @@
 # Testing
 
-## Results for 0.1.0
+## Results for 0.1.1
 
 | Check | Result |
 |---|---|
-| `cargo test --workspace` | 59 passed |
+| `cargo test --workspace` | 63 passed |
 | Random requests to the X server | 60 seeds, no crash (two bugs found and fixed) |
 | `cargo clippy --workspace --all-targets` | no warnings |
 | Imports of `libwinos.so` against Android 8 | 136 checked, none missing |

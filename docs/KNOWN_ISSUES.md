@@ -1,6 +1,6 @@
 # Known issues
 
-1. **Never run on a phone.** The Android layer compiles, links and is signed, but surfaces, AAudio, the file picker, the keyboard and the background service have not been exercised.
+1. **Windows programs are not confirmed on a phone.** On a Xiaomi 2404ARN45A (Mali-G52, Android 16) the app opens and Diagnostics works. Programs run in Android 15 in a container, which has no SELinux, sound hardware or vendor battery rules.
 2. **3D only on Adreno.** Mali, PowerVR and Xclipse phones have no 3D path.
 3. **No OpenGL.** The display server has no GLX.
 4. **3D frames are copied by the CPU.** Large screen sizes will cost speed. Winlator uses GPU buffers here.
