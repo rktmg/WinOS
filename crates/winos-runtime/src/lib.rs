@@ -1,5 +1,6 @@
 //! Runtime management: everything between the interface and the Windows processes.
 pub mod audio;
+pub mod diagnose;
 pub mod environment;
 pub mod gamepad;
 pub mod install;

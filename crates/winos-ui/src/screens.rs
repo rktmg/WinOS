@@ -103,12 +103,22 @@ impl App {
         let missing = self.svc_missing();
         let st = snap.storage;
         let turnip = snap.device.turnip();
+        let check = self.snap.state.start_check.clone();
         let cards = [
             (
                 "runtime",
                 "Windows support",
-                if missing == 0 { "Ready".to_string() } else { format!("{missing} files missing") },
-                if missing == 0 { t.ok } else { t.bad },
+                match &check {
+                    _ if missing > 0 => format!("{missing} files missing"),
+                    Some(c) if c.ok => "Ready".to_string(),
+                    Some(_) => "Installed, but programs do not start".into(),
+                    None => "Installed, not tested yet".into(),
+                },
+                match &check {
+                    _ if missing > 0 => t.bad,
+                    Some(c) => [t.bad, t.ok][c.ok as usize],
+                    None => t.warn,
+                },
                 Page::Runtime,
             ),
             ("speed", "3D graphics", if turnip { "Vulkan available".into() } else { "Not available on this device".into() }, if turnip { t.ok } else { t.warn }, Page::Diagnostics),
@@ -1008,6 +1018,7 @@ impl App {
         let d = self.snap.device.clone();
         y = head(ui, x, y, w, "Diagnostics");
         let miss = if self.snap.ready { self.svc.verify_runtime() } else { vec![] };
+        let check = self.snap.state.start_check.clone();
         let free = self.snap.storage.free;
         let arm = d.arch == "aarch64";
         let gpu = if d.gpu.is_empty() { "Unknown graphics chip".to_string() } else { d.gpu.clone() };
@@ -1015,12 +1026,19 @@ impl App {
         let checks = [
             (if arm { 0 } else { 2 }, "Processor", if arm { format!("64-bit ARM, {} cores", d.cores) } else { format!("{} is not supported on phones", d.arch) }),
             (
-                if self.snap.ready && miss.is_empty() { 0 } else { 2 },
+                match &check {
+                    _ if !self.snap.ready || !miss.is_empty() => 2,
+                    Some(c) => [2, 0][c.ok as usize],
+                    None => 1,
+                },
                 "Windows support",
                 if !self.snap.ready {
                     "Not set up yet".into()
                 } else if miss.is_empty() {
-                    "Installed and complete".into()
+                    match &check {
+                        Some(c) => c.text.clone(),
+                        None => "Files are complete. No program was started yet".into(),
+                    }
                 } else {
                     format!("Missing: {}", miss.join(", "))
                 },
@@ -1061,8 +1079,16 @@ impl App {
             let (_, h) = ui.row(x, y, w, "info", &d.model, &format!("Android {}", d.android), 0.0);
             y += h;
         }
+        let (label, icon) = if self.snap.ready { ("Test Windows support", "play") } else { ("Set up now", "download") };
+        if arm || cfg!(not(target_os = "android")) {
+            if ui.button(r(x, y + 4.0, w.min(260.0), 40.0), icon, label, Kind::Primary) {
+                let r = if self.snap.ready { self.svc.test_start() } else { self.svc.install_runtime() };
+                self.check(ui, r);
+            }
+            y += 50.0;
+        }
         let bw = ui.button_width("share", "Share report");
-        if ui.button(r(x, y + 4.0, bw, 40.0), "share", "Share report", Kind::Primary) {
+        if ui.button(r(x, y + 4.0, bw, 40.0), "share", "Share report", Kind::Secondary) {
             self.cmds.push(HostCmd::ShareText(self.svc.report()));
         }
         if ui.button(r(x + bw + 10.0, y + 4.0, 104.0, 40.0), "copy", "Copy", Kind::Secondary) {

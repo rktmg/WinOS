@@ -290,10 +290,71 @@ impl Service {
             me.update(|s| {
                 // System files are fresh, so Direct3D files are installed again at the next start.
                 s.envs.iter_mut().for_each(|e| e.directx_installed.clear());
-                s.log(now(), true, "Windows support is ready");
+                s.start_check = None;
+                s.log(now(), true, "Windows files are installed");
             });
+            // Files alone prove nothing: open a real program before reporting success.
+            me.check_start(cancel, pr)?;
             Ok(Outcome::None)
         })
+    }
+    /// Opens Wine's Notepad again and records whether its window appeared.
+    pub fn test_start(self: &Arc<Self>) -> Result<()> {
+        if !self.snapshot().ready {
+            return invalid("Windows support is not set up yet");
+        }
+        self.job("Testing Windows support", |me, cancel, pr| me.check_start(cancel, pr).map(|_| Outcome::None))
+    }
+    fn check_start(&self, cancel: &AtomicBool, pr: install::Progress) -> Result<()> {
+        const LIMIT: u64 = 240;
+        pr(0.94, "Starting a test program");
+        install::select_box64(&self.paths, &self.assets, &self.snapshot().state.settings.box64)?;
+        environment::create(&self.paths, &self.assets, DEFAULT_ENV)?;
+        environment::link_drives(&self.paths, DEFAULT_ENV, None)?;
+        let l = Launch {
+            title: "Start test".into(),
+            app_id: None,
+            env_id: DEFAULT_ENV.into(),
+            argv: vec!["notepad".into()],
+            dir: None,
+            config: RunConfig { audio: false, ..RunConfig::default() },
+            directx: DirectX::Gdi,
+            logging: false,
+            utc_offset: 0,
+        };
+        let s = Session::start(&self.paths, l, Arc::new(crate::audio::NullOutput), Arc::new(|| {}), Box::new(|_| {}))?;
+        let window = || s.x.windows().iter().any(|w| w.class.eq_ignore_ascii_case("notepad.exe"));
+        while !window() && s.phase() != Phase::Ended && s.started.elapsed().as_secs() < LIMIT && !cancel.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let (ok, secs) = (window(), s.started.elapsed().as_secs());
+        let ended = s.phase() == Phase::Ended;
+        s.close();
+        while s.phase() != Phase::Ended && s.started.elapsed().as_secs() < LIMIT + 30 {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        if cancel.load(Ordering::Relaxed) && !ok {
+            return Err(Error::Cancelled);
+        }
+        let text = if ok {
+            format!("A Windows program started in {secs} s")
+        } else if ended {
+            failure(&s, &pe::PeInfo::default(), false)
+        } else {
+            format!("The test program showed no window within {LIMIT} s")
+        };
+        let a = Activity { time: now(), text: text.clone(), ok };
+        self.update(|st| {
+            st.start_check = Some(a);
+            if ok {
+                st.log(now(), true, text.clone());
+            }
+        });
+        if ok {
+            Ok(())
+        } else {
+            invalid(format!("The files are installed, but Windows programs do not start. {text}\n\nShare the report from Diagnostics"))
+        }
     }
     pub fn verify_runtime(&self) -> Vec<String> {
         install::verify(&self.paths)
@@ -580,8 +641,13 @@ impl Service {
         let new = environment::new_programs(&self.paths, env_id, &before);
         s.installed.store(!new.is_empty(), Ordering::Relaxed);
         let ok = s.ok();
+        let reason = (!ok).then(|| {
+            let host = s.launch.argv.first().and_then(|p| environment::host_path(&self.paths, env_id, p));
+            failure(s, &host.and_then(|h| pe::inspect(&h).ok()).unwrap_or_default(), s.launch.directx != DirectX::Gdi)
+        });
+        *s.failure.lock().unwrap() = reason.clone();
         self.update(|st| {
-            let msg = (!ok).then(|| format!("{title} closed before showing a window (code {})", s.exit_code().unwrap_or(-1)));
+            let msg = reason.as_ref().map(|r| format!("{title} did not start. {r}"));
             if let Some(a) = s.launch.app_id.as_deref().and_then(|i| st.app_mut(i)) {
                 a.last_error = msg.clone();
             }
@@ -752,6 +818,10 @@ impl Service {
             if s.ready { "installed" } else { "not installed" }, install::WINE_VERSION, s.state.settings.box64,
             if s.ready { self.verify_runtime() } else { vec![] }, s.state.envs.len(), s.state.apps.len(),
         );
+        o += &match &s.state.start_check {
+            Some(c) => format!("Start test: [{}] {} {}\n", c.time, if c.ok { "ok" } else { "FAIL" }, c.text),
+            None => "Start test: not run\n".into(),
+        };
         for a in s.state.activity.iter().take(15) {
             o += &format!("[{}] {} {}\n", a.time, if a.ok { "ok  " } else { "FAIL" }, a.text);
         }
@@ -764,6 +834,13 @@ impl Service {
         }
         o
     }
+}
+
+/// One or two sentences on why a session ended without a window.
+fn failure(s: &Session, p: &pe::PeInfo, three_d: bool) -> String {
+    let log = s.log_tail();
+    let f = crate::diagnose::Facts { log: &log, code: s.exit_code(), signal: s.exit_signal(), imports: &p.imports, dotnet: p.dotnet, three_d };
+    crate::diagnose::explain(&f).unwrap_or_else(|| format!("It closed before showing a window, and Wine gave no reason (code {}).", s.exit_code().unwrap_or(-1)))
 }
 
 /// Unpacks a ZIP below `dir` and returns its programs, most likely main program first.

@@ -80,7 +80,8 @@ pub fn guest_command(p: &Paths, env_id: &str, program: &str, c: &RunConfig, dire
     cmd.env("LC_ALL", "en_US.UTF-8").env("TZ", format!("<{}{h:02}{m:02}>{}{h}:{m:02}", sign.0, sign.1));
     cmd.env("LD_LIBRARY_PATH", r("usr/lib")).env("BOX64_LD_LIBRARY_PATH", r("lib/x86_64-linux-gnu"));
     cmd.env("ANDROID_SYSVSHM_SERVER", p.shm_socket()).env("WINEPREFIX", p.prefix(env_id));
-    cmd.env("WINEDEBUG", if logging { "fixme-all" } else { "-all" }).env("WINEESYNC", if c.esync { "1" } else { "0" });
+    // Errors are always recorded: with "-all" a program that cannot start leaves no reason behind.
+    cmd.env("WINEDEBUG", "fixme-all").env("WINEESYNC", if c.esync { "1" } else { "0" });
     if c.audio {
         cmd.env("ANDROID_ALSA_SERVER", p.audio_socket()).env("ANDROID_ASERVER_USE_SHM", "true");
     }
@@ -120,9 +121,11 @@ pub struct Session {
     /// Set once a window appeared; tells a clean exit from a failed start.
     pub had_window: AtomicBool,
     pub installed: AtomicBool,
+    /// Why it did not start, once that is known.
+    pub failure: Mutex<Option<String>>,
     log: Arc<Mutex<Log>>,
     stop: Arc<AtomicBool>,
-    exit: Mutex<Option<i32>>,
+    exit: Mutex<Option<std::process::ExitStatus>>,
 }
 
 fn pump(mut from: impl Read + Send + 'static, log: Arc<Mutex<Log>>, mut file: Option<std::fs::File>) {
@@ -186,6 +189,7 @@ impl Session {
             started: Instant::now(),
             had_window: AtomicBool::new(false),
             installed: AtomicBool::new(false),
+            failure: Mutex::new(None),
             log,
             stop,
             exit: Mutex::new(None),
@@ -213,7 +217,7 @@ impl Session {
         // wineserver writes the registry shortly after the last program ends.
         process::finish(&self.paths.rootfs(), Duration::from_secs(6));
         self.stop.store(true, Ordering::Relaxed);
-        *self.exit.lock().unwrap() = status.code();
+        *self.exit.lock().unwrap() = Some(status);
         on_end(self);
         self.set_phase(Phase::Ended);
         on_change();
@@ -229,7 +233,11 @@ impl Session {
         self.had_window.load(Ordering::Relaxed) || self.installed.load(Ordering::Relaxed)
     }
     pub fn exit_code(&self) -> Option<i32> {
-        *self.exit.lock().unwrap()
+        self.exit.lock().unwrap().and_then(|s| s.code())
+    }
+    pub fn exit_signal(&self) -> Option<i32> {
+        use std::os::unix::process::ExitStatusExt;
+        self.exit.lock().unwrap().and_then(|s| s.signal())
     }
     pub fn log_tail(&self) -> String {
         let l = self.log.lock().unwrap();
@@ -337,6 +345,7 @@ mod tests {
         let get = |k: &str| cmd.get_envs().find(|e| e.0 == k).and_then(|e| e.1).map(|v| v.to_string_lossy().into_owned());
         assert_eq!(get("TZ").unwrap(), "<+0545>-5:45");
         assert_eq!(get("WINEPREFIX").unwrap(), "/data/data/com.winosapp/files/envs/main/prefix");
+        assert_eq!(get("WINEDEBUG").unwrap(), "fixme-all", "Wine must report why a program fails");
         assert_eq!((get("LD_PRELOAD"), get("FOO")), (None, Some("1".into())));
     }
 }

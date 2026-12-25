@@ -6,3 +6,8 @@ for a in x86_64:64 i686:32; do t=${a%:*}-w64-mingw32; n=${a#*:}
 x86_64-w64-mingw32-g++ -O2 -mwindows d3dtest.cpp -o /tmp/wtest/d3dtest.exe -ld3d9 -ld3d11 -ldxgi -static
 x86_64-w64-mingw32-gcc -O2 -mwindows padtest.c -o /tmp/wtest/padtest.exe -lxinput
 makensis -V2 setup.nsi; wixl -o /tmp/wtest/sample.msi sample.wxs; ls -la /tmp/wtest
+# Programs that must fail, with a reason the user can read.
+printf 'LIBRARY nothere.dll\nEXPORTS\nnothere\n' > "/tmp/wtest/nothere.def"
+x86_64-w64-mingw32-dlltool -d "/tmp/wtest/nothere.def" -l "/tmp/wtest/libnothere.a" -D nothere.dll
+x86_64-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/missingdll.exe" "missingdll.c" "/tmp/wtest/libnothere.a"
+x86_64-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/crash.exe" "crash.c"

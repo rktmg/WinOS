@@ -231,6 +231,8 @@ pub struct State {
     pub apps: Vec<App>,
     pub envs: Vec<Environment>,
     pub activity: Vec<Activity>,
+    /// Result of the last real start of a Windows program after setup.
+    pub start_check: Option<Activity>,
 }
 impl State {
     pub fn app(&self, id: &str) -> Option<&App> {

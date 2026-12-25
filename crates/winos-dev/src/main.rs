@@ -279,6 +279,7 @@ fn main() -> Res<()> {
             svc.install_runtime()?;
             wait_job(&svc)?;
             println!("runtime ready after {:?}, missing: {:?}", t.elapsed(), svc.verify_runtime());
+            println!("start test: {:?}", svc.snapshot().state.start_check.map(|c| (c.ok, c.text)));
         }
         Some("run" | "tool") => {
             let logging = std::env::var_os("WINOS_LOG").is_some();
@@ -307,6 +308,9 @@ fn main() -> Res<()> {
                 std::thread::sleep(Duration::from_millis(50));
             }
             println!("ended, exit {:?}, left over: {:?}", s.exit_code(), s.processes());
+            if let Some(r) = s.failure.lock().unwrap().as_ref() {
+                println!("reason: {r}");
+            }
             if logging || !s.had_window.load(std::sync::atomic::Ordering::Relaxed) {
                 println!("--- log\n{}", s.log_tail());
             }

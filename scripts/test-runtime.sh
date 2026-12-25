@@ -20,11 +20,13 @@ check() { # name, texts that must appear (separated by |), command
 }
 end='ended, exit Some(0), left over: []'
 echo "Processor: $(uname -m), page size $(getconf PAGESIZE)"
-check "runtime installs from the APK" "missing: []" setup
+check "runtime installs from the APK" "missing: []|start test: Some((true, " setup
 check "Notepad opens" "class=notepad.exe" tool notepad wait:1500 windows
 check "64-bit program: typing, click, sound" "click 1 text=[ok]|audio streams=|$end" run "$w/test64.exe" wait:3000 type:ok wait:1000 click:140,180 wait:3000 windows audio
 check "32-bit program: typing, clipboard" "clipboard from guest: Some(\"copy me\")|$end" run "$w/test32.exe" wait:3000 "type:copy me" wait:1500 combo:50,110 wait:1500 combo:37,54 wait:3000 clipget windows
 check "controller through XInput" "result=0 buttons=1010 lx=16383 ly=32766|$end" run "$w/padtest.exe" pad:0,0,0 wait:5000 pad:129,0.5,-1 wait:4000 windows
+check "missing library is named" "reason: nothere.dll is missing" run "$w/missingdll.exe"
+check "crash is reported" "reason: The program crashed" run "$w/crash.exe"
 check "NSIS installer" 'Sample App\\sample.exe' run "$w/SampleSetup.exe" wait:4000 key:36 wait:8000 key:36 wait:4000
 check "MSI installer" 'Sample MSI\\msisample.exe' run "$w/sample.msi"
 check "environments, backup, restore, components" "backup restores as a new environment|component imported|a fake component is refused" selftest "$tmp/box64-0.4.4-copy.tzst"

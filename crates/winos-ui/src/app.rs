@@ -812,14 +812,12 @@ impl App {
         }
         self.first = None;
         if !s.ok() && !self.ending {
-            let tail: Vec<String> = s.log_tail().lines().rev().filter(|l| !l.trim().is_empty() && !l.contains("esync:")).take(4).map(str::to_string).collect();
-            let hint = match s.launch.directx {
-                DirectX::Gdi => "If this is a 3D game, it needs a supported graphics chip.",
-                _ => "Try the Stable CPU preset or another Direct3D option in the app's settings.",
-            };
-            let detail = if tail.is_empty() { String::new() } else { format!("\n\n{}", tail.into_iter().rev().collect::<Vec<_>>().join("\n")) };
+            let log = s.log_tail();
+            let lines = winos_runtime::diagnose::relevant(&log);
+            let detail = lines[lines.len().saturating_sub(4)..].join("\n");
+            let reason = s.failure.lock().unwrap().clone().unwrap_or_else(|| "It closed before showing a window.".into());
             self.dialog =
-                Some(Dialog::Message { title: format!("{} did not start", s.launch.title), body: format!("The program ended before it showed a window. {hint}{detail}") });
+                Some(Dialog::Message { title: format!("{} did not start", s.launch.title), body: format!("{reason}{}{detail}", if detail.is_empty() { "" } else { "\n\n" }) });
         }
         ui.busy = true;
     }

@@ -7,6 +7,8 @@ pub struct PeInfo {
     pub arch: String,
     pub gui: bool,
     pub dotnet: bool,
+    /// Lower-case names of the DLLs it is linked against.
+    pub imports: Vec<String>,
     pub is_dll: bool,
     pub product: String,
     pub company: String,
@@ -205,6 +207,12 @@ pub fn parse(d: &[u8]) -> Result<PeInfo> {
         })
         .collect();
     let mut img = Image { b, sections, rsrc: 0 };
+    let first = img.b.u32(dirs + 8).filter(|&r| r != 0).and_then(|r| img.offset(r));
+    for at in (0..512).filter_map(|n| Some(first? + n * 20)) {
+        let Some(name) = img.b.u32(at + 12).filter(|&r| r != 0).and_then(|r| img.offset(r)) else { break };
+        let n: Vec<u8> = d.get(name..).unwrap_or(&[]).iter().copied().take(100).take_while(|&c| c != 0).collect();
+        i.imports.push(String::from_utf8_lossy(&n).to_lowercase());
+    }
     let rva = img.b.u32(dirs + 2 * 8).unwrap_or(0);
     if let Some(at) = img.offset(rva).filter(|_| rva != 0) {
         img.rsrc = at;
