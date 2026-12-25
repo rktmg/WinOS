@@ -106,6 +106,23 @@ fn copy_limited(from: &mut dyn std::io::Read, to: &Path, cancel: &AtomicBool, pr
     }
     Ok(n)
 }
+fn same_file(a: &Path, b: &Path) -> bool {
+    use std::io::Read;
+    let (Ok(mut x), Ok(mut y)) = (File::open(a), File::open(b)) else { return false };
+    if x.metadata().map(|m| m.len()).ok() != y.metadata().map(|m| m.len()).ok() {
+        return false;
+    }
+    let (mut p, mut q) = (vec![0u8; 1 << 16], vec![0u8; 1 << 16]);
+    loop {
+        let Ok(n) = x.read(&mut p) else { return false };
+        if n == 0 {
+            return true;
+        }
+        if y.read_exact(&mut q[..n]).is_err() || p[..n] != q[..n] {
+            return false;
+        }
+    }
+}
 /// `name.ext`, `name (2).ext`, ... in `dir`.
 fn free_name(dir: &Path, name: &str) -> PathBuf {
     let p = Path::new(name);
@@ -317,6 +334,14 @@ impl Service {
                 return Err(e);
             }
             pr(0.85, "Reading program details");
+            // Importing the same file again reuses the first copy.
+            let first = me.paths.shared().join(&name);
+            let to = if first != to && same_file(&first, &to) {
+                let _ = std::fs::remove_file(&to);
+                first
+            } else {
+                to
+            };
             me.inspect_file(&to, &env_id, cancel).map(|d| Outcome::Draft(Box::new(d)))
         })
     }
@@ -528,7 +553,7 @@ impl Service {
         environment::link_drives(&self.paths, &env.id, phone.as_deref())?;
         environment::apply_registry(&self.paths, &env.id, &l.config, l.directx)?;
         self.apply_windows_version(&env)?;
-        let before = environment::shortcuts(&self.paths, &env.id);
+        let before = environment::programs(&self.paths, &env.id);
         let (app_id, title) = (l.app_id.clone(), l.title.clone());
         self.update(|s| {
             if let (Some(m), Some(e)) = (marker, s.envs.iter_mut().find(|e| e.id == env.id)) {
@@ -551,10 +576,11 @@ impl Service {
         u.set_str("Software\\Wine", "Version", env.windows.wine_name());
         u.save()
     }
-    fn ended(self: &Arc<Self>, s: &Session, env_id: &str, before: Vec<(String, String, String)>) {
-        let ok = s.had_window.load(Ordering::Relaxed);
+    fn ended(self: &Arc<Self>, s: &Session, env_id: &str, before: environment::Programs) {
         let title = s.launch.title.clone();
-        let new: Vec<_> = environment::shortcuts(&self.paths, env_id).into_iter().filter(|x| !before.contains(x)).collect();
+        let new = environment::new_programs(&self.paths, env_id, &before);
+        s.installed.store(!new.is_empty(), Ordering::Relaxed);
+        let ok = s.ok();
         self.update(|st| {
             let msg = (!ok).then(|| format!("{title} closed before showing a window (code {})", s.exit_code().unwrap_or(-1)));
             if let Some(a) = s.launch.app_id.as_deref().and_then(|i| st.app_mut(i)) {

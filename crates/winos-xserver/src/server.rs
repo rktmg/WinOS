@@ -842,6 +842,9 @@ impl Server {
             let c = self.clients.get_mut(&id).unwrap();
             c.seq = c.seq.wrapping_add(1);
             let (op, data) = (b[0], b[1]);
+            if matches!(op, 22 | 24 | 25) && self.shared.trace.load(Ordering::Relaxed) {
+                eprintln!("xserver: client {id} op {op} {:x?}", &b[4..b.len().min(48)]);
+            }
             let body = &buf[at + head..at + total];
             if let Err(e) = self.dispatch(id, op, data, body) {
                 self.send_error(id, e, op, data);

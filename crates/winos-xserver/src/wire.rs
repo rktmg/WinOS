@@ -20,7 +20,6 @@ pub const BAD_ACCESS: u8 = 10;
 pub const BAD_ALLOC: u8 = 11;
 pub const BAD_GC: u8 = 13;
 pub const BAD_ID: u8 = 14;
-pub const BAD_NAME: u8 = 15;
 pub const BAD_LENGTH: u8 = 16;
 
 pub fn err<T>(code: u8, value: u32) -> XResult<T> {
@@ -61,11 +60,6 @@ impl<'a> Req<'a> {
     }
     pub fn u32(&mut self) -> XResult<u32> {
         Ok(u32::from_le_bytes(self.bytes(4)?.try_into().unwrap()))
-    }
-    pub fn rest(&mut self) -> &'a [u8] {
-        let r = &self.b[self.p..];
-        self.p = self.b.len();
-        r
     }
 }
 

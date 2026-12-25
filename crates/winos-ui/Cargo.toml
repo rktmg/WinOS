@@ -3,5 +3,11 @@ name = "winos-ui"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "WinOS interface: renderer, design system and screens"
 
 [dependencies]
+winos-runtime = { path = "../winos-runtime" }
+ab_glyph = "0.2"
+tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
+svgtypes = "0.15"
+png = "0.17"

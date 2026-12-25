@@ -7,4 +7,5 @@ description = "Developer harness: runs the WinOS services and interface on a Lin
 
 [dependencies]
 winos-runtime = { path = "../winos-runtime" }
+winos-ui = { path = "../winos-ui" }
 png = "0.17"

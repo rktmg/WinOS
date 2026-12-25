@@ -87,6 +87,109 @@ fn steps(s: &Session, list: &[String]) -> Res<()> {
     }
     Ok(())
 }
+/// `winos-dev ui WIDTHxHEIGHT@SCALE [steps]`: drives the real interface without a phone.
+/// Steps: `page:NAME`, `tap:X,Y`, `swipe:X,Y,DY`, `text:T`, `back`, `dark:0|1`, `wait:MS`, `phase` (until a session runs), `shot:FILE`.
+fn ui_run(svc: Arc<Service>, size: &str, list: &[String]) -> Res<()> {
+    use winos_ui::play::{Phase as P, Touch};
+    use winos_ui::{App, HostEvent, Page};
+    let (wh, k) = size.split_once('@').ok_or("WxH@S")?;
+    let (w, h) = wh.split_once('x').ok_or("WxH@S")?;
+    let (w, h, k): (i32, i32, f32) = (w.parse()?, h.parse()?, k.parse()?);
+    let mut app = App::new(svc.clone(), w, h, k, None);
+    let mut t = 0.0;
+    let mut frames = |app: &mut App, first: Vec<HostEvent>, n: usize| {
+        let mut e = first;
+        for _ in 0..n {
+            t += 0.016;
+            app.frame(std::mem::take(&mut e), 0.016);
+        }
+    };
+    let touch = |phase, x, y, t| HostEvent::Touch(Touch { finger: 0, phase, x, y, t });
+    frames(&mut app, vec![], 3);
+    for st in list {
+        let (c, v) = st.split_once(':').unwrap_or((st, ""));
+        let nums: Vec<f32> = v.split(',').filter_map(|n| n.parse().ok()).collect();
+        match c {
+            "page" => app.go(Page::from_name(v)),
+            "tap" => frames(&mut app, vec![touch(P::Down, nums[0], nums[1], 0.0), touch(P::Up, nums[0], nums[1], 0.05)], 3),
+            "swipe" => {
+                frames(&mut app, vec![touch(P::Down, nums[0], nums[1], 0.0)], 1);
+                for i in 1..=10 {
+                    frames(&mut app, vec![touch(P::Move, nums[0], nums[1] + nums[2] * i as f32 / 10.0, 0.0)], 1);
+                }
+                frames(&mut app, vec![touch(P::Move, nums[0], nums[1] + nums[2], 0.0)], 8);
+                frames(&mut app, vec![touch(P::Up, nums[0], nums[1] + nums[2], 0.0)], 40);
+            }
+            "text" => frames(&mut app, vec![HostEvent::Text(v.into())], 2),
+            "enter" => frames(&mut app, vec![HostEvent::Enter], 2),
+            "ended" => {
+                while svc.session().is_some_and(|s| s.phase() != Phase::Ended) {
+                    std::thread::sleep(Duration::from_millis(20));
+                    frames(&mut app, vec![], 1);
+                }
+                frames(&mut app, vec![], 3);
+            }
+            "back" => frames(&mut app, vec![HostEvent::Back], 2),
+            "dark" => frames(&mut app, vec![HostEvent::Dark(v == "1")], 2),
+            "insets" => frames(&mut app, vec![HostEvent::Insets([nums[0], nums[1], nums[2], nums[3]])], 2),
+            "wait" => {
+                std::thread::sleep(Duration::from_millis(v.parse()?));
+                frames(&mut app, vec![], 3);
+            }
+            "job" => {
+                while svc.snapshot().job.is_some_and(|j| !j.done) {
+                    std::thread::sleep(Duration::from_millis(20));
+                    frames(&mut app, vec![], 1);
+                }
+                frames(&mut app, vec![], 3);
+            }
+            "phase" => {
+                while svc.session().is_some_and(|s| s.phase() == Phase::Starting) {
+                    std::thread::sleep(Duration::from_millis(20));
+                    frames(&mut app, vec![], 1);
+                }
+                frames(&mut app, vec![], 2);
+            }
+            "pick" => {
+                let f = Path::new(v);
+                let e = HostEvent::Picked { pick: winos_ui::Pick::Program, name: f.file_name().unwrap().to_string_lossy().into(), file: std::fs::File::open(f)? };
+                frames(&mut app, vec![e], 1);
+            }
+            "cmds" => println!("  host commands: {:?}", app.take_cmds()),
+            "shot" => {
+                frames(&mut app, vec![], 2);
+                let start = Instant::now();
+                app.frame(vec![], 0.016);
+                println!("  {v}: frame {:?}", start.elapsed());
+                let cv = app.canvas();
+                // Compose over the guest picture the way SurfaceFlinger does.
+                let guest = app.guest_view().zip(svc.session());
+                let pic = guest.and_then(|(r, s)| s.x.with_frame(0, Duration::ZERO, |f| (r, f.w, f.h, f.px.clone())).map(|x| x.1));
+                let mut rgb = Vec::with_capacity((w * h * 3) as usize);
+                for (i, p) in cv.px.iter().enumerate() {
+                    let (x, y) = ((i as i32 % w) as f32 / k, (i as i32 / w) as f32 / k);
+                    let below = pic.as_ref().and_then(|(r, gw, gh, px)| {
+                        r.contains(x, y).then(|| px[(((y - r.y) / r.h * *gh as f32) as i32 * gw + ((x - r.x) / r.w * *gw as f32) as i32) as usize])
+                    });
+                    let b = below.unwrap_or(0);
+                    let inv = 255 - p[3] as u32;
+                    for (c, s) in [(p[0], 16), (p[1], 8), (p[2], 0)] {
+                        rgb.push((c as u32 + (b >> s & 255) * inv / 255).min(255) as u8);
+                    }
+                }
+                save_png(v, w as u32, h as u32, &rgb)?;
+            }
+            _ => return Err(format!("unknown step {st}").into()),
+        }
+    }
+    if let Some(s) = svc.session() {
+        s.close();
+        while s.phase() != Phase::Ended {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    Ok(())
+}
 fn main() -> Res<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let files = std::env::var("WINOS_FILES").unwrap_or("/data/data/com.winosapp/files".into());
@@ -94,6 +197,7 @@ fn main() -> Res<()> {
     let svc = Service::new(PathBuf::from(files), Assets::dir(assets), Arc::new(NullOutput), Device::detect());
     svc.set_host(None, 9 * 3600);
     match args.first().map(String::as_str) {
+        Some("ui") => return ui_run(svc, &args[1], &args[2..]),
         Some("setup") => {
             let t = Instant::now();
             svc.install_runtime()?;

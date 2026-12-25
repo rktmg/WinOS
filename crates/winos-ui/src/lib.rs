@@ -1,1 +1,11 @@
+//! WinOS interface. Rendering and logic run in Rust on every platform; the host supplies
+//! a pixel surface, input events and a few platform services.
+pub mod app;
+pub mod canvas;
+mod icon_data;
+pub mod play;
+mod screens;
+pub mod text;
+pub mod ui;
 
+pub use app::{App, HostCmd, HostEvent, Page, Pick};

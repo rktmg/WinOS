@@ -119,6 +119,7 @@ pub struct Session {
     pub started: Instant,
     /// Set once a window appeared; tells a clean exit from a failed start.
     pub had_window: AtomicBool,
+    pub installed: AtomicBool,
     log: Arc<Mutex<Log>>,
     stop: Arc<AtomicBool>,
     exit: Mutex<Option<i32>>,
@@ -184,6 +185,7 @@ impl Session {
             phase: Mutex::new(Phase::Starting),
             started: Instant::now(),
             had_window: AtomicBool::new(false),
+            installed: AtomicBool::new(false),
             log,
             stop,
             exit: Mutex::new(None),
@@ -212,8 +214,8 @@ impl Session {
         process::finish(&self.paths.rootfs(), Duration::from_secs(6));
         self.stop.store(true, Ordering::Relaxed);
         *self.exit.lock().unwrap() = status.code();
-        self.set_phase(Phase::Ended);
         on_end(self);
+        self.set_phase(Phase::Ended);
         on_change();
     }
     fn set_phase(&self, p: Phase) {
@@ -221,6 +223,10 @@ impl Session {
     }
     pub fn phase(&self) -> Phase {
         *self.phase.lock().unwrap()
+    }
+    /// Whether the run did something useful: it showed a window or installed a program.
+    pub fn ok(&self) -> bool {
+        self.had_window.load(Ordering::Relaxed) || self.installed.load(Ordering::Relaxed)
     }
     pub fn exit_code(&self) -> Option<i32> {
         *self.exit.lock().unwrap()

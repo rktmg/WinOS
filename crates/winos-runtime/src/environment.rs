@@ -223,6 +223,51 @@ pub fn shortcuts(p: &Paths, id: &str) -> Vec<(String, String, String)> {
     out
 }
 
+/// What is installed in an environment, to compare before and after an installer.
+pub struct Programs {
+    shortcuts: Vec<(String, String, String)>,
+    files: Vec<PathBuf>,
+}
+pub fn programs(p: &Paths, id: &str) -> Programs {
+    fn walk(d: &Path, depth: u8, out: &mut Vec<PathBuf>) {
+        for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+            let path = e.path();
+            if e.file_type().is_ok_and(|t| t.is_dir()) && depth < 4 {
+                walk(&path, depth + 1, out);
+            } else if path.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")) && out.len() < 4000 {
+                out.push(path);
+            }
+        }
+    }
+    let c = p.prefix(id).join("drive_c");
+    let mut files = vec![];
+    for d in ["Program Files", "Program Files (x86)"] {
+        walk(&c.join(d), 0, &mut files);
+    }
+    Programs { shortcuts: shortcuts(p, id), files }
+}
+/// New Start menu entries, or new windowed programs when an installer made no shortcuts.
+pub fn new_programs(p: &Paths, id: &str, before: &Programs) -> Vec<(String, String, String)> {
+    let after = programs(p, id);
+    let new: Vec<_> = after.shortcuts.into_iter().filter(|s| !before.shortcuts.contains(s)).collect();
+    if !new.is_empty() {
+        return new;
+    }
+    let side = ["unins", "setup", "crash", "update", "helper"];
+    after
+        .files
+        .into_iter()
+        .filter(|f| !before.files.contains(f))
+        .filter(|f| !side.iter().any(|s| f.file_name().unwrap_or_default().to_string_lossy().to_lowercase().contains(s)))
+        .filter_map(|f| {
+            let i = winos_core::pe::inspect(&f).ok().filter(|i| i.gui)?;
+            let stem = f.file_stem()?.to_string_lossy().into_owned();
+            Some((if i.product.is_empty() { stem } else { i.product }, windows_path(p, id, &f)?, String::new()))
+        })
+        .take(12)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
