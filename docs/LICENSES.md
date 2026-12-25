@@ -28,7 +28,7 @@ While unpacking, WinOS replaces the text `com.winlator` with `com.winosapp` insi
 
 ## Before you publish WinOS
 
-1. **Provide source.** LGPL and GPL components require offering the exact corresponding source with the binaries. `third_party/winlator` holds the glibc and ALSA changes, but the changes in its Wine build and its build scripts were not found there. Ask the Winlator author for them or build these components yourself.
+1. **Provide source.** LGPL and GPL components require offering the exact corresponding source with the binaries. `third_party/winlator` holds the glibc and ALSA changes, but the changes in Winlator's Wine build and its build scripts were not found in the Winlator repository. Ask the Winlator author for them or build these components yourself.
 2. **Review the codecs.** libmpeg2 is GPL and FDK AAC has its own terms. Removing `libgstmpeg2dec.so`, `libmpeg2*` and `libfdk_aac.so` avoids both questions at the cost of some video formats.
 3. **Check the name.** "WinOS" is close to Microsoft's trademark. Clear it with a lawyer before a public release.
 4. **Do not add** Microsoft fonts or DLLs from Winlator's `rootfs_patches.tzst` and `wincomponents/`.

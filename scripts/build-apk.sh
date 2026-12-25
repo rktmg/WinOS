@@ -38,7 +38,14 @@ P
 )
 zipalign -P 16 -f 4 "$out/raw.apk" "$out/aligned.apk" 2>/dev/null || zipalign -p -f 4 "$out/raw.apk" "$out/aligned.apk"
 key="${WINOS_KEYSTORE:-$root/android/winos-dev.keystore}"
-[ -f "$key" ] || keytool -genkeypair -keystore "$key" -storepass "$WINOS_KEYPASS" -keypass "$WINOS_KEYPASS" -alias winos -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=WinOS development" 2>/dev/null
-apksigner sign --ks "$key" --ks-pass "pass:$WINOS_KEYPASS" --min-sdk-version 26 --out "$out/WinOS.apk" "$out/aligned.apk"
+pass="${key%.*}.password"   # git-ignored, next to the key
+if [ -z "${WINOS_KEYPASS:-}" ]; then
+  if [ ! -f "$key" ]; then (umask 077; head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$pass"); fi
+  [ -f "$pass" ] || { echo "Set WINOS_KEYPASS to the password of $key" >&2; exit 1; }
+  WINOS_KEYPASS="$(cat "$pass")"
+fi
+export WINOS_KEYPASS
+[ -f "$key" ] || keytool -genkeypair -keystore "$key" -storepass:env WINOS_KEYPASS -keypass:env WINOS_KEYPASS -alias winos -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=WinOS development" 2>/dev/null
+apksigner sign --ks "$key" --ks-pass env:WINOS_KEYPASS --min-sdk-version 26 --out "$out/WinOS.apk" "$out/aligned.apk"
 apksigner verify --min-sdk-version 26 --print-certs "$out/WinOS.apk" | head -2
 ls -la "$out/WinOS.apk"

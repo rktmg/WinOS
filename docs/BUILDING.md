@@ -15,7 +15,7 @@ The same through Gradle: `./gradlew assembleRelease`, `./gradlew check`, `./grad
 
 ## Signing
 
-- Without a key, the script creates `android/winos-dev.keystore`. Git ignores it. **Keep a private copy**: Android installs an update only when it is signed with the same key.
+- Without a key, the script creates `android/winos-dev.keystore` and a random password in `android/winos-dev.password`. Git ignores both. **Keep a private copy of both**: Android installs an update only when it is signed with the same key.
 - To use your own key: `WINOS_KEYSTORE=/path/key.keystore WINOS_KEYPASS=... scripts/build-apk.sh`. The alias must be `winos`.
 
 ## Reproducing a release
