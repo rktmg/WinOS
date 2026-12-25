@@ -2,7 +2,7 @@
 
 An Android app that installs and runs Windows programs with Wine and Box64. The app logic, display server, sound bridge and interface are written in Rust. About 680 lines of Java connect it to Android.
 
-**Status: 0.1.0, not yet run on a phone.** Windows programs were run through the same ARM64 runtime in emulation on a computer. See [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) and [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) before relying on anything.
+**Status: 0.1.1. The app opens on a phone, but a Windows program has not been confirmed on one yet.** Windows programs were run in Android 15 in a container on an ARM64 server. See [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) and [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) before relying on anything.
 
 ## Requirements
 

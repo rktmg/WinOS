@@ -38,3 +38,11 @@ The first start takes about 25 seconds in emulation. This says nothing about the
 4. Check sound, soft keyboard, rotation, switching to another app and back.
 5. On Adreno 6xx or 7xx: a small Direct3D 9 or 11 game.
 6. Diagnostics > Share report, and record the results in `COMPATIBILITY.md`.
+
+## Android (0.1.1)
+
+`scripts/test-android.sh` installs the APK in Android 15 (redroid, ARM64) and uses the real interface: setup, Diagnostics test, Downloads, 64-bit and 32-bit programs, and a program with a missing DLL. GitHub Actions runs it on every push.
+
+Differences from a phone: no SELinux, no vendor changes (such as HyperOS battery rules), software graphics, no sound hardware. The system-call filter of Android 16 is added by the test (`tests/android`).
+
+Checked once by hand on 25 December 2026, not part of the automatic runs: update from 0.1.0 with user files kept, leaving the app while a program starts, locking the screen, and the same runtime on a kernel with 39-bit addresses and as Cortex-A53 and Cortex-A55.

@@ -42,7 +42,7 @@ gcc -static -nostdlib -ffreestanding -fno-stack-protector -mno-outline-atomics -
 stop; sudo docker cp -q "$tmp/filter" droid:/data/local/tmp/filter
 s "cd $bin; u=\$(stat -c %u box64); mv box64 box64.real; cp /data/local/tmp/filter box64; chown \$u:\$u box64; chmod 700 box64"
 sudo dmesg -C; t="$(state "s['start_check']['time']")"; open; tap 970 2120 2; tap 321 1295 3; shot diagnostics
-tap ${TEST_BUTTON:-540 1700} 0; until_ 120 "s['start_check']['time']!=$t"; sleep 2; shot retest
+tap ${TEST_BUTTON:-400 1770} 0; until_ 120 "s['start_check']['time']!=$t"; sleep 2; shot retest
 check "Windows starts under Android's system-call filter" "True True" "$(state "s['start_check']['ok'], s['start_check']['time']!=$t" | tr -d '(),')"
 pick() { stop; s 'rm -f /sdcard/Download/*; mkdir -p /sdcard/Download'; sudo docker cp -q "$w/$1" droid:/data/local/tmp/p.exe; s "cp /data/local/tmp/p.exe /sdcard/Download/$1"
   open; tap 540 2120; tap 540 668 4; tap 76 132 2; tap 272 604 4; tap 295 906 4; tap 270 1840 "$2"; shot "$1"; }

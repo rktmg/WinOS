@@ -1,13 +1,13 @@
-# WinOS 0.1.0
+# WinOS 0.1.1
 
-First build. **It has not been tested on a phone.** Windows programs were run with the same ARM64 runtime in emulation on a computer and on an ARM64 Linux server.
+Shows why a program does not start, and tests a real program after setup. Install it over 0.1.0: your programs and settings stay. **Windows programs have not been confirmed on a phone yet.** Windows programs were run with the same ARM64 runtime in emulation on a computer and in Android 15 on an ARM64 server.
 
 ## Install
 
 Needs a 64-bit ARM phone with Android 8 or newer and about 1 GB of free storage.
 
 1. Check the download: `sha256sum -c SHA256SUMS`
-2. Open `WinOS-0.1.0-arm64.apk` on the phone and allow the installation.
+2. Open `WinOS-0.1.1-arm64.apk` on the phone and allow the installation.
 3. Tap **Set up now**, then open Runtime > Notepad as a first test.
 
 Play Protect may warn about the older target version. Wine needs it, see `docs/ANDROID_SETUP.md`.

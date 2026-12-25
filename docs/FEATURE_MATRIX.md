@@ -1,6 +1,6 @@
 # Feature matrix
 
-- **Verified**: observed working with the real ARM64 runtime (Box64 0.4.4 and Wine 10.10) in QEMU user-mode emulation on Linux, or by automated tests where noted. **No row has been verified on a phone yet.**
+- **Verified**: observed working with the real ARM64 runtime (Box64 0.4.4 and Wine 10.10) in QEMU user-mode emulation on Linux, or by automated tests where noted. Setup, the file picker, Notepad, 64-bit and 32-bit programs and the failure messages were also checked in Android 15 in a container (`scripts/test-android.sh`). **No row has been verified on a phone yet.**
 - **Unverified**: the code is complete, but this path was not exercised end to end.
 - **Not implemented**.
 

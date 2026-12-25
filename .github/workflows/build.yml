@@ -45,7 +45,8 @@ jobs:
         run: python3 scripts/verify-apk.py target/apk/WinOS.apk
       - name: Compare with the released APK and pack the ZIP
         run: |
-          if python3 scripts/verify-apk.py target/apk/WinOS.apk release/WinOS-*-arm64.apk; then
+          v="$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android/AndroidManifest.xml)"
+          if python3 scripts/verify-apk.py target/apk/WinOS.apk "release/WinOS-$v-arm64.apk"; then
             (cd release && sha256sum -c SHA256SUMS)
             echo "::notice title=APK::Every file in the released APK matches this build"
             scripts/package.sh
@@ -80,3 +81,16 @@ jobs:
         run: |
           scripts/test-runtime.sh out/WinOS.apk out/wtest | tee result.txt
           echo "::notice title=Windows programs on $(uname -m)::$(grep -E '^(Processor|ok|FAIL)' result.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
+  android:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v7
+        with: { name: windows-test-input, path: out }
+      - name: Open Windows programs in Android 15
+        run: |
+          scripts/test-android.sh out/WinOS.apk out/wtest | tee result.txt
+          echo "::notice title=Real Android::$(grep -E '^(Android|ok|FAIL)' result.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
