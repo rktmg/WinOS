@@ -22,7 +22,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy clang lld llvm aapt apksigner zipalign dalvik-exchange libandroid-23-java openjdk-21-jdk-headless \
-            zstd gcc-mingw-w64 g++-mingw-w64 nsis wixl mono-mcs
+            zstd gcc-mingw-w64 g++-mingw-w64 nsis wixl mono-mcs libmono-system-windows-forms4.0-cil
           echo /usr/lib/jvm/java-21-openjdk-amd64/bin >> "$GITHUB_PATH"
           rust="$(cat toolchain/rust-version.txt)"
           rustup toolchain install "$rust" --profile minimal -c rust-src -c clippy -c rustfmt
