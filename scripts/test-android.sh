@@ -118,11 +118,14 @@ STOP='input tap 766 1364'; KILL='am force-stop com.winosapp'
 # Android's own file picker, opened by WinOS. The newest file is the first one.
 choose() { runtime; tap 822 1854 4; tap 76 132 2; tap 272 604 4; tap 295 906 0; }
 save() { tap 918 2141 "${1:-10}"; }
-# Taps the rightmost button of the question that Android asks: its text has the accent colour, all else is dimmed.
-yes_() { s 'screencap /data/local/tmp/s.raw'; sudo docker cp -q droid:/data/local/tmp/s.raw "$tmp/s.raw"; sudo chmod 644 "$tmp/s.raw"; tap $(python3 -c "
+# Taps the rightmost button of the question that Android asks. Only its buttons are coloured in this part of the screen.
+yes_() { local at; s 'screencap /data/local/tmp/s.raw'; sudo docker cp -q droid:/data/local/tmp/s.raw "$tmp/s.raw"; sudo chmod 644 "$tmp/s.raw"
+  at="$(python3 -c "
 import struct; b = open('$tmp/s.raw', 'rb').read(); w, h = struct.unpack_from('<II', b); o = len(b) - w * h * 4
-hit = [(x, y) for y in range(700, 1800) for x in range(w) if all(abs(b[o + (y * w + x) * 4 + k] - c) < 25 for k, c in enumerate((30, 136, 229)))]
-x = max(hit)[0]; ys = [q for p, q in hit if p > x - 60]; print(x - 20, (min(ys) + max(ys)) // 2)") 10; }
+row = [b[o + y * w * 4:o + (y + 1) * w * 4] for y in range(h)]
+hit = [(x, y) for y in range(700, 1800, 2) for x in range(0, w, 2) if max(row[y][x * 4:x * 4 + 3]) - min(row[y][x * 4:x * 4 + 3]) > 70]
+if hit: x = max(hit)[0]; ys = [q for p, q in hit if p > x - 60]; print(x - 20, (min(ys) + max(ys)) // 2)")"
+  if [ -n "$at" ]; then tap $at 10; else echo "     Android asked nothing"; SHOTS=1 shot no_question; fi; }
 newest() { s "ls -t $B/*.tar.gz | head -1"; }
 sum() { s "sha256sum '$1'" | cut -c1-64; }
 
