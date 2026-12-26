@@ -1,0 +1,29 @@
+--- a/src/gallium/frontends/glx/xlib/glx_api.c
++++ b/src/gallium/frontends/glx/xlib/glx_api.c
+@@ -218,8 +218,12 @@
+       return NULL;
+    }
+ 
+-   if (stencil_size > 0 && depth_size > 0)
+-      depth_size = 24;
++   /* WinOS: one depth/stencil layout for every visual. Wine matches contexts and
++    * windows through different GLX calls, and Mesa refuses to bind them when
++    * their layouts differ, while glXMakeCurrent still reports success.
++    */
++   depth_size = 24;
++   stencil_size = 8;
+ 
+    /* Comparing IDs uses less memory but sometimes fails. */
+    /* XXX revisit this after 3.0 is finished. */
+--- a/src/gallium/frontends/glx/xlib/xm_api.c
++++ b/src/gallium/frontends/glx/xlib/xm_api.c
+@@ -1359,7 +1359,8 @@
+    xmesa_swap_st_framebuffer(b->drawable);
+ 
+    /* TODO: remove this if the framebuffer state doesn't change. */
+-   st_context_invalidate_state(xmctx->st, ST_INVALIDATE_FB_STATE);
++   if (xmctx)  /* WinOS: swapping without a current context must not crash. */
++      st_context_invalidate_state(xmctx->st, ST_INVALIDATE_FB_STATE);
+ }
+ 
+ 

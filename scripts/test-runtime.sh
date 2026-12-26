@@ -27,6 +27,11 @@ check "32-bit program: typing, clipboard" "clipboard from guest: Some(\"copy me\
 check "controller through XInput" "result=0 buttons=1010 lx=16383 ly=32766|$end" run "$w/padtest.exe" pad:0,0,0 wait:5000 pad:129,0.5,-1 wait:4000 windows
 for n in 64 32; do check "$n-bit program: title buttons as in 0.3.0" "client 692x266|total 12" run "$w/caption$n.exe" wait:4500 windows; done
 for n in 64 32; do check "$n-bit program asks for 128 sound channels" "asked 128 supported few" run "$w/audiocaps$n.exe" wait:4000 windows; done
+# Without a phone GPU, OpenGL and Direct3D are drawn by the processor.
+for n in 64 32; do check "$n-bit OpenGL program draws" "llvmpipe centre 6" run "$w/gltest$n.exe" wait:20000 windows; done
+check "Direct3D 9 draws without Vulkan" "D3D9 frame" run "$w/d3dtest.exe" wait:60000 windows
+check "Direct3D 11 draws without Vulkan" "D3D11 frame" tool 'D:\\d3dtest.exe 11' wait:60000 windows
+for n in 64 32; do check "$n-bit .NET Framework program" "dotnet ok $n sum 55" run "$w/dotnet$n.exe" wait:20000 windows; done
 check "missing library is named" "reason: nothere.dll is missing" run "$w/missingdll.exe"
 check "crash is reported" "reason: The program crashed" run "$w/crash.exe"
 check "NSIS installer" 'Sample App\\sample.exe' run "$w/SampleSetup.exe" wait:4000 key:36 wait:8000 key:36 wait:4000

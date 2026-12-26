@@ -24,7 +24,10 @@ Environment for the table: x86_64 Linux, QEMU 8.2 user mode as ARMv8 processor, 
 | `SampleSetup.exe` | NSIS installer | same | Installs, new program is offered for the library |
 | `sample.msi` | Windows Installer | same | Installs its file |
 | `padtest.exe` | XInput | same | Buttons and stick are read correctly |
-| `d3dtest.exe` | Direct3D 9 | same, no Vulkan | Fails with a Direct3D error, as expected |
+| `d3dtest.exe`, `d3dtest.exe 11` | Direct3D 9 and 11 | 0.5.0 APK, ARM64 runtime in QEMU, no Vulkan | Draw through WineD3D and llvmpipe; the first start needed more than 20 s for the first 30 frames |
+| `gltest64.exe`, `gltest32.exe` | OpenGL | same | Triangle drawn, renderer llvmpipe |
+| `dotnet64.exe`, `dotnet32.exe` | .NET Framework, Windows Forms | same, Wine Mono 10.1.0 | Window opens |
+| 0.4.0 setup, then 0.5.0 setup | Upgrade | same | A file in the environment stayed |
 | `d3dtest.exe` | Direct3D 9 | x86 Wine 10.10, DXVK 2.4.1, llvmpipe | Rotating triangle, 14,070 frames in 35 s |
 | `d3dtest.exe 11` | Direct3D 11 | same | 14,220 frames in 35 s |
 
@@ -37,6 +40,7 @@ The first start takes about 25 seconds in emulation. This says nothing about the
 3. Import a small program, then an installer.
 4. Check sound, soft keyboard, rotation, switching to another app and back.
 5. On Adreno 6xx or 7xx: a small Direct3D 9 or 11 game.
+6. On any phone: a .NET Framework program, an OpenGL program and, without Adreno, a Direct3D 9 program. `tests/windows/build.sh` builds `dotnet64.exe`, `gltest64.exe` and `d3dtest.exe`.
 6. Diagnostics > Share report, and record the results in `COMPATIBILITY.md`.
 
 ## Interface

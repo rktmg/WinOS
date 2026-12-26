@@ -16,3 +16,7 @@ i686-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/audiocaps32.exe" audiocaps.c -
 # Title buttons: where they are drawn and where they react.
 x86_64-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/caption64.exe" captiontest.c
 i686-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/caption32.exe" captiontest.c
+# OpenGL through WGL, and .NET Framework programs (needs mcs).
+x86_64-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/gltest64.exe" gltest.c -lopengl32 -lgdi32
+i686-w64-mingw32-gcc -O1 -mwindows -o "/tmp/wtest/gltest32.exe" gltest.c -lopengl32 -lgdi32
+for n in 64:x64 32:x86; do mcs -nologo -target:winexe -platform:${n#*:} -r:System.Windows.Forms.dll -out:/tmp/wtest/dotnet${n%:*}.exe dotnettest.cs; done

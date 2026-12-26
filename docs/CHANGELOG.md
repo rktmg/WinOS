@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 (27 December 2026, not tested on a phone)
+
+- **.NET Framework programs** run with Wine Mono 10.1.0, which is now included. Each environment is set up for it at its next start. .NET 5 and newer are recognized and explained.
+- **OpenGL** works, drawn by the processor with Mesa 25.2.8 llvmpipe. Devices with a Vulkan driver can choose Zink (experimental, untested).
+- **Direct3D 9 to 11 without Adreno** now works through WineD3D and llvmpipe instead of being off. It is slow. Hardware 3D is still Adreno only.
+- After updating, **Set up** has to be run once more. Programs, environments and files stay.
+- The app grows by about 52 MB and needs about 300 MB more storage.
+
 ## 0.4.0 (26 December 2026, not tested on a phone, not published)
 
 - **The desktop adapts to the display.** Icons, Dashboard and taskbar each have their own area, one below the other on an upright phone and side by side on a phone on its side. They never overlap. What does not fit can be scrolled.

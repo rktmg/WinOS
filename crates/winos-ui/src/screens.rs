@@ -566,13 +566,24 @@ impl App {
         let sub = if turnip {
             format!("Automatic uses {}", resolve_directx(DirectX::Auto, true).label())
         } else {
-            "This device has no supported Vulkan driver, so 3D is off for every option".into()
+            "No Vulkan driver for this chip: Direct3D 9 to 11 is drawn by the processor".into()
         };
         let (a, h) = ui.row(x, y, w, "speed", "Direct3D", &sub, 250.0);
-        if let Some(i) = ui.dropdown("dx", a, &labels(DirectX::ALL, DirectX::label), at(DirectX::ALL, &c.directx)) {
+        // The last entry is what WinOS picks by itself on devices without Vulkan, not a choice.
+        let choices = &DirectX::ALL[..DirectX::ALL.len() - 1];
+        if let Some(i) = ui.dropdown("dx", a, &labels(choices, DirectX::label), at(choices, &c.directx)) {
             c.directx = DirectX::ALL[i];
         }
-        y + h
+        y += h;
+        // Zink needs the Vulkan driver, so there is a choice only on devices that have one.
+        if turnip {
+            let (a, h) = ui.row(x, y, w, "puzzle", "OpenGL", "Zink draws with the graphics chip and is not tested yet", 250.0);
+            if let Some(i) = ui.dropdown("gl", a, &labels(OpenGl::ALL, OpenGl::label), at(OpenGl::ALL, &c.opengl)) {
+                c.opengl = OpenGl::ALL[i];
+            }
+            y += h;
+        }
+        y
     }
     fn audio_rows(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32, c: &mut RunConfig) -> f32 {
         y += ui.toggle_row(x, y, w, "speaker", "Sound", "", &mut c.audio);
@@ -762,6 +773,8 @@ impl App {
             ("runtime", 2, "Box64", snap.state.settings.box64.clone()),
             ("speed", 1, "Direct3D", dx.label().to_string()),
             ("puzzle", 3, "Vulkan", if snap.device.turnip() { format!("Turnip {}", install::TURNIP_VERSION) } else { "No supported driver".into() }),
+            ("puzzle", 4, "OpenGL", format!("Mesa {}", install::MESA_VERSION)),
+            ("box", 2, ".NET", format!("Wine Mono {}", install::MONO_VERSION)),
             ("speaker", 5, "Sound", if snap.state.settings.run.audio { "On".into() } else { "Off".into() }),
             ("box", 6, "Processor", format!("{} ({} cores)", if snap.device.arch == "aarch64" { "ARM64" } else { snap.device.arch }, snap.device.cores)),
         ];
@@ -1196,7 +1209,7 @@ impl App {
         ui.label("WinOS", x + 84.0, y + 40.0, T_HEAD, Semibold, t.text);
         ui.label(&format!("Version {}", env!("CARGO_PKG_VERSION")), x + 84.0, y + 62.0, T_SMALL, Regular, t.text2);
         y += 100.0;
-        let text = "WinOS is an independent app. It is not made or endorsed by Microsoft or by the Winlator project.\n\nIt runs Windows programs with these open-source components:\n\nWine 10.10 (LGPL 2.1) · Box64 (MIT) · GNU C Library (LGPL 2.1) · Mesa Turnip (MIT) · DXVK (zlib) · VKD3D (LGPL 2.1) · GStreamer, GnuTLS, X.Org and other libraries · Liberation fonts (OFL 1.1) · Inter (OFL 1.1) · Fluent UI System Icons (MIT)\n\nThe builds of Wine, Box64 and the libraries come from the Winlator project (LGPL 2.1). License texts and source links are in docs/LICENSES.md of the WinOS source code.";
+        let text = "WinOS is an independent app. It is not made or endorsed by Microsoft or by the Winlator project.\n\nIt runs Windows programs with these open-source components:\n\nWine 10.10 (LGPL 2.1) · Box64 (MIT) · GNU C Library (LGPL 2.1) · Mesa Turnip and llvmpipe (MIT) · LLVM (Apache 2.0 with exceptions) · Wine Mono (LGPL, GPL, MIT, MS-PL, MPL) · DXVK (zlib) · VKD3D (LGPL 2.1) · GStreamer, GnuTLS, X.Org and other libraries · Liberation fonts (OFL 1.1) · Inter (OFL 1.1) · Fluent UI System Icons (MIT)\n\nThe builds of Wine, Box64 and the libraries come from the Winlator project (LGPL 2.1). WinOS builds the OpenGL library itself. License texts and source links are in docs/LICENSES.md of the WinOS source code.";
         let h = ui.para_height(text, w - 36.0, T_BODY) + 32.0;
         ui.card(r(x, y, w, h));
         ui.para(text, x + 18.0, y + 14.0, w - 36.0, T_BODY, t.text2);
@@ -1240,7 +1253,7 @@ impl App {
                 if d.turnip() {
                     format!("{gpu}. DirectX 9 to 12 through Vulkan")
                 } else {
-                    format!("{gpu}. Desktop programs work, 3D games do not. 3D needs a Qualcomm Adreno 6xx or newer")
+                    format!("{gpu}. OpenGL and DirectX 9 to 11 are drawn by the processor, which is slow. No DirectX 12 or Vulkan")
                 },
             ),
             (

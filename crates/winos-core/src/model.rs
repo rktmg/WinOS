@@ -26,7 +26,16 @@ choice!(
         Dxvk2 = "DXVK 2.4.1 (Vulkan 1.3)",
         Dxvk1 = "DXVK 1.10.3 (Vulkan 1.1)",
         WineD3D = "WineD3D (built into Wine)",
-        Gdi = "Software only (no 3D)"
+        Gdi = "Software only (no 3D)",
+        // Never stored: what the choices above become on a device without a Vulkan driver.
+        WineGl = "WineD3D over software OpenGL"
+    }
+);
+choice!(
+    /// Which Mesa driver draws OpenGL.
+    OpenGl {
+        #[default] Software = "Software (llvmpipe)",
+        Zink = "Zink on Vulkan (experimental)"
     }
 );
 choice!(
@@ -103,6 +112,7 @@ pub struct RunConfig {
     pub width: i32,
     pub height: i32,
     pub directx: DirectX,
+    pub opengl: OpenGl,
     pub cpu: CpuPreset,
     pub audio: bool,
     /// Requested audio buffer in milliseconds.
@@ -118,6 +128,7 @@ impl Default for RunConfig {
             width: 1280,
             height: 720,
             directx: DirectX::Auto,
+            opengl: OpenGl::Software,
             cpu: CpuPreset::Balanced,
             audio: true,
             audio_latency_ms: 60,

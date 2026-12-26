@@ -57,6 +57,7 @@ scripts/collect-runtime.sh ../winlator
 sudo apt install qemu-user-static gcc-mingw-w64 nsis wixl
 cargo build --release -p winos-dev
 target/release/winos-dev setup
+# The OpenGL library and Wine Mono are in resources/runtime. To rebuild them: scripts/build-mesa.sh, scripts/collect-mono.sh
 tests/windows/build.sh
 target/release/winos-dev run /tmp/wtest/test32.exe wait:1500 "type:hello" shot:/tmp/a.png
 target/release/winos-dev ui 1080x2340@2.75 page:runtime shot:/tmp/ui.png

@@ -163,8 +163,9 @@ pub fn windows_path(p: &Paths, id: &str, host: &Path) -> Option<String> {
 pub fn resolve_directx(d: DirectX, vulkan: bool) -> DirectX {
     match d {
         DirectX::Auto if vulkan => DirectX::Dxvk2,
-        // Without a Vulkan driver there is no 3D path that works.
-        _ if !vulkan => DirectX::Gdi,
+        DirectX::Gdi => DirectX::Gdi,
+        // Without a Vulkan driver, Direct3D goes through OpenGL drawn by the processor.
+        _ if !vulkan => DirectX::WineGl,
         d => d,
     }
 }
@@ -185,7 +186,7 @@ pub fn apply_directx(p: &Paths, a: &Assets, env: &Environment, d: DirectX) -> Re
             apply_component(p, a, "dxvk", "1.10.3", &win)?;
             apply_component(p, a, "vkd3d", "2.14.1", &win)?;
         }
-        DirectX::WineD3D | DirectX::Gdi => {}
+        DirectX::WineD3D | DirectX::WineGl | DirectX::Gdi => {}
     }
     Ok(Some(want))
 }
@@ -321,7 +322,9 @@ mod tests {
     #[test]
     fn no_vulkan_means_no_3d() {
         assert_eq!(resolve_directx(DirectX::Auto, true), DirectX::Dxvk2);
-        assert_eq!(resolve_directx(DirectX::Dxvk1, false), DirectX::Gdi);
+        assert_eq!(resolve_directx(DirectX::Dxvk1, false), DirectX::WineGl);
+        assert_eq!(resolve_directx(DirectX::Auto, false), DirectX::WineGl);
+        assert_eq!(resolve_directx(DirectX::Gdi, false), DirectX::Gdi);
         assert_eq!(resolve_directx(DirectX::WineD3D, true), DirectX::WineD3D);
     }
 }

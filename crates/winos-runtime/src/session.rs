@@ -88,14 +88,23 @@ pub fn guest_command(p: &Paths, env_id: &str, program: &str, c: &RunConfig, dire
     cmd.env("BOX64_NOBANNER", if logging { "0" } else { "1" }).env("BOX64_LOG", if logging { "1" } else { "0" });
     cmd.env("BOX64_DYNAREC", "1").env("BOX64_DYNACACHE", "0").env("BOX64_DYNAREC_NOHOSTEXT", "lrcpc2").env("BOX64_RCFILE", r("etc/config.box64rc"));
     cmd.envs(c.cpu.env().iter().copied());
+    // OpenGL: Mesa draws on the processor unless Zink was chosen (only offered with a Vulkan driver).
+    let zink = c.opengl == OpenGl::Zink;
+    cmd.env("GALLIUM_DRIVER", if zink { "zink" } else { "llvmpipe" });
+    cmd.env("MESA_SHADER_CACHE_DIR", home.join(".cache")).env("MESA_SHADER_CACHE_MAX_SIZE", "512MB");
+    let vulkan = !matches!(directx, DirectX::Gdi | DirectX::WineGl);
+    if vulkan || zink {
+        cmd.env("VK_ICD_FILENAMES", r("usr/share/vulkan/icd.d/freedreno_icd.aarch64.json"));
+        cmd.env("MESA_NO_ERROR", "1").env("TU_DEBUG", "noconform,deck_emu").env("MESA_VK_WSI_PRESENT_MODE", "mailbox");
+    }
     match directx {
         DirectX::Gdi => {
             cmd.env("WINE_D3D_CONFIG", "renderer=gdi");
         }
+        DirectX::WineGl => {
+            cmd.env("WINE_D3D_CONFIG", "renderer=gl");
+        }
         d => {
-            cmd.env("VK_ICD_FILENAMES", r("usr/share/vulkan/icd.d/freedreno_icd.aarch64.json"));
-            cmd.env("MESA_SHADER_CACHE_DIR", home.join(".cache")).env("MESA_SHADER_CACHE_MAX_SIZE", "512MB").env("MESA_NO_ERROR", "1");
-            cmd.env("TU_DEBUG", "noconform,deck_emu").env("MESA_VK_WSI_PRESENT_MODE", "mailbox");
             cmd.env("DXVK_LOG_LEVEL", if logging { "warn" } else { "none" }).env("DXVK_LOG_PATH", "none");
             if d == DirectX::WineD3D {
                 cmd.env("WINE_D3D_CONFIG", "renderer=vulkan");
@@ -168,18 +177,19 @@ impl Session {
         cmd.args(["explorer", &format!("/desktop=winos,{}x{}", c.width, c.height)]).args(&launch.argv);
         cmd.current_dir(launch.dir.clone().unwrap_or_else(|| p.prefix(&launch.env_id).join("drive_c")));
         cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        let mut child = cmd.spawn().ctx("Could not start Box64")?;
+        // The first start of an environment tells Windows programs that .NET Framework is present.
+        let prep = dotnet_setup(p, &launch);
+        let (mut child, next) = match prep {
+            Some(mut first) => (first.spawn().ctx("Could not start Box64")?, Some(cmd)),
+            None => (cmd.spawn().ctx("Could not start Box64")?, None),
+        };
         let log = Arc::new(Mutex::new(Log { tail: VecDeque::new() }));
         let mut file = std::fs::File::create(p.logs().join("last-run.log")).ok();
         if let Some(f) = &mut file {
             let _ = writeln!(f, "WinOS: {} {:?} env={} directx={:?} cpu={:?}", launch.title, launch.argv, launch.env_id, launch.directx, c.cpu);
         }
-        if let Some(s) = child.stdout.take() {
-            pump(s, log.clone(), file.as_ref().and_then(|f| f.try_clone().ok()));
-        }
-        if let Some(s) = child.stderr.take() {
-            pump(s, log.clone(), file);
-        }
+        let next_log = next.is_some().then(|| file.as_ref().and_then(|f| f.try_clone().ok())).flatten();
+        record(&mut child, &log, file);
         let s = Arc::new(Session {
             launch,
             x,
@@ -196,12 +206,35 @@ impl Session {
             exit: Mutex::new(None),
         });
         let me = s.clone();
-        std::thread::Builder::new().name("winos-watch".into()).spawn(move || me.watch(child, on_change, on_end)).ctx("Could not start the app")?;
+        std::thread::Builder::new().name("winos-watch".into()).spawn(move || me.watch(child, next.map(|n| (n, next_log)), on_change, on_end)).ctx("Could not start the app")?;
         Ok(s)
     }
-    fn watch(&self, mut child: Child, on_change: Arc<dyn Fn() + Send + Sync>, on_end: Box<dyn FnOnce(&Session) + Send>) {
+    fn watch(&self, mut child: Child, next: Option<(Command, Option<std::fs::File>)>, on_change: Arc<dyn Fn() + Send + Sync>, on_end: Box<dyn FnOnce(&Session) + Send>) {
+        let mut ready = None;
+        if let Some((mut cmd, file)) = next {
+            let done = child.wait();
+            process::finish(&self.paths.rootfs(), Duration::from_secs(6));
+            if done.as_ref().is_ok_and(|s| s.success()) {
+                let _ = std::fs::write(dotnet_mark(&self.paths, &self.launch.env_id), crate::install::MONO_VERSION);
+            }
+            // Closed while preparing: the program is not started.
+            if self.phase() != Phase::Closing {
+                match cmd.spawn() {
+                    Ok(mut c) => {
+                        record(&mut c, &self.log, file);
+                        child = c;
+                    }
+                    Err(e) => *self.failure.lock().unwrap() = Some(format!("Could not start Box64: {e}")),
+                }
+            } else {
+                ready = done.ok();
+            }
+        }
         let mut windows = vec![];
         let status = loop {
+            if let Some(s) = ready {
+                break s;
+            }
             if let Ok(Some(s)) = child.try_wait() {
                 break s;
             }
@@ -283,6 +316,30 @@ impl Drop for Session {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
     }
+}
+fn record(child: &mut Child, log: &Arc<Mutex<Log>>, file: Option<std::fs::File>) {
+    if let Some(s) = child.stdout.take() {
+        pump(s, log.clone(), file.as_ref().and_then(|f| f.try_clone().ok()));
+    }
+    if let Some(s) = child.stderr.take() {
+        pump(s, log.clone(), file);
+    }
+}
+/// Kept inside the prefix, so a reset environment is registered again.
+fn dotnet_mark(p: &Paths, env_id: &str) -> std::path::PathBuf {
+    p.prefix(env_id).join(".winos-dotnet")
+}
+/// The command that registers Wine Mono in an environment, when that was not done yet.
+fn dotnet_setup(p: &Paths, l: &Launch) -> Option<Command> {
+    let msi = format!("opt/wine/share/wine/mono/wine-mono-{}/support/winemono-support.msi", crate::install::MONO_VERSION);
+    let done = std::fs::read_to_string(dotnet_mark(p, &l.env_id)).is_ok_and(|v| v == crate::install::MONO_VERSION);
+    if done || !p.rootfs().join(&msi).is_file() {
+        return None;
+    }
+    let mut cmd = guest_command(p, &l.env_id, "wine", &l.config, DirectX::Gdi, l.logging, l.utc_offset);
+    cmd.args(["msiexec", "/i", &format!("Z:\\{}", msi.replace('/', "\\")), "/qn"]);
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    Some(cmd)
 }
 fn clear_tmp(p: &Paths) -> Result<()> {
     let t = p.tmp();

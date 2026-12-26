@@ -28,7 +28,8 @@
 | Direct3D 12 | Unverified | |
 | Fallback without Vulkan | Verified | Program gets a normal Direct3D error |
 | Screen sizes, scaling | Verified | Scaling in the harness; hardware scaling needs a phone |
-| OpenGL programs | Not implemented | No GLX |
+| OpenGL programs | Verified in emulation | Mesa llvmpipe on the processor; Zink on Adreno is untested |
+| Direct3D 9 to 11 without Vulkan | Verified in emulation | WineD3D over llvmpipe |
 | Vulkan on Mali and other GPUs (Vortek), VirGL, Zink | Not implemented | |
 | Screen effects, magnifier, frame counter, picture in picture | Not implemented | |
 
@@ -57,7 +58,8 @@
 | MSI | Verified | Package installed its file |
 | ZIP import | Verified by unit tests | |
 | BAT files | Unverified | |
-| .NET programs | Not implemented | Detected and explained; Wine Mono must be installed by hand |
+| .NET Framework programs | Verified in emulation | Wine Mono 10.1.0, set up automatically |
+| .NET 5 and newer | Not included | Detected by `runtimeconfig.json` and explained |
 | Library: search, sort, filter, favorites, grid, list, rename, icon | Verified by automated test | Every control is tapped and its effect compared with 0.1.2 |
 | Per-app settings | Verified by automated test | Values are saved; their effect on programs was not observed |
 | Home screen shortcuts | Verified | What a shortcut does, in Android 15 in a container; adding one to a home screen was not tested |

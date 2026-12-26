@@ -10,9 +10,14 @@ pub struct Facts<'a> {
     /// Lower-case DLL names from the program's import table.
     pub imports: &'a [String],
     pub dotnet: bool,
+    /// The program was built for .NET 5 or newer (it has a `runtimeconfig.json`).
+    pub dotnet_core: bool,
     /// Whether Direct3D through Vulkan is available.
     pub three_d: bool,
 }
+
+/// Said both when such a program is added and when it does not start.
+pub const DOTNET_CORE: &str = "It needs .NET 5 or newer, which Wine Mono does not provide. Run Microsoft's .NET Desktop Runtime installer in the same environment.";
 
 /// Lines worth showing: without Wine's and Box64's routine messages.
 pub fn relevant(log: &str) -> Vec<&str> {
@@ -41,17 +46,22 @@ pub fn explain(f: &Facts) -> Option<String> {
         };
         return Some(format!("{m}{more} is missing. {from}"));
     }
-    if f.dotnet || f.log.contains("Wine Mono") || f.log.contains("mscoree") {
-        return Some("It is a .NET program. It needs Wine Mono, which is not included.".into());
+    if f.dotnet_core || f.log.contains("You must install") && f.log.contains(".NET") || f.log.contains("hostfxr") {
+        return Some(DOTNET_CORE.into());
+    }
+    if f.log.contains("Wine Mono is not installed") {
+        return Some("It is a .NET program and Wine Mono was not found. Set up Windows support again in the Runtime page.".into());
     }
     if f.log.contains("is not owned by you") {
         return Some("The environment belongs to another user account. Reset the environment.".into());
     }
     let uses = |names: &[&str]| f.imports.iter().any(|i| names.iter().any(|n| i.starts_with(n)));
-    let graphics = if uses(&["opengl32", "glu32"]) {
-        Some("OpenGL, which WinOS does not support yet")
-    } else if !f.three_d && uses(&["d3d", "dxgi", "vulkan-1"]) {
-        Some("Direct3D or Vulkan, which needs a Qualcomm Adreno 6xx or 7xx chip")
+    let graphics = if !f.three_d && uses(&["vulkan-1"]) {
+        Some("Vulkan, which needs a Qualcomm Adreno 6xx or 7xx chip")
+    } else if !f.three_d && uses(&["d3d12"]) {
+        Some("Direct3D 12, which needs a Qualcomm Adreno 6xx or 7xx chip")
+    } else if !f.three_d && uses(&["d3d", "dxgi", "opengl32"]) {
+        Some("3D graphics, which the processor draws on this device. Newer features may be missing")
     } else {
         None
     };
@@ -59,6 +69,9 @@ pub fn explain(f: &Facts) -> Option<String> {
     let maybe = graphics.map(|g| format!(" It can use {g}. That may or may not be the reason.")).unwrap_or_default();
     if ["Unhandled page fault", "Unhandled exception", "unhandled exception", "Unhandled illegal instruction", "Unhandled stack overflow"].iter().any(|t| f.log.contains(t)) {
         return Some(format!("The program crashed while starting.{maybe} Please share the report from Diagnostics."));
+    }
+    if f.dotnet {
+        return Some("It is a .NET program. Wine Mono is included, but it does not cover every part of Microsoft's .NET Framework. That may be the reason.".into());
     }
     if !maybe.is_empty() {
         return Some(format!("It closed by itself.{maybe}"));
@@ -87,9 +100,20 @@ mod tests {
     #[test]
     fn graphics_needs_are_taken_from_the_program() {
         let d = ["kernel32.dll".to_string(), "d3d11.dll".into()];
-        assert!(explain(&Facts { imports: &d, ..Facts::default() }).unwrap().contains("Adreno"));
+        // Without Vulkan the processor draws Direct3D 9 to 11 and OpenGL; Direct3D 12 and Vulkan are not there.
+        assert!(explain(&Facts { imports: &d, ..Facts::default() }).unwrap().contains("processor"));
         assert_eq!(explain(&Facts { imports: &d, three_d: true, ..Facts::default() }), None);
-        assert!(explain(&Facts { imports: &["opengl32.dll".into()], three_d: true, ..Facts::default() }).unwrap().contains("OpenGL"));
+        assert_eq!(explain(&Facts { imports: &["opengl32.dll".into()], three_d: true, ..Facts::default() }), None);
+        for dll in ["d3d12.dll", "vulkan-1.dll"] {
+            assert!(explain(&Facts { imports: &[dll.into()], ..Facts::default() }).unwrap().contains("Adreno"));
+        }
+    }
+    #[test]
+    fn dotnet_needs_are_told_apart() {
+        let core = explain(&Facts { dotnet_core: true, ..Facts::default() }).unwrap();
+        assert!(core.contains(".NET 5 or newer"));
+        let framework = explain(&Facts { dotnet: true, ..Facts::default() }).unwrap();
+        assert!(framework.contains("Wine Mono is included") && framework.contains("may"));
     }
     #[test]
     fn a_crash_is_not_blamed_on_graphics() {

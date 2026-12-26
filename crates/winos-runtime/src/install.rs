@@ -8,11 +8,15 @@ use winos_core::paths::{disk_space, Paths};
 use winos_core::{invalid, Error, IoContext, Result};
 
 /// Raise when the bundled runtime changes; existing installs then refresh system files.
-pub const RUNTIME_VERSION: &str = "1";
+pub const RUNTIME_VERSION: &str = "2";
 pub const WINE_VERSION: &str = "10.10";
 pub const DEFAULT_BOX64: &str = "0.4.4";
 pub const TURNIP_VERSION: &str = "26.2.0";
-const NEED_MB: u64 = 900;
+/// OpenGL library built by `scripts/build-mesa.sh`: llvmpipe, softpipe and Zink.
+pub const MESA_VERSION: &str = "25.2.8";
+/// The Wine Mono release that Wine 10.10 asks for.
+pub const MONO_VERSION: &str = "10.1.0";
+const NEED_MB: u64 = 1200;
 
 pub type Progress<'a> = &'a mut dyn FnMut(f32, &str);
 
@@ -37,6 +41,10 @@ pub fn verify(p: &Paths) -> Vec<String> {
         "opt/wine/lib/wine/x86_64-windows/ntdll.dll",
         "opt/wine/lib/wine/i386-windows/ntdll.dll",
         "etc/config.box64rc",
+        "usr/lib/libGL.so.1.7.0",
+        "opt/wine/share/wine/mono/wine-mono-10.1.0/bin/libmono-2.0-x86.dll",
+        "opt/wine/share/wine/mono/wine-mono-10.1.0/bin/libmono-2.0-x86_64.dll",
+        "opt/wine/share/wine/mono/wine-mono-10.1.0/support/winemono-support.msi",
     ]
     .iter()
     .filter(|f| std::fs::metadata(r.join(f)).map_or(true, |m| m.len() == 0))
@@ -72,9 +80,11 @@ pub fn install(p: &Paths, a: &Assets, cancel: &AtomicBool, pr: Progress) -> Resu
         std::fs::remove_dir_all(&root).ctx("Could not remove old system files")?;
     }
     let opt = Options { relocate: true, filter: None };
-    step(a, "runtime/rootfs.tzst", &root, &opt, cancel, (0.0, 0.88), "Installing Wine and libraries", pr)?;
-    step(a, "runtime/extras.tzst", &root, &opt, cancel, (0.88, 0.92), "Installing audio and cursors", pr)?;
-    step(a, &format!("runtime/box64-{DEFAULT_BOX64}.tzst"), &root, &opt, cancel, (0.92, 1.0), "Installing Box64", pr)?;
+    step(a, "runtime/rootfs.tzst", &root, &opt, cancel, (0.0, 0.66), "Installing Wine and libraries", pr)?;
+    step(a, "runtime/extras.tzst", &root, &opt, cancel, (0.66, 0.68), "Installing audio and cursors", pr)?;
+    step(a, &format!("runtime/mesa-{MESA_VERSION}.tzst"), &root, &opt, cancel, (0.68, 0.76), "Installing OpenGL", pr)?;
+    step(a, &format!("runtime/mono-{MONO_VERSION}.tzst"), &root, &opt, cancel, (0.76, 0.95), "Installing .NET support (Wine Mono)", pr)?;
+    step(a, &format!("runtime/box64-{DEFAULT_BOX64}.tzst"), &root, &opt, cancel, (0.95, 1.0), "Installing Box64", pr)?;
     finish_box64(p)?;
     crate::patches::apply(p)?;
     std::fs::write(root.join("etc/config.box64rc"), a.read("runtime/default.box64rc")?).ctx("Could not write the Box64 settings")?;

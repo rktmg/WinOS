@@ -5,4 +5,6 @@
 
 See `docs/LICENSES.md` for the open points about corresponding source.
 
+`mesa/` holds our change to Mesa's Xlib GLX (MIT).
+
 `wine/` holds our correction to Wine 10.10 as a source patch (LGPL-2.1, like Wine).

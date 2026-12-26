@@ -403,7 +403,7 @@ impl Service {
         let text = if ok {
             format!("A Windows program started in {secs} s")
         } else if ended {
-            failure(&s, &pe::PeInfo::default(), false)
+            failure(&s, &pe::PeInfo::default(), None, false)
         } else {
             format!("The test program showed no window within {LIMIT} s")
         };
@@ -519,8 +519,8 @@ impl Service {
         if let Some(n) = [&i.product, &i.description].into_iter().find(|s| !s.is_empty()) {
             d.name = n.clone();
         }
-        if i.dotnet {
-            d.warning = Some("This program uses .NET. It needs Wine Mono installed in the environment first.".into());
+        if dotnet_core(file) {
+            d.warning = Some(crate::diagnose::DOTNET_CORE.into());
         }
         d.kind = if i.installer { AppKind::Installer } else { AppKind::Program };
         (d.path, d.arch, d.publisher, d.icon) = (win(file)?, i.arch, i.company, i.icon);
@@ -668,9 +668,12 @@ impl Service {
         };
         l.utc_offset = off;
         l.directx = environment::resolve_directx(l.config.directx, snap.device.turnip());
+        if !snap.device.turnip() {
+            l.config.opengl = OpenGl::Software;
+        }
         environment::create(&self.paths, &self.assets, &env.id)?;
         install::select_box64(&self.paths, &self.assets, &snap.state.settings.box64)?;
-        if l.directx != DirectX::Gdi && !self.paths.rootfs().join("usr/lib/libvulkan_freedreno.so").is_file() {
+        if (!matches!(l.directx, DirectX::Gdi | DirectX::WineGl) || l.config.opengl == OpenGl::Zink) && !self.paths.rootfs().join("usr/lib/libvulkan_freedreno.so").is_file() {
             install::apply_component(&self.paths, &self.assets, "turnip", install::TURNIP_VERSION, &self.paths.rootfs())?;
         }
         let marker = environment::apply_directx(&self.paths, &self.assets, &env, l.directx)?;
@@ -741,7 +744,8 @@ impl Service {
         let ok = s.ok();
         let reason = (!ok).then(|| {
             let host = s.launch.argv.first().and_then(|p| environment::host_path(&self.paths, env_id, p));
-            failure(s, &host.and_then(|h| pe::inspect(&h).ok()).unwrap_or_default(), s.launch.directx != DirectX::Gdi)
+            let info = host.as_deref().and_then(|h| pe::inspect(h).ok()).unwrap_or_default();
+            failure(s, &info, host.as_deref(), self.snapshot().device.turnip())
         });
         *s.failure.lock().unwrap() = reason.clone();
         self.update(|st| {
@@ -1012,10 +1016,23 @@ impl Service {
     }
 }
 
+/// .NET 5 and newer programs are started by a native file with a settings file beside it.
+fn dotnet_core(exe: &Path) -> bool {
+    exe.with_extension("runtimeconfig.json").is_file()
+}
+
 /// One or two sentences on why a session ended without a window.
-fn failure(s: &Session, p: &pe::PeInfo, three_d: bool) -> String {
+fn failure(s: &Session, p: &pe::PeInfo, host: Option<&Path>, three_d: bool) -> String {
     let log = s.log_tail();
-    let f = crate::diagnose::Facts { log: &log, code: s.exit_code(), signal: s.exit_signal(), imports: &p.imports, dotnet: p.dotnet, three_d };
+    let f = crate::diagnose::Facts {
+        log: &log,
+        code: s.exit_code(),
+        signal: s.exit_signal(),
+        imports: &p.imports,
+        dotnet: p.dotnet,
+        dotnet_core: host.is_some_and(dotnet_core),
+        three_d,
+    };
     crate::diagnose::explain(&f).unwrap_or_else(|| format!("It closed before showing a window, and Wine gave no reason (code {}).", s.exit_code().unwrap_or(-1)))
 }
 

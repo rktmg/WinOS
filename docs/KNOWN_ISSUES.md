@@ -1,10 +1,10 @@
 # Known issues
 
 1. **Little phone testing.** On a Xiaomi 2404ARN45A (Mali-G52, Android 16) setup works and the NextStudio 0.06 installer has run. Most tests run in Android 15 in a container, which has no SELinux, sound hardware or vendor battery rules.
-2. **3D only on Adreno.** Mali, PowerVR and Xclipse phones have no 3D path.
-3. **No OpenGL.** The display server has no GLX.
+2. **Hardware 3D only on Adreno.** Mali, PowerVR and Xclipse phones draw 3D on the processor. That is slow and warms the phone.
+3. **OpenGL is drawn by the processor.** Zink on Turnip (Adreno) can be chosen but has never been run.
 4. **3D frames are copied by the CPU.** Large screen sizes will cost speed. Winlator uses GPU buffers here.
-5. **.NET** programs need Wine Mono, which is not included.
+5. **.NET:** Wine Mono covers .NET Framework partly. .NET 5 and newer need Microsoft's runtime, installed by hand.
 6. **Windows are not Android windows.** Programs share one screen.
 7. **Transparent and shaped windows** appear with a solid background.
 8. **Coloured cursors** appear in black and white.

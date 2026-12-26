@@ -517,7 +517,7 @@ impl App {
         let wine = format!("Wine {}", install::WINE_VERSION);
         let rows = [
             ("box", 0, wine.as_str(), support, Page::Runtime),
-            ("speed", 1, "3D graphics", if turnip { ("Vulkan available".into(), t.ok) } else { ("Not available".into(), t.warn) }, Page::Diagnostics),
+            ("speed", 1, "3D graphics", if turnip { ("Vulkan available".into(), t.ok) } else { ("Processor only".into(), t.warn) }, Page::Diagnostics),
             ("storage", 7, "Storage", (format!("{} free", size_text(free)), if free > 2_000_000_000 { t.ok } else { t.warn }), Page::Files),
         ];
         let h = show.iter().filter(|s| **s).count() as f32 * rh + 8.0;

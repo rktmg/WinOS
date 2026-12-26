@@ -12,6 +12,8 @@ pub const PRESENT: u8 = 132;
 pub const SYNC: u8 = 133;
 pub const XINPUT: u8 = 134;
 pub const GENERIC: u8 = 135;
+/// Listed so that Wine enables OpenGL. Mesa renders in the client, so no GLX request reaches this server.
+pub const GLX: u8 = 136;
 const SHM_EVENT: u8 = 65;
 const SHM_ERROR: u8 = 128;
 const SYNC_EVENT: u8 = 70;
@@ -26,6 +28,7 @@ pub const TABLE: &[(&str, u8, u8, u8)] = &[
     ("SYNC", SYNC, SYNC_EVENT, SYNC_ERROR),
     ("XInputExtension", XINPUT, 80, 140),
     ("Generic Event Extension", GENERIC, 0, 0),
+    ("GLX", GLX, 95, 160),
 ];
 
 pub fn lookup(name: &[u8]) -> Option<(u8, u8, u8)> {

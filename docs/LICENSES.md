@@ -10,6 +10,9 @@ This is a working summary, not legal advice.
 | glibc | LGPL-2.1-or-later | https://sourceware.org/glibc |
 | Box64 | MIT | https://github.com/ptitSeb/box64 |
 | Mesa (Turnip) | MIT | https://gitlab.freedesktop.org/mesa/mesa |
+| Mesa 25.2.8 (libGL: llvmpipe, softpipe, Zink) | MIT | Ubuntu source `mesa=25.2.8-0ubuntu0.24.04.5`, `third_party/mesa`, `scripts/build-mesa.sh` |
+| LLVM 18 (inside libGL) | Apache-2.0 with LLVM exceptions | https://github.com/llvm/llvm-project |
+| Wine Mono 10.1.0 | several: LGPL, GPL, MIT, MS-PL, MPL-1.1, zlib, BSD; see `WineMono-COPYING.txt` | https://github.com/wine-mono/wine-mono/releases/tag/wine-mono-10.1.0 (binaries and `wine-mono-10.1.0-src.tar.xz`) |
 | DXVK | zlib | https://github.com/doitsujin/dxvk |
 | VKD3D | LGPL-2.1-or-later | https://gitlab.winehq.org/wine/vkd3d |
 | GStreamer | LGPL-2.1-or-later | https://gitlab.freedesktop.org/gstreamer/gstreamer |
@@ -26,7 +29,7 @@ The license texts are in `third_party/licenses` and are packed into the APK unde
 
 WinOS corrects one fault in the bundled `winealsa.so` (Wine 10.10, LGPL-2.1) on the device: requests for more than 32 sound channels are refused instead of overwriting memory. The change as source is `third_party/wine/winealsa-channel-limit.patch`, and the bytes are in `crates/winos-runtime/src/patches.rs`.
 
-While unpacking, WinOS replaces the text `com.winlator` with `com.winosapp` inside runtime files. Apart from these two changes, nothing is modified.
+While unpacking, WinOS replaces the text `com.winlator` with `com.winosapp` inside runtime files. Apart from these two changes, no file taken from Winlator is modified. The OpenGL library is our own build of Mesa with `third_party/mesa/winos-xlib-glx.patch`. From Wine Mono, build tools and reference assemblies are left out (`scripts/collect-mono.sh`).
 
 ## Before you publish WinOS
 
