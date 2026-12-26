@@ -864,7 +864,8 @@ impl Service {
             };
             let to = (now()..).map(|t| me.paths.backups().join(format!("{id}-{t}.tar.gz"))).find(|p| !p.exists()).unwrap();
             let text = |p: f32| if p < 0.7 { "Saving files. This can take several minutes" } else { "Checking the backup" };
-            let s = backup::create(&dir, &to, &[(backup::META, &meta)], cancel, &mut |p| pr(p, text(p))).map_err(|e| Error::Invalid(format!("{e}. No backup was saved")))?;
+            let s = backup::create(&dir, &to, &[(backup::META, &meta)], cancel, &|| me.no_return(cancel), &mut |p| pr(p, text(p)))
+                .map_err(|e| Error::Invalid(format!("{e}. No backup was saved")))?;
             let note = (!s.left_out.is_empty()).then(|| {
                 let more = if s.left_out.len() > 10 { format!("\nand {} more", s.left_out.len() - 10) } else { String::new() };
                 format!("The backup is complete except for these entries, which lead out of the environment:\n\n{}{more}", s.left_out[..s.left_out.len().min(10)].join("\n"))
@@ -1372,7 +1373,7 @@ mod tests {
         refuse(&bad, "damaged or incomplete");
         std::fs::create_dir_all(s.paths.files.join("other")).unwrap();
         let other = s.paths.files.join("other.tar.gz");
-        backup::create(&s.paths.files.join("other"), &other, &[], &AtomicBool::new(false), &mut |_| {}).unwrap();
+        backup::create(&s.paths.files.join("other"), &other, &[], &AtomicBool::new(false), &|| Ok(()), &mut |_| {}).unwrap();
         refuse(&other, "not a WinOS backup");
         *s.fake_free.lock().unwrap() = Some(10 << 20);
         refuse(&f, "Not enough storage");
@@ -1460,6 +1461,23 @@ mod tests {
             }
         }
         assert!(stopped.iter().all(|n| *n > 0), "{stopped:?}");
+        end(s);
+    }
+    /// Presses Cancel at the moment the finished file appears.
+    #[test]
+    fn a_backup_that_exists_can_no_longer_be_cancelled() {
+        let s = with_windows("lastcancel");
+        for n in 1..=40 {
+            s.backup_env("main").unwrap();
+            let done = || std::fs::read_dir(s.paths.backups()).is_ok_and(|d| d.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "gz")).count() == n);
+            while !done() {
+                std::hint::spin_loop();
+            }
+            s.cancel_job();
+            let text = s.snapshot().job.unwrap().detail;
+            assert!(!text.starts_with("Stopping"), "says that it stops, but backup {n} is saved");
+            assert_eq!(wait(&s).error, None);
+        }
         end(s);
     }
     #[test]

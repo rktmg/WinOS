@@ -21,7 +21,7 @@ impl Dir {
         p
     }
     fn backup(&self) -> Result<Summary> {
-        create(&self.p("env"), &self.p("b.tar.gz"), &[(META, b"{}")], &NO, &mut |_| {})
+        create(&self.p("env"), &self.p("b.tar.gz"), &[(META, b"{}")], &NO, &|| Ok(()), &mut |_| {})
     }
     fn open(&self) -> File {
         File::open(self.p("b.tar.gz")).unwrap()
@@ -263,7 +263,7 @@ fn nothing_is_left_out_without_a_word() {
 fn a_file_that_changes_meanwhile_is_an_error() {
     let d = Dir::new("change");
     let p = d.put("prefix/log.txt", &noise(1 << 20));
-    let r = create(&d.p("env"), &d.p("b.tar.gz"), &[], &NO, &mut |_| File::options().write(true).open(&p).unwrap().set_len(5).unwrap());
+    let r = create(&d.p("env"), &d.p("b.tar.gz"), &[], &NO, &|| Ok(()), &mut |_| File::options().write(true).open(&p).unwrap().set_len(5).unwrap());
     let e = r.unwrap_err().to_string();
     assert!(e.contains("log.txt") && e.contains("changed"), "{e}");
     assert!(!d.leftovers());
@@ -276,10 +276,13 @@ fn cancelling_a_backup_leaves_no_file_at_any_moment() {
     let before = tree(&d.p("env"));
     for at in [0.0, 0.01, 0.3, 0.69, 0.75, 0.95, 1.0] {
         let c = AtomicBool::new(false);
-        let r = create(&d.p("env"), &d.p("b.tar.gz"), &[], &c, &mut |p| c.store(p >= at, Ordering::Relaxed));
+        let r = create(&d.p("env"), &d.p("b.tar.gz"), &[], &c, &|| Ok(()), &mut |p| c.store(p >= at, Ordering::Relaxed));
         assert!(matches!(r, Err(Error::Cancelled)), "at {at}: {r:?}");
         assert!(!d.leftovers(), "at {at}");
     }
+    // The last moment, after everything was written and checked.
+    let r = create(&d.p("env"), &d.p("b.tar.gz"), &[], &NO, &|| Err(Error::Cancelled), &mut |_| {});
+    assert!(matches!(r, Err(Error::Cancelled)) && !d.leftovers());
     assert_eq!(tree(&d.p("env")), before);
 }
 #[test]

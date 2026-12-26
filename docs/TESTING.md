@@ -74,4 +74,6 @@ With the real Wine files, by hand with `winos-dev task backup|restore|keep|erase
 | One changed bit in a 1.5 GB backup | Refused, environments unchanged |
 | Notepad in a restored environment, and in one after a reset | Opens and closes normally |
 
+On Android 15 in a container (`scripts/test-android.sh`, part of every CI run), through the real interface and Android's file picker: backup, copy, replacing a copy, damaged backup, restore with a comparison of every hash and mode, both kinds of reset, Cancel in the middle of all three, and WinOS killed in the middle of all three. The environment has a file of 1.1 GB that is mostly a hole.
+
 Not tested on a phone.

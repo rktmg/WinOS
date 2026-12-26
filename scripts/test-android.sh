@@ -10,10 +10,15 @@ s() { sudo docker exec droid sh -c "$1"; }
 tap() { s "input tap $1 $2"; sleep "${3:-1.5}"; }
 shot() { s 'screencap -p /data/local/tmp/s.png'; sudo docker cp -q droid:/data/local/tmp/s.png "$tmp/s.png"; sudo chmod 644 "$tmp/s.png"
   [ -z "${SHOTS:-}" ] || python3 -c "
-import base64, io; from PIL import Image
-i = Image.open('$tmp/s.png').convert('RGB'); i.thumbnail((620, 620)); b = io.BytesIO(); i.save(b, 'JPEG', quality=60); print('SHOT $1', base64.b64encode(b.getvalue()).decode())"; }
+import base64, io
+try:
+    from PIL import Image
+    i = Image.open('$tmp/s.png').convert('RGB'); i.thumbnail((620, 620)); b = io.BytesIO(); i.save(b, 'JPEG', quality=60); b = b.getvalue()
+except ImportError:
+    b = open('$tmp/s.png', 'rb').read()
+print('SHOT $1', base64.b64encode(b).decode())"; }
 state() { s "cat $F/winos.json" | python3 -c "import json,sys; s=json.load(sys.stdin); print($1)" 2>/dev/null; }
-check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else failed=1; echo "FAIL $1: wanted '$2', got '$3'"; state "s.get('start_check'), s['activity'][:4]"; s "tail -20 $F/logs/last-run.log"
+check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else failed=1; echo "FAIL $1: wanted '$2', got '$3'"; SHOTS=1 shot "$(tr ' ' _ <<<"failed: $1")"; state "s.get('start_check'), s['activity'][:4]"; s "tail -20 $F/logs/last-run.log"
   [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=Android::$1: wanted '$2', got '$3'"; fi; }
 until_() { local i; for i in $(seq "$1"); do [ "$(state "$2")" = True ] && return 0; sleep 1; done; return 1; }
 # Width of Wine's title buttons in the registry, and whether WinOS keeps a record of older values.
@@ -92,6 +97,80 @@ if [ -f "$w/caption64.exe" ]; then
     check "the older version still works with the same data" "$old_v True" "$(s 'dumpsys package com.winosapp' | grep -o 'versionName=[^ ]*' | cut -d= -f2) $(state "len(s['apps'])>=$apps")"
   fi
 fi
+
+# Backup, restore, reset and Cancel, with a file of over 1 GB that is mostly a hole. Positions are for 1080x2340.
+E=$F/envs; B=$F/backups; D=/sdcard/Download; C=$E/main/prefix/drive_c; U="$(s "stat -c %u:%g $F/winos.json")"
+said() { state "s['activity'][0]['text']"; }
+# Every file with its hash, and mode and size of everything. Drive letters are made again at every start.
+all() { s "cd $E/$1 && { find prefix home -path prefix/dosdevices -prune -o -type f -print0 | sort -z | xargs -0 sha256sum; find prefix home -path prefix/dosdevices -prune -o -type d -print0 | sort -z | xargs -0 stat -c '%a %n'
+  find prefix home -path prefix/dosdevices -prune -o -type f -print0 | sort -z | xargs -0 stat -c '%a %s %n'; }" > "$tmp/$2"; }
+mine() { s "cd $E/$1/prefix/drive_c 2>/dev/null && find Folder* users/xuser/Documents/Work -type f -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum" | sha256sum | cut -c1-16; }
+hidden() { s "ls -A $E | grep '^[.]'; ls $B 2>/dev/null | grep part"; }
+app_() { s "mkdir -p '$C/Program Files/Test App'; echo x > '$C/Program Files/Test App/app.exe'; chown -R $U '$C/Program Files/Test App'"; }
+has_app() { s "[ -e '$C/Program Files/Test App/app.exe' ] && echo old || echo new"; }
+runtime() { stop; open; tap 410 190 2; }
+menu() { runtime; tap 936 1518; tap "$1" "$2" "${3:-0}"; }   # the menu of the main environment
+backup() { menu 718 1686; }
+reset() { menu 700 1906 3; }
+# Does something in the container as soon as a file or folder appears.
+when() { s "i=0; while ! ls -d $1 >/dev/null 2>&1 && [ \$i -lt 1500 ]; do i=\$((i+1)); sleep 0.02; done; $2"; }
+STOP='input tap 766 1364'; KILL='am force-stop com.winosapp'
+# Finds a text in Android's own file picker and taps it.
+find_() { local i at; for i in $(seq "${2:-8}"); do
+  at="$(s 'uiautomator dump /data/local/tmp/u.xml >/dev/null 2>&1; cat /data/local/tmp/u.xml' | python3 -c "
+import re, sys
+for n in re.findall(r'<node [^>]*>', sys.stdin.read()):
+    t = re.search(r' text=\"([^\"]*)\"', n); b = re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n)
+    if t and b and t[1].lower() == '$1'.lower(): b = [int(x) for x in b.groups()]; print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); break")"
+  [ -z "$at" ] || { tap $at 2; return 0; }; sleep 1; done; return 1; }
+choose() { runtime; tap 822 1854 4; find_ "$1" 3 || { tap 76 132 2; find_ Downloads 3; find_ "$1"; }; }
+newest() { s "ls -t $B/*.tar.gz | head -1"; }
+sum() { s "sha256sum '$1'" | cut -c1-64; }
+
+stop; s "rm -rf $D/*; mkdir -p '$C/users/xuser/Documents/Work/empty folder'; cd $C; for i in \$(seq -w 1 24); do mkdir 'Folder '\$i; echo \$i > 'Folder '\$i/a.txt; done
+  cd users/xuser/Documents/Work; echo 'मेरो काम' > 'नोट.txt'; : > empty.txt; echo 1 > private.txt; chmod 640 private.txt
+  dd if=/dev/urandom of=large.bin bs=1048576 count=1 seek=1100 2>/dev/null; dd if=/dev/urandom of=large.bin bs=1048576 count=1 conv=notrunc 2>/dev/null; chown -R $U $C"; app_
+all main before; m="$(mine main)"; echo "     $(grep -c . "$tmp/before") lines, large file: $(s "du -h $C/users/xuser/Documents/Work/large.bin; stat -c %s $C/users/xuser/Documents/Work/large.bin" | tr '\n' ' ')"
+same() { all "$1" now; cmp -s "$tmp/before" "$tmp/now" && echo same || { diff "$tmp/before" "$tmp/now" | head -5 >&2; echo different; }; }
+
+backup; when "$B/*.part" "sleep 1; $STOP"; until_ 20 "'backup' in s['activity'][0]['text']"
+check "backup: Cancel leaves no file and changes nothing" "Creating backup: Cancelled. No backup was saved,,same" "$(said),$(s "ls $B"),$(same main)"
+backup; when "$B/*.part" "sleep 1; $KILL"; part="$(hidden | wc -l)"; open
+check "backup: killed in the middle, the next start cleans up" "1,,same" "$part,$(hidden),$(same main)"
+backup; until_ 200 "s['activity'][0]['text'].startswith('Created and checked a backup')"; check "backup: a complete one is made and checked" "Created and checked a backup of,1" "$(said | grep -o '^Created and checked a backup of'),$(s "ls $B" | wc -l)"
+sleep 3; shot save; find_ SAVE; sleep 8; n="$(basename "$(newest)")"
+check "backup: the copy saved with Android's file picker is identical" "$(sum "$(newest)")" "$(sum "$D/$n")"
+s "head -c 300000 /dev/urandom >> $D/$n"; backup; until_ 200 "s['activity'][0]['text'].startswith('Created and checked')"
+for i in $(seq 60); do [ "$(s "ls $B" | grep -c 'gz$')" = 2 ] && break; sleep 2; done; sleep 4; find_ "$n"; find_ SAVE 3; find_ OK 4; sleep 8; shot replaced
+check "backup: replacing a longer file leaves nothing of it" "$(sum "$(newest)")" "$(sum "$D/$n")"
+
+s "cp $D/$n $D/damaged.tar.gz; printf damage | dd of=$D/damaged.tar.gz bs=1 seek=50000000 conv=notrunc 2>/dev/null"
+envs() { state "len(s['envs'])"; }
+choose damaged.tar.gz; until_ 120 "s['activity'][0]['text'].startswith('Restoring backup')"
+check "restore: a damaged backup is refused and nothing changes" "damaged 1  same" "$(said | grep -o damaged | head -1) $(envs) $(hidden) $(same main)"; shot damaged
+choose "$n"; when "$E/.restore" "sleep 0.5; $STOP"; until_ 30 "'Cancelled' in s['activity'][0]['text']"
+check "restore: Cancel changes nothing" "Restoring backup: Cancelled 1  same" "$(said | grep -o '^Restoring backup: Cancelled') $(envs) $(hidden) $(same main)"
+choose "$n"; when "$E/.restore" "sleep 0.5; $KILL"; part="$(hidden)"; open; sleep 3
+check "restore: killed in the middle, the next start cleans up" ".restore 1  same" "$part $(envs) $(hidden) $(same main)"
+choose "$n"; until_ 200 "len(s['envs'])==2"; sleep 2; stop
+check "restore: every file has the same hash, size and mode" "Restored a backup 2 same same" "$(said) $(envs) $(same restored) $(same main)"
+check "restore: the hole of the large file takes no space" "True" "$([ "$(s "du -k $E/restored/prefix/drive_c/users/xuser/Documents/Work/large.bin" | cut -f1)" -lt 10000 ] && echo True)"
+launch() { stop; s "am start -W -n com.winosapp/.MainActivity -a android.intent.action.VIEW --es app $(state "[a['id'] for a in s['apps'] if a['env_id']=='$1' and a['path'].endswith('test64.exe')][0]") >/dev/null"; sleep 25; shot "in-$1"
+  s "for p in \$(ps -A -o PID,NAME | grep 'test64.exe' | awk '{print \$1}'); do tr '\\0' '\\n' < /proc/\$p/environ | grep '^WINEPREFIX='; done" | sort -u; }
+check "restore: a Windows program runs in the restored environment" "WINEPREFIX=$E/restored/prefix" "$(launch restored)"
+
+stop; reset; shot reset; tap 766 2080 2; reset; tap 724 316; tap 312 2080 3; shot erase
+check "reset: Cancel, or erasing without the switch, does nothing" "old $m " "$(has_app) $(mine main) $(hidden)"
+for i in 1 2 3; do app_; reset; s "input tap 312 2080" & when "$E/.new-main" "sleep 0.2; $STOP"; wait; sleep 8; [ "$(has_app)" = new ] || break; done
+check "reset: Cancel in the middle changes nothing" "Resetting environment: Cancelled. The environment was not changed old $m " "$(said) $(has_app) $(mine main) $(hidden)"
+for t in 0.1 0.6 1.2 2; do app_; reset; s "input tap 312 2080" & when "$E/.new-main" "sleep $t; $KILL"; wait; h="$(hidden | tr '\n' ' ')"; open; sleep 3
+  check "reset: killed $t s after it began (left: $h), personal files and Windows are complete" "$m True " "$(mine main) $(s "[ -s $E/main/prefix/system.reg ] && [ -s $C/windows/system32/kernel32.dll ] && echo True") $(hidden)"; done
+app_; reset; tap 312 2080 1; until_ 60 "'kept personal files' in s['activity'][0]['text']"
+check "reset: keeps personal files and removes programs" "Reset an environment and kept personal files new $m " "$(said) $(has_app) $(mine main) $(hidden)"
+check "reset: a Windows program runs afterwards" "WINEPREFIX=$E/main/prefix" "$(launch main)"
+d="$(s "ls $F/shared" | sha256sum)"; stop; reset; tap 724 316; tap 920 1870; shot erase-on; tap 312 2080 1; until_ 60 "'erased drive C:' in s['activity'][0]['text']"
+check "reset: erases drive C: after the second yes, never drive D: or another environment" "Reset an environment and erased drive C: 0 True $m" \
+  "$(said) $(s "ls -d $C/Folder* $C/users/xuser/Documents/Work 2>/dev/null" | wc -l) $([ "$d" = "$(s "ls $F/shared" | sha256sum)" ] && echo True) $(mine restored)"
 check "no system call was refused" "0" "$(sudo dmesg | grep -c 'type=1326')"
 [ "$failed" = 0 ] || s 'logcat -d -t 80 "*:W"' | cut -c1-200
 sudo docker rm -f droid >/dev/null; rm -rf "$tmp"; exit "$failed"

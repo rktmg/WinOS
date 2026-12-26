@@ -407,6 +407,7 @@ impl App {
             self.host_event(&mut ui, e, session.as_deref(), &mut evs, &mut out);
         }
         ui.begin(&evs, dt);
+        ui.bars = (self.insets[0], self.insets[2]);
         match &session {
             Some(s) => self.session_view(&mut ui, s, &mut out),
             None => {

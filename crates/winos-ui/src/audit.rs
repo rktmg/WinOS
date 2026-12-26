@@ -607,6 +607,27 @@ fn reset_shows_what_goes_and_asks_twice_before_erasing() {
     press(&mut r, place);
     assert!(show(&r).is_none(), "confirmed");
 }
+/// A long list must not push the buttons under Android's navigation bar, where they cannot be tapped.
+#[test]
+fn a_long_question_stays_between_the_system_bars() {
+    for (w, h) in [(393, 851), (851, 393), (360, 640)] {
+        let mut r = Rig::new(Fixture::Full, w, h, 1.0);
+        for i in 0..40 {
+            let d = r.svc.paths.prefix("main").join(format!("drive_c/Folder {i}"));
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join("a"), "x").unwrap();
+        }
+        r.frames(vec![HostEvent::Insets([24.0, 0.0, 48.0, 0.0])], 1);
+        r.app.go(Page::Runtime);
+        r.app.ask_reset("main", "Main");
+        r.settle();
+        let hits = r.app.hits();
+        assert!(hits.len() >= 4, "two tabs and two buttons");
+        for b in hits {
+            assert!(b.y >= 24.0 && b.bottom() <= h as f32 - 48.0, "{b:?} on {w}x{h}");
+        }
+    }
+}
 fn r_at(x: f32, y: f32, w: f32, h: f32) -> R {
     R { x, y, w, h }
 }

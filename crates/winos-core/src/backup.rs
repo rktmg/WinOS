@@ -214,7 +214,8 @@ fn write(ar: &mut Archive, dir: &Path, items: &[Item], extra: &[(&str, &[u8])], 
 }
 /// Saves `dir` to the new file `to`, and `extra` with it. The file appears under its name only when it
 /// is complete and was read back without a difference; until then, and after any failure, there is none.
-pub fn create(dir: &Path, to: &Path, extra: &[(&str, &[u8])], cancel: &AtomicBool, pr: Progress) -> Result<Summary> {
+/// `commit` is called right before that. It fails when the task was cancelled.
+pub fn create(dir: &Path, to: &Path, extra: &[(&str, &[u8])], cancel: &AtomicBool, commit: &dyn Fn() -> Result<()>, pr: Progress) -> Result<Summary> {
     if to.exists() {
         return invalid("A backup with this name exists already");
     }
@@ -239,6 +240,7 @@ pub fn create(dir: &Path, to: &Path, extra: &[(&str, &[u8])], cancel: &AtomicBoo
             return invalid("The backup does not match the environment and was discarded. Try again");
         }
         cancelled(cancel)?;
+        commit()?;
         std::fs::rename(&tmp, to).map_err(write_error)?;
         sync_folder(to);
         Ok(Summary { left_out, ..sum })

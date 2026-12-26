@@ -169,6 +169,8 @@ pub struct Ui {
     mask: Vec<R>,
     /// Height kept free for the taskbar when messages are placed.
     pub bottom: f32,
+    /// Height of the system bars at the top and at the bottom. Dialogs stay between them.
+    pub bars: (f32, f32),
     /// Blur is on while frames are quick; slow devices get plain surfaces.
     pub glass: bool,
     began: Option<std::time::Instant>,
@@ -214,6 +216,7 @@ impl Ui {
             frame: 0,
             mask: vec![],
             bottom: 62.0,
+            bars: (0.0, 0.0),
             glass: true,
             began: None,
             cost: 0.0,
@@ -904,8 +907,9 @@ impl Ui {
         self.fill(r(0.0, 0.0, sw, sh), 0.0, Color(0, 0, 0, (if self.th.dark { 130.0 } else { 80.0 } * v) as u8));
         let w = w.min(sw - 24.0);
         let (top, foot) = (58.0, 70.0);
-        let h = (body_h + top + 16.0 + foot).min(sh - 24.0);
-        let a = r((sw - w) / 2.0, (sh - h) / 2.0 + (1.0 - v) * 14.0, w, h);
+        let h = (body_h + top + 16.0 + foot).min(sh - 24.0 - self.bars.0 - self.bars.1);
+        let y = ((sh - h) / 2.0).min(sh - self.bars.1 - 12.0 - h).max(self.bars.0 + 12.0);
+        let a = r((sw - w) / 2.0, y + (1.0 - v) * 14.0, w, h);
         let t = self.th;
         self.cv.shadow(a.scaled(self.s), R_OVER * self.s, 28.0 * self.s, 10.0 * self.s, Color(0, 0, 0, (90.0 * v) as u8));
         self.fill(a, R_OVER, t.inset);

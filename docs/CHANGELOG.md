@@ -6,6 +6,8 @@
 - **Restoring** checks the whole file and the free space first and always adds a new environment. A damaged, incomplete or cancelled restore changes nothing. Backups of 0.3.0 and earlier still work, but have no checksums to check.
 - **Reset** offers **Keep my files** and **Erase everything**, and lists what is deleted and what stays. Erasing needs a second switch. The new environment is complete before the old one goes. An interrupted reset is undone or completed at the next start.
 - **Cancel** works during backup, restore, reset and the creation of an environment, and stops Windows setup while files are unpacked. At the last step of a task it is switched off. Deleting an environment and exporting the registry cannot be cancelled.
+- A long list in the question before a reset no longer pushes its buttons under Android's navigation bar.
+- Saving a copy over an existing, longer file no longer leaves the end of the old file in it.
 
 ## 0.3.0-modern-test (26 December 2026, experiment, not a release)
 

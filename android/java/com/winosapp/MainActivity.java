@@ -274,7 +274,7 @@ public class MainActivity extends Activity {
     }
     private void copyOut(String from, Uri to) {
         boolean ok = false;
-        try (InputStream in = new FileInputStream(from); OutputStream out = getContentResolver().openOutputStream(to)) {
+        try (InputStream in = new FileInputStream(from); OutputStream out = getContentResolver().openOutputStream(to, "wt")) { // "w" alone may keep the end of a longer file
             byte[] b = new byte[1 << 17];
             for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
             ok = true;
