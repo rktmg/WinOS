@@ -115,8 +115,9 @@ reset() { menu 700 1906 3; }
 # Does something in the container as soon as a file or folder appears.
 when() { s "i=0; while ! ls -d $1 >/dev/null 2>&1 && [ \$i -lt 1500 ]; do i=\$((i+1)); sleep 0.02; done; $2"; }
 STOP='input tap 766 1364'; KILL='am force-stop com.winosapp'
-# Android's own file picker, opened by WinOS. The newest file is the first one.
-choose() { runtime; tap 822 1854 4; tap 76 132 2; tap 272 604 4; tap 295 906 0; }
+# Android's own file picker, opened by WinOS. The newest file is the first one. Deleted files stay in its list, so every
+# file gets a new name.
+k=0; choose() { k=$((k+1)); s "cp ${1:-$(newest)} $D/restore-$k.tar.gz"; runtime; tap 822 1854 4; tap 76 132 2; tap 272 604 4; tap 295 906 0; }
 save() { tap 918 2141 "${1:-10}"; }
 # Taps the rightmost button of the question that Android asks. Only its buttons are coloured in this part of the screen.
 yes_() { local at; s 'screencap /data/local/tmp/s.raw'; sudo docker cp -q droid:/data/local/tmp/s.raw "$tmp/s.raw"; sudo chmod 644 "$tmp/s.raw"
@@ -143,13 +144,13 @@ backup; until_ 200 "s['activity'][0]['text'].startswith('Created and checked a b
 sleep 4; shot save; save; n="$(basename "$(newest)")"
 check "backup: the copy saved with Android's file picker is identical" "$(sum "$(newest)")" "$(sum "$D/$n")"
 s "head -c 300000 /dev/urandom >> $D/$n"; backup; until_ 200 "s['activity'][0]['text'].startswith('Created and checked')"
-for i in $(seq 60); do [ "$(s "ls $B" | grep -c 'gz$')" = 2 ] && break; sleep 2; done; sleep 5; tap 295 731; save 2; shot replace; yes_; shot replaced
+for i in $(seq 60); do [ "$(s "ls $B" | grep -c 'gz$')" = 2 ] && break; sleep 2; done; sleep 5; tap 295 731 2; SHOTS=1 shot replace1; save 2; SHOTS=1 shot replace2; yes_; SHOTS=1 shot replace3; s "ls -la $D"
 check "backup: replacing a longer file leaves nothing of it" "$(sum "$(newest)")" "$(sum "$D/$n")"
 
-s "cp $D/$n $D/damaged.tar.gz; printf damage | dd of=$D/damaged.tar.gz bs=1 seek=50000000 conv=notrunc 2>/dev/null"
+s "cp $(newest) /data/local/tmp/damaged; printf damage | dd of=/data/local/tmp/damaged bs=1 seek=50000000 conv=notrunc 2>/dev/null"
 envs() { state "len(s['envs'])"; }
-choose; until_ 120 "s['activity'][0]['text'].startswith('Restoring backup')"
-check "restore: a damaged backup is refused and nothing changes" "damaged 1  same" "$(said | grep -o damaged | head -1) $(envs) $(hidden) $(same main)"; shot damaged; s "rm $D/damaged.tar.gz"
+choose /data/local/tmp/damaged; until_ 120 "s['activity'][0]['text'].startswith('Restoring backup')"
+check "restore: a damaged backup is refused and nothing changes" "damaged 1  same" "$(said | grep -o damaged | head -1) $(envs) $(hidden) $(same main)"; shot damaged; s "rm /data/local/tmp/damaged"
 choose; when "$E/.restore" "sleep 0.5; $STOP"; until_ 30 "'Cancelled' in s['activity'][0]['text']"
 check "restore: Cancel changes nothing" "Restoring backup: Cancelled 1  same" "$(said | grep -o '^Restoring backup: Cancelled') $(envs) $(hidden) $(same main)"
 choose; when "$E/.restore" "sleep 0.5; $KILL"; part="$(hidden)"; open; sleep 3
@@ -158,6 +159,7 @@ choose; until_ 200 "len(s['envs'])==2"; sleep 2; stop
 check "restore: every file has the same hash, size and mode" "Restored a backup 2 same same" "$(said) $(envs) $(same restored) $(same main)"
 check "restore: the hole of the large file takes no space" "True" "$([ "$(s "du -k $E/restored/prefix/drive_c/users/xuser/Documents/Work/large.bin" | cut -f1)" -lt 10000 ] && echo True)"
 launch() { stop; s "am start -W -n com.winosapp/.MainActivity -a android.intent.action.VIEW --es app $(state "[a['id'] for a in s['apps'] if a['env_id']=='$1' and a['path'].endswith('test64.exe')][0]") >/dev/null"; sleep 25; shot "in-$1"
+  [ -n "$(s 'pidof com.winosapp')" ] || s "dumpsys activity exit-info com.winosapp | head -14; logcat -b crash -d -t 60" >&2
   s "for p in \$(ps -A -o PID,NAME | grep 'test64.exe' | awk '{print \$1}'); do tr '\\0' '\\n' < /proc/\$p/environ | grep '^WINEPREFIX='; done" | sort -u; }
 check "restore: a Windows program runs in the restored environment" "WINEPREFIX=$E/restored/prefix" "$(launch restored)"
 
