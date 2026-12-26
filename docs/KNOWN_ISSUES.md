@@ -14,3 +14,4 @@
 12. **A crash in WinOS ends the whole app**, including the Windows program. The reason is saved for the next report.
 13. **Backups contain drive C: and the registry, not drive D:.** Imported files on drive D: need a copy of their own.
 14. **A reset needs space for a second environment** (about 450 MB) while it works. Files that were saved inside a program's own folder are deleted with the program, also with **Keep my files**; the question before the reset says so.
+15. **A home screen shortcut can close WinOS.** When WinOS is not running yet and a shortcut starts a program, Android ends WinOS some seconds later (`ForegroundServiceDidNotStartInTimeException`), seen on Android 15 in the container. Opening WinOS first and starting the program there works. Not part of stage 1 and not corrected.
