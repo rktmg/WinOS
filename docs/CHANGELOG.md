@@ -1,7 +1,8 @@
 # Changelog
 
-## Stage 1: backup, restore, reset and Cancel (26 December 2026, branch `stage1-backup-safety`, not a release)
+## 0.3.1 (26 December 2026, not tested on a phone, not published)
 
+- **Home screen shortcuts** no longer close WinOS. WinOS took the program that a shortcut had just started for finished, since 0.1.2 or earlier.
 - **Backups** now contain sparse files, files over 1 GB, empty folders, permissions and links inside the environment. Every backup has a list with sizes and SHA-256 checksums and is read back completely before it is called saved. Before, sparse files were lost without a message and large backups could not be restored. A file that cannot be read stops the backup. Links that lead outside the environment are not saved, and WinOS says which.
 - **Restoring** checks the whole file and the free space first and always adds a new environment. A damaged, incomplete or cancelled restore changes nothing. Backups of 0.3.0 and earlier still work, but have no checksums to check.
 - **Reset** offers **Keep my files** and **Erase everything**, and lists what is deleted and what stays. Erasing needs a second switch. The new environment is complete before the old one goes. An interrupted reset is undone or completed at the next start.

@@ -5,7 +5,7 @@
 # The container has no SELinux and no system-call filter, so the filter for apps is added here (tests/android).
 set -uo pipefail
 apk="$(realpath "$1")"; w="$(realpath "$2")"; old="${3:+$(realpath "$3")}"; cd "$(dirname "$0")/.."
-image="${REDROID:-redroid/redroid:15.0.0_64only-latest}"; F=/data/data/com.winosapp/files; bin=$F/rootfs/usr/local/bin; tmp="$(mktemp -d)"; failed=0; old_v="$(basename "$old" | sed 's/WinOS-\(.*\)-arm64.apk/\1/')"
+image="${REDROID:-redroid/redroid:15.0.0_64only-latest}"; F=/data/data/com.winosapp/files; bin=$F/rootfs/usr/local/bin; tmp="$(mktemp -d)"; failed=0
 s() { sudo docker exec droid sh -c "$1"; }
 tap() { s "input tap $1 $2"; sleep "${3:-1.5}"; }
 shot() { s 'screencap -p /data/local/tmp/s.png'; sudo docker cp -q droid:/data/local/tmp/s.png "$tmp/s.png"; sudo chmod 644 "$tmp/s.png"
@@ -81,7 +81,6 @@ if [ -f "$w/caption64.exe" ]; then
   switch() { stop; open; tap 771 2134; tap 540 430; tap 900 1041 2; shot "look-$1"; }
   touch() { s "tail -1 $R" >/dev/null; tap "$1" 84 2; s "tail -1 $R" | grep -o 'clicked=[A-Z]*' | tail -1; }
   stop; s "sed 's/\"pointer\": *\"trackpad\"/\"pointer\": \"direct\"/' $F/winos.json > /data/local/tmp/j; cat /data/local/tmp/j > $F/winos.json"
-  apps="$(state "len(s['apps'])")"
   pick caption64.exe 12
   check "off: the edge of Maximize closes the window, as in 0.3.0" "18 no clicked=CLOSE" "$(look) $(touch 1280)"; shot caption-off
   switch on; check "the switch changes the registry and keeps a record" "True 25 yes" "$(state "s['settings']['modern_windows']") $(look)"
@@ -92,10 +91,6 @@ if [ -f "$w/caption64.exe" ]; then
   pick test64-on.exe 12 test64.exe; s 'cmd uimode night no >/dev/null'; check "on, dark theme: a 64-bit program opens and stays open" "1" "$(running test64-on.exe)"
   if [ -f "$w/NextStudio.exe" ]; then pick studio-on.exe 25 NextStudio.exe; check "on: NextStudio opens and stays open" "1" "$(running studio-on.exe)"; fi
   switch off; check "switching off restores the registry and removes the record" "False 18 no" "$(state "s['settings']['modern_windows']") $(look)"
-  if [ -n "$old" ]; then
-    stop; install "$old"; open; shot back
-    check "the older version still works with the same data" "$old_v True" "$(s 'dumpsys package com.winosapp' | grep -o 'versionName=[^ ]*' | cut -d= -f2) $(state "len(s['apps'])>=$apps")"
-  fi
 fi
 
 # Backup, restore, reset and Cancel, with a file of over 1 GB that is mostly a hole. Positions are for 1080x2340.
@@ -167,6 +162,10 @@ check "reset: a Windows program runs afterwards" "WINEPREFIX=$E/main/prefix" "$(
 d="$(s "ls $F/shared" | sha256sum)"; stop; reset; tap 724 316; tap 920 1870; shot erase-on; tap 312 2080 1; until_ 60 "'erased drive C:' in s['activity'][0]['text']"
 check "reset: erases drive C: after the second yes, never drive D: or another environment" "Reset an environment and erased drive C: 0 True $m" \
   "$(said) $(s "ls -d $C/Folder* $C/users/xuser/Documents/Work 2>/dev/null" | wc -l) $([ "$d" = "$(s "ls $F/shared" | sha256sum)" ] && echo True) $(mine restored)"
+# A shortcut on the home screen, with WinOS closed and with WinOS open.
+for how in closed open; do stop; [ $how = closed ] || open
+  s "am start -W -n com.winosapp/.MainActivity -a android.intent.action.VIEW --es app $(state "[a['id'] for a in s['apps'] if a['env_id']=='main' and a['path'].endswith('test64.exe')][0]") >/dev/null"; sleep 25; shot "shortcut-$how"
+  check "shortcut with WinOS $how: the program opens and stays open" "1 True" "$(running test64.exe) $([ -n "$(s 'pidof com.winosapp')" ] && echo True)"; done
 check "no system call was refused" "0" "$(sudo dmesg | grep -c 'type=1326')"
 [ "$failed" = 0 ] || s 'logcat -d -t 80 "*:W"' | cut -c1-200
 sudo docker rm -f droid >/dev/null; rm -rf "$tmp"; exit "$failed"

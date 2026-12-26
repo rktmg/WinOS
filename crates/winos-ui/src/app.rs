@@ -803,7 +803,8 @@ impl App {
         h - self.kb - 46.0
     }
     fn finish_session(&mut self, ui: &mut Ui) {
-        let Some(s) = self.svc.session() else { return };
+        // One that a shortcut started in this very frame has not ended.
+        let Some(s) = self.svc.session().filter(|s| s.phase() == Phase::Ended) else { return };
         self.svc.clear_session();
         self.snap = self.svc.snapshot();
         self.cmds.extend([HostCmd::Landscape(false), HostCmd::Foreground(None), HostCmd::Keyboard(false)]);

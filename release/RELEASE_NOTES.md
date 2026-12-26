@@ -1,13 +1,20 @@
-# WinOS 0.3.0
+# WinOS 0.3.1
 
-WinOS is now a desktop with wallpaper, icons, a taskbar with Start, Search and a clock, and windows that can be minimized, maximized and closed. All functions of the earlier versions are still there, and the parts that run Windows programs are unchanged. Install it over an earlier version: your programs and settings stay, and setup is not needed again. Tested in Android 15 on an ARM64 server. This version has not been tested on a phone yet.
+Backups, restores and resets are safe now, and home screen shortcuts work.
+
+- Backups contain every file, also large ones and files with holes, and are checked before they count as saved. **Please make new backups:** those of 0.3.0 and earlier can be restored, but may lack files.
+- Reset can keep your files, and shows first what is deleted.
+- Cancel works during backup, restore and reset.
+- New setting **Modern Window Appearance** (Settings > Appearance), off by default.
+
+Install it over an earlier version: your programs and settings stay, and setup is not needed again. Do not uninstall the earlier version, because Android then deletes everything in WinOS. Wine, Box64 and the other Windows files are the same as in 0.3.0. Tested in Android 15 on an ARM64 server. This version has not been tested on a phone yet.
 
 ## Install
 
 Needs a 64-bit ARM phone with Android 8 or newer and about 1 GB of free storage.
 
 1. Check the download: `sha256sum -c SHA256SUMS`
-2. Open `WinOS-0.3.0-arm64.apk` on the phone and allow the installation.
+2. Open `WinOS-0.3.1-arm64.apk` on the phone and allow the installation.
 3. Tap **Set up now**, then open Runtime > Notepad as a first test.
 
 Play Protect may warn about the older target version. Wine needs it, see `docs/ANDROID_SETUP.md`.

@@ -126,7 +126,7 @@ fn steps(s: &Session, list: &[String]) -> Res<()> {
     Ok(())
 }
 /// `winos-dev ui WIDTHxHEIGHT@SCALE [steps]`: drives the real interface without a phone.
-/// Steps: `page:NAME`, `tap:X,Y`, `swipe:X,Y,DY`, `text:T`, `back`, `dark:0|1`, `wait:MS`, `phase` (until a session runs), `shot:FILE`.
+/// Steps: `page:NAME`, `tap:X,Y`, `swipe:X,Y,DY`, `text:T`, `back`, `launch:ID`, `dark:0|1`, `wait:MS`, `phase` (until a session runs), `shot:FILE`.
 fn ui_run(svc: Arc<Service>, size: &str, list: &[String]) -> Res<()> {
     use winos_ui::play::{Phase as P, Touch};
     use winos_ui::{App, HostEvent, Page};
@@ -168,6 +168,8 @@ fn ui_run(svc: Arc<Service>, size: &str, list: &[String]) -> Res<()> {
                 frames(&mut app, vec![], 3);
             }
             "back" => frames(&mut app, vec![HostEvent::Back], 2),
+            // As from a shortcut on the home screen.
+            "launch" => frames(&mut app, vec![HostEvent::Launch(v.into())], 2),
             "dark" => frames(&mut app, vec![HostEvent::Dark(v == "1")], 2),
             "insets" => frames(&mut app, vec![HostEvent::Insets([nums[0], nums[1], nums[2], nums[3]])], 2),
             "wait" => {

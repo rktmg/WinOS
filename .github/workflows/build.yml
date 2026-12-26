@@ -50,6 +50,7 @@ jobs:
             (cd release && sha256sum -c SHA256SUMS)
             echo "::notice title=APK::Every file in the released APK matches this build"
             scripts/package.sh
+            mkdir -p out && cp "release/WinOS-$v-arm64.apk" out/released.apk
           else
             echo "::warning title=APK::Source changed since the released APK. The ZIP contains this build with a throwaway signature"
             scripts/package.sh target/apk/WinOS.apk
@@ -92,5 +93,8 @@ jobs:
         with: { name: windows-test-input, path: out }
       - name: Open Windows programs in Android 15
         run: |
-          scripts/test-android.sh out/WinOS.apk out/wtest | tee result.txt
+          # The released APK, when it is this build: only its signature allows an update from the version before.
+          if [ -f out/released.apk ]; then set -- out/released.apk out/wtest release/WinOS-0.3.0-arm64.apk; else set -- out/WinOS.apk out/wtest; fi
+          echo "Tested: $(sha256sum "$1")"
+          scripts/test-android.sh "$@" | tee result.txt
           echo "::notice title=Real Android::$(grep -E '^(Android|ok|FAIL)' result.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
