@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (26 December 2026, not tested on a phone, not published)
+
+- **The desktop adapts to the display.** Icons, Dashboard and taskbar each have their own area, one below the other on an upright phone and side by side on a phone on its side. They never overlap. What does not fit can be scrolled.
+- **Dashboard:** hide, collapse or move it, and switch each section on its own. The introduction appears only while the library is empty and stays away once it is closed.
+- **Shortcuts:** hold an icon to open, pin, rename, hide or remove it or to see its properties; hold and drag to move it. Removing or hiding a shortcut never touches the program. Settings > Desktop brings everything back.
+- **Taskbar:** icons only, or icons with names, in three sizes. Programs can be pinned. Open and active windows are marked. What does not fit is in a **More** menu, and holding a button shows its full name.
+- **Windows:** several can be open at once, also on a phone. On a phone on its side and on tablets they can be moved, and sized down to 340 x 200 dp. A maximized window reaches the edges beside the camera, so the wallpaper no longer shows there. Each window remembers a place for upright and one for sideways.
+- **Turning the phone** keeps windows, pages, search text and choices.
+- **Soft keyboard:** the Start menu, dialogs and fields stay above it, also on a phone on its side.
+- New category **Settings > Desktop** with Icons, Dashboard, Taskbar and Layout. Everything there is saved in `winos.json`; files of earlier versions are read as before.
+- Wine, Box64, setup, start, graphics and sound are unchanged.
+
 ## 0.3.1 (26 December 2026, not tested on a phone, not published)
 
 - **Home screen shortcuts** no longer close WinOS. WinOS took the program that a shortcut had just started for finished, since 0.1.2 or earlier.

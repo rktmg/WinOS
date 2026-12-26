@@ -184,6 +184,182 @@ pub struct Environment {
     pub directx_installed: String,
 }
 
+choice!(IconSize { Small = "Small", #[default] Medium = "Medium", Large = "Large" });
+choice!(IconSpacing { Compact = "Compact", #[default] Normal = "Normal", Wide = "Wide" });
+choice!(
+    /// Where the Dashboard lies. In portrait it shares one column with the icons, in landscape it has its own.
+    DashSide { #[default] After = "Right, or below the icons", Before = "Left, or above the icons" }
+);
+choice!(DeskLayout { #[default] Auto = "Follow the screen", Portrait = "Always portrait", Landscape = "Always landscape" });
+choice!(WindowFit { #[default] Auto = "Fit to the screen", Full = "Always maximized" });
+
+/// Sections that can have a shortcut or a taskbar button. A program's key is `app:` and its id.
+pub const SECTIONS: [&str; 6] = ["apps", "add", "files", "settings", "runtime", "diagnostics"];
+
+/// How the desktop, its Dashboard and the taskbar look, and which shortcuts they have.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Desktop {
+    pub dashboard: bool,
+    pub collapsed: bool,
+    pub side: DashSide,
+    /// The introduction, which is only for an empty library. Closing it turns this off.
+    pub add_card: bool,
+    pub recent: bool,
+    pub wine: bool,
+    pub graphics: bool,
+    pub storage: bool,
+    pub activity: bool,
+    pub icons: bool,
+    pub icon_size: IconSize,
+    pub spacing: IconSpacing,
+    /// Names beside or below the taskbar icons.
+    pub labels: bool,
+    pub bar_size: IconSize,
+    /// Marks open and active windows in the taskbar.
+    pub marks: bool,
+    pub pins: Vec<String>,
+    pub layout: DeskLayout,
+    pub windows: WindowFit,
+    /// Order chosen by the user. Empty keeps the automatic one, where the programs used last come first.
+    pub order: Vec<String>,
+    pub hidden: Vec<String>,
+    /// Keys without a shortcut. New programs are not in it, so they get one.
+    pub removed: Vec<String>,
+    /// Names given to shortcuts. The program itself keeps its name.
+    pub names: BTreeMap<String, String>,
+}
+impl Default for Desktop {
+    fn default() -> Self {
+        Self {
+            dashboard: true,
+            collapsed: false,
+            side: DashSide::After,
+            add_card: true,
+            recent: true,
+            wine: true,
+            graphics: true,
+            storage: true,
+            activity: true,
+            icons: true,
+            icon_size: IconSize::Medium,
+            spacing: IconSpacing::Normal,
+            labels: false,
+            bar_size: IconSize::Medium,
+            marks: true,
+            pins: SECTIONS.map(String::from).into(),
+            layout: DeskLayout::Auto,
+            windows: WindowFit::Auto,
+            order: vec![],
+            hidden: vec![],
+            removed: vec!["apps".into(), "settings".into()],
+            names: BTreeMap::new(),
+        }
+    }
+}
+/// The program a key stands for.
+pub fn key_app(key: &str) -> Option<&str> {
+    key.strip_prefix("app:")
+}
+impl Desktop {
+    /// Everything that could have a shortcut, in the automatic order.
+    fn all(apps: &[App]) -> Vec<String> {
+        let mut l: Vec<&App> = apps.iter().collect();
+        l.sort_by_key(|a| (!a.favorite, std::cmp::Reverse((a.last_run, a.added))));
+        let first = ["files", "runtime", "diagnostics", "apps", "settings"].map(String::from);
+        first.into_iter().chain(l.iter().map(|a| format!("app:{}", a.id))).chain(["add".into()]).collect()
+    }
+    /// Keys of all shortcuts, hidden ones included.
+    pub fn shortcuts(&self, apps: &[App]) -> Vec<String> {
+        let all = Self::all(apps);
+        let mut l: Vec<String> = self.order.iter().filter(|k| all.contains(k)).cloned().collect();
+        l.extend(all.into_iter().filter(|k| !self.order.contains(k)));
+        l.retain(|k| !self.removed.contains(k));
+        l
+    }
+    /// Shortcuts on the desktop.
+    pub fn visible(&self, apps: &[App]) -> Vec<String> {
+        let mut l = self.shortcuts(apps);
+        l.retain(|k| !self.hidden.contains(k));
+        l
+    }
+    /// What has no shortcut.
+    pub fn missing(&self, apps: &[App]) -> Vec<String> {
+        let mut l = Self::all(apps);
+        l.retain(|k| self.removed.contains(k));
+        l
+    }
+    /// Puts a shortcut in front of another one, or at the end. From then on the order is the user's.
+    pub fn move_before(&mut self, apps: &[App], key: &str, before: Option<&str>) {
+        let mut l = self.shortcuts(apps);
+        if before == Some(key) || !l.iter().any(|k| k == key) {
+            return;
+        }
+        l.retain(|k| k != key);
+        let at = before.and_then(|b| l.iter().position(|k| k == b)).unwrap_or(l.len());
+        l.insert(at, key.into());
+        self.order = l;
+    }
+    pub fn hide(&mut self, key: &str, hide: bool) {
+        self.hidden.retain(|k| k != key);
+        if hide {
+            self.hidden.push(key.into());
+        }
+    }
+    /// Takes a shortcut away. The program stays installed and in the library.
+    pub fn remove(&mut self, key: &str) {
+        self.hide(key, false);
+        self.order.retain(|k| k != key);
+        self.names.remove(key);
+        if !self.removed.iter().any(|k| k == key) {
+            self.removed.push(key.into());
+        }
+    }
+    pub fn add(&mut self, key: &str) {
+        self.hide(key, false);
+        self.removed.retain(|k| k != key);
+    }
+    /// An empty name brings back the original one.
+    pub fn rename(&mut self, key: &str, name: &str) {
+        let name: String = name.trim().chars().filter(|c| !c.is_control()).take(60).collect();
+        if name.is_empty() {
+            self.names.remove(key);
+        } else {
+            self.names.insert(key.into(), name);
+        }
+    }
+    pub fn pin(&mut self, key: &str, pin: bool) {
+        self.pins.retain(|k| k != key);
+        if pin {
+            self.pins.push(key.into());
+        }
+    }
+    /// Moves a taskbar button by one place.
+    pub fn move_pin(&mut self, key: &str, later: bool) {
+        if let Some(i) = self.pins.iter().position(|k| k == key) {
+            let j = if later { i + 1 } else { i.wrapping_sub(1) };
+            if j < self.pins.len() {
+                self.pins.swap(i, j);
+            }
+        }
+    }
+    /// Icons, their order, names and size as they were at first. Taskbar and Dashboard stay.
+    pub fn restore_icons(&mut self) {
+        let d = Self::default();
+        (self.icons, self.icon_size, self.spacing) = (d.icons, d.icon_size, d.spacing);
+        (self.order, self.hidden, self.removed, self.names) = (d.order, d.hidden, d.removed, d.names);
+    }
+    /// Forgets programs that left the library, so a new one with the same id starts fresh.
+    pub fn clean(&mut self, apps: &[App]) {
+        let known = |k: &String| SECTIONS.contains(&k.as_str()) || key_app(k).is_some_and(|id| apps.iter().any(|a| a.id == id));
+        for l in [&mut self.order, &mut self.hidden, &mut self.removed, &mut self.pins] {
+            let mut seen = std::collections::HashSet::new();
+            l.retain(|k| known(k) && seen.insert(k.clone()));
+        }
+        self.names.retain(|k, _| known(k));
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -200,6 +376,7 @@ pub struct Settings {
     pub box64: String,
     /// Light title bars in Windows programs. Off keeps Wine's own look.
     pub modern_windows: bool,
+    pub desktop: Desktop,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -215,6 +392,7 @@ impl Default for Settings {
             logging: false,
             box64: "0.4.4".into(),
             modern_windows: false,
+            desktop: Desktop::default(),
         }
     }
 }
@@ -270,6 +448,7 @@ impl State {
         self.apps.retain(|a| valid_id(&a.id) && valid_id(&a.env_id) && seen.insert(a.id.clone()));
         let mut seen = std::collections::HashSet::new();
         self.envs.retain(|e| valid_id(&e.id) && seen.insert(e.id.clone()));
+        self.settings.desktop.clean(&self.apps);
     }
 }
 
@@ -324,5 +503,70 @@ mod tests {
         let s: State = serde_json::from_str(r#"{"apps":[{"id":"a","name":"A"}]}"#).unwrap();
         assert_eq!(s.apps[0].env_id, DEFAULT_ENV);
         assert_eq!(s.settings.run.width, 1280);
+    }
+    fn library() -> Vec<App> {
+        [("a", 1), ("b", 3), ("c", 2)].map(|(id, last_run)| App { id: id.into(), name: id.into(), last_run, ..App::default() }).into()
+    }
+    #[test]
+    fn shortcuts_follow_use_until_they_are_moved() {
+        let (mut apps, mut d) = (library(), Desktop::default());
+        assert_eq!(d.shortcuts(&apps), ["files", "runtime", "diagnostics", "app:b", "app:c", "app:a", "add"]);
+        d.move_before(&apps, "app:a", Some("files"));
+        apps[2].last_run = 9;
+        assert_eq!(d.shortcuts(&apps), ["app:a", "files", "runtime", "diagnostics", "app:b", "app:c", "add"], "the user's order stays");
+        d.move_before(&apps, "files", None);
+        assert_eq!(d.shortcuts(&apps).last().unwrap(), "files");
+        d.move_before(&apps, "app:a", Some("app:a"));
+        d.move_before(&apps, "unknown", None);
+        assert_eq!(d.shortcuts(&apps).len(), 7);
+        apps.push(App { id: "new".into(), ..App::default() });
+        assert!(d.visible(&apps).contains(&"app:new".to_string()), "a new program gets a shortcut");
+        d.restore_icons();
+        assert_eq!(d, Desktop::default());
+    }
+    #[test]
+    fn hidden_and_removed_shortcuts_come_back_and_never_touch_programs() {
+        let (apps, mut d) = (library(), Desktop::default());
+        d.rename("app:b", "  Mine\n ");
+        assert_eq!(d.names["app:b"], "Mine");
+        d.hide("app:b", true);
+        assert!(!d.visible(&apps).contains(&"app:b".into()) && d.shortcuts(&apps).contains(&"app:b".into()));
+        d.hide("app:b", false);
+        assert!(d.visible(&apps).contains(&"app:b".into()));
+        d.remove("app:b");
+        assert!(!d.shortcuts(&apps).contains(&"app:b".into()) && d.missing(&apps).contains(&"app:b".into()));
+        d.add("app:b");
+        d.add("settings");
+        assert!(d.visible(&apps).contains(&"app:b".into()) && d.visible(&apps).contains(&"settings".into()));
+        assert_eq!(apps, library());
+    }
+    #[test]
+    fn pins_move_and_forget_programs_that_are_gone() {
+        let (mut apps, mut d) = (library(), Desktop::default());
+        d.pin("app:a", true);
+        d.pin("app:a", true);
+        assert_eq!(d.pins.len(), 7);
+        d.move_pin("app:a", false);
+        d.move_pin("apps", false);
+        assert_eq!((d.pins[5].as_str(), d.pins[0].as_str()), ("app:a", "apps"));
+        d.hide("app:a", true);
+        d.rename("app:a", "x");
+        d.move_before(&apps, "app:a", None);
+        apps.remove(0);
+        d.clean(&apps);
+        assert!(d.pins.len() == 6 && d.hidden.is_empty() && d.names.is_empty() && !d.order.contains(&"app:a".into()));
+    }
+    #[test]
+    fn the_desktop_survives_saving_and_older_data_gets_defaults() {
+        let mut s = State { apps: library(), ..State::default() };
+        let d = &mut s.settings.desktop;
+        (d.dashboard, d.labels, d.icon_size, d.side) = (false, true, IconSize::Large, DashSide::Before);
+        d.hide("files", true);
+        d.pin("diagnostics", false);
+        let mut back: State = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        back.normalize();
+        assert_eq!(back.settings, s.settings);
+        let old: State = serde_json::from_str(r#"{"settings":{"theme":"dark"}}"#).unwrap();
+        assert_eq!((old.settings.theme, old.settings.desktop), (Theme::Dark, Desktop::default()));
     }
 }

@@ -1,8 +1,10 @@
 //! Application state, navigation, dialogs and the running-app view.
 use crate::canvas::*;
+use crate::personalize::Do;
 use crate::play::{self, Controls, Mouse, Pads, Phase as TouchPhase, Touch};
 use crate::text::Weight::{Regular, Semibold};
 use crate::ui::*;
+use crate::windows::{scroll_key, Win};
 use std::collections::HashMap;
 use std::fs::File;
 use std::path::PathBuf;
@@ -115,6 +117,30 @@ impl Page {
         }
     }
 }
+/// The window a page belongs to.
+pub(crate) fn group(p: &Page) -> &Page {
+    if matches!(p, Page::App(_)) {
+        &Page::Apps
+    } else {
+        p
+    }
+}
+/// Key of a section in the lists of shortcuts and taskbar buttons.
+pub(crate) fn page_key(p: &Page) -> &'static str {
+    match p {
+        Page::Home => "home",
+        Page::Apps | Page::App(_) => "apps",
+        Page::Add => "add",
+        Page::Runtime => "runtime",
+        Page::Files => "files",
+        Page::Settings => "settings",
+        Page::Diagnostics => "diagnostics",
+    }
+}
+/// Page, icon and name of a section.
+pub(crate) fn section(key: &str) -> Option<(Page, &'static str, &'static str)> {
+    NAV.iter().find(|n| n.0 != Page::Home && page_key(&n.0) == key).cloned()
+}
 pub(crate) const NAV: [(Page, &str, &str); 7] = [
     (Page::Home, "home", "Home"),
     (Page::Apps, "apps", "Applications"),
@@ -133,6 +159,8 @@ pub(crate) enum Act {
     ResetEnv(String, bool),
     DeleteFile(PathBuf),
     Reinstall,
+    /// Defaults for the whole desktop, or only for its icons.
+    RestoreDesktop(bool),
 }
 pub(crate) enum Dialog {
     Confirm {
@@ -174,6 +202,17 @@ pub(crate) enum Dialog {
         id: String,
         name: String,
     },
+    /// Changes the name below an icon, not that of the program.
+    RenameShortcut {
+        key: String,
+        name: String,
+    },
+    Properties {
+        title: String,
+        body: String,
+        /// Program whose details can be opened.
+        app: Option<String>,
+    },
 }
 pub struct App {
     pub(crate) svc: Arc<Service>,
@@ -214,16 +253,28 @@ pub struct App {
     bars: Option<(bool, bool)>,
     // Desktop
     pub(crate) wall: Option<(i32, i32, bool, Vec<[u8; 4]>)>,
-    /// The window fills the whole desktop.
-    pub(crate) max: bool,
-    /// Where a window was moved to on a wide display.
-    pub(crate) win_at: Option<(f32, f32)>,
-    /// Window in the taskbar.
-    pub(crate) mini: Option<Page>,
+    /// Open windows, the front one last.
+    pub(crate) wins: Vec<Win>,
+    /// The next window opens maximized, like the last one that was changed.
+    pub(crate) full: bool,
+    /// The display shows one window at a time.
+    pub(crate) single: bool,
+    /// Size of the page area of the window that is being drawn.
+    pub(crate) view: (f32, f32),
+    /// Shortcut below a resting finger. Moving the finger moves the shortcut.
+    pub(crate) lift: Option<String>,
+    /// Entries of the open context menu.
+    pub(crate) menu: Vec<Do>,
+    /// Tab of the desktop settings.
+    pub(crate) desk_tab: usize,
+    /// Missing system files, with the state and time they were counted at.
+    missing: std::cell::Cell<Option<(u64, f32, usize)>>,
     pub(crate) minute: i64,
     /// The open window in the last frame.
     #[cfg(test)]
     pub(crate) win: Option<R>,
+    #[cfg(test)]
+    pub(crate) rects: Vec<(Page, R)>,
     captured: bool,
 }
 
@@ -265,13 +316,31 @@ impl App {
             first: None,
             bars: None,
             wall: None,
-            max: false,
-            win_at: None,
-            mini: None,
+            wins: vec![],
+            full: false,
+            single: false,
+            view: (0.0, 0.0),
+            lift: None,
+            menu: vec![],
+            desk_tab: 0,
+            missing: Default::default(),
             minute: 0,
             #[cfg(test)]
             win: None,
+            #[cfg(test)]
+            rects: vec![],
             captured: false,
+        }
+    }
+    /// Missing system files. Looking for them on the disk in every frame would be wasteful.
+    pub(crate) fn svc_missing(&self) -> usize {
+        match self.missing.get() {
+            Some((rev, at, n)) if rev == self.rev && self.clock - at < 3.0 => n,
+            _ => {
+                let n = self.svc.verify_runtime().len();
+                self.missing.set(Some((self.rev, self.clock, n)));
+                n
+            }
         }
     }
     pub fn resize(&mut self, w: i32, h: i32, scale: f32) {
@@ -288,6 +357,10 @@ impl App {
     pub fn hits(&self) -> Vec<R> {
         self.ui.as_ref().unwrap().hits.clone()
     }
+    #[cfg(test)]
+    pub fn marks(&self) -> Vec<(String, R)> {
+        self.ui.as_ref().unwrap().marks.clone()
+    }
     pub fn set_phone(&mut self, p: Option<PathBuf>) {
         self.phone = p;
     }
@@ -297,14 +370,14 @@ impl App {
     pub fn go(&mut self, p: Page) {
         if self.page != p {
             self.settings_open &= p != Page::Settings;
-            self.mini = None;
             let old = std::mem::replace(&mut self.page, p);
             // The desktop is where every window ends, so Back does not need to remember it.
             if old != Page::Home {
                 self.back.push(old);
             }
             self.back.truncate(20);
-            self.ui.as_mut().into_iter().for_each(|u| u.scroll_top("page"));
+            let key = scroll_key(&self.page);
+            self.ui.as_mut().into_iter().for_each(|u| u.scroll_top(&key));
         }
     }
     /// Whether the interface shows something new without any input.
@@ -396,7 +469,7 @@ impl App {
             Theme::System => LIGHT,
         };
         ui.th = theme;
-        let top = theme.dark || self.page == Page::Home || !self.max;
+        let top = theme.dark || !self.active().is_some_and(|w| w.max);
         if self.bars.replace((theme.dark, top)) != Some((theme.dark, top)) {
             self.cmds.push(HostCmd::Bars { dark: theme.dark, top });
         }
@@ -407,7 +480,7 @@ impl App {
             self.host_event(&mut ui, e, session.as_deref(), &mut evs, &mut out);
         }
         ui.begin(&evs, dt);
-        ui.bars = (self.insets[0], self.insets[2]);
+        ui.bars = (self.insets[0], self.insets[2].max(self.kb));
         match &session {
             Some(s) => self.session_view(&mut ui, s, &mut out),
             None => {
@@ -528,6 +601,9 @@ impl App {
             HostEvent::Dark(d) => self.dark = d,
             HostEvent::Insets(i) => self.insets = i,
             HostEvent::KeyboardHeight(h) => {
+                if h != self.kb {
+                    ui.show_focus();
+                }
                 self.kb = h;
                 if h == 0.0 {
                     self.typing = false;
@@ -563,12 +639,17 @@ impl App {
                 self.bar = !self.bar
             }
         } else if self.dialog.take().is_some() || self.draft.take().is_some() {
-        } else if self.page == Page::Settings && self.settings_open && !self.split_settings(ui) {
+        } else if self.page == Page::Settings && self.settings_open && !self.split_settings() {
             self.settings_open = false;
         } else if let Some(p) = self.back.pop() {
+            if group(&p) != group(&self.page) {
+                let old = self.page.clone();
+                self.wins.retain(|w| group(&w.page) != group(&old));
+            }
             self.page = p;
         } else if self.page != Page::Home {
-            self.page = Page::Home;
+            let old = self.page.clone();
+            self.close(ui, &old);
         } else {
             self.cmds.push(HostCmd::Leave);
         }
@@ -585,7 +666,7 @@ impl App {
             Outcome::Draft(d) => {
                 self.draft = Some(*d);
                 self.go(Page::Add);
-                ui.scroll_top("page");
+                ui.scroll_top(&scroll_key(&Page::Add));
             }
             Outcome::Installed(l, env) => self.dialog = Some(Dialog::Installed { list: l.into_iter().map(|(a, b, c)| (a, b, c, true)).collect(), env }),
             Outcome::File(f) => {
@@ -647,8 +728,10 @@ impl App {
                 let text = "A separate drive C: and registry for programs that should not affect each other. Uses about 320 MB.";
                 let th = ui.para_height(text, text_w(ui), T_BODY);
                 let (a, foot) = ui.dialog("New environment", None, 468.0, th + 56.0);
-                ui.para(text, a.x, a.y, a.w, T_BODY, t.text2);
-                ui.text_field("newenv", r(a.x, a.y + th + 14.0, a.w, 42.0), &mut name, "Name");
+                form(ui, a, th + 56.0, |ui, y| {
+                    ui.para(text, a.x, y, a.w, T_BODY, t.text2);
+                    ui.text_field("newenv", r(a.x, y + th + 14.0, a.w, 42.0), &mut name, "Name");
+                });
                 match buttons(ui, foot, "Create", Kind::Primary, !name.trim().is_empty()) {
                     (true, _) => {
                         let r = self.svc.create_env(&name);
@@ -660,7 +743,7 @@ impl App {
             }
             Dialog::Rename { id, mut name } => {
                 let (a, foot) = ui.dialog("Rename", None, 440.0, 44.0);
-                ui.text_field("rename", r(a.x, a.y, a.w, 42.0), &mut name, "Name");
+                form(ui, a, 44.0, |ui, y| _ = ui.text_field("rename", r(a.x, y, a.w, 42.0), &mut name, "Name"));
                 match buttons(ui, foot, "Save", Kind::Primary, !name.trim().is_empty()) {
                     (true, _) => self.svc.update(|s| {
                         if let Some(a) = s.app_mut(&id) {
@@ -671,23 +754,48 @@ impl App {
                     _ => self.dialog = Some(Dialog::Rename { id, name }),
                 }
             }
+            Dialog::RenameShortcut { key, mut name } => {
+                let (a, foot) = ui.dialog("Rename shortcut", None, 440.0, 44.0);
+                form(ui, a, 44.0, |ui, y| _ = ui.text_field("rename-key", r(a.x, y, a.w, 42.0), &mut name, "Original name"));
+                match buttons(ui, foot, "Save", Kind::Primary, true) {
+                    (true, _) => self.desk_set(|d| d.rename(&key, &name)),
+                    (_, true) => {}
+                    _ => self.dialog = Some(Dialog::RenameShortcut { key, name }),
+                }
+            }
+            Dialog::Properties { title, body, app } => {
+                let bh = ui.para_height(&body, text_w(ui), T_BODY);
+                let (a, foot) = ui.dialog(&title, Some(("info", t.accent)), 468.0, bh);
+                ui.dialog_text(a, &body);
+                let mut b = vec![("OK", Kind::Primary, true)];
+                if app.is_some() {
+                    b.push(("Details", Kind::Secondary, true));
+                }
+                match (ui.dialog_buttons(foot, &b), app) {
+                    (None, app) => self.dialog = Some(Dialog::Properties { title, body, app }),
+                    (Some(1), Some(id)) => self.go(Page::App(id)),
+                    _ => {}
+                }
+            }
             Dialog::Pair { dll, app, mut name, mut value } => {
                 let (a, foot) = ui.dialog(if dll { "DLL override" } else { "Environment variable" }, None, 440.0, 96.0);
-                ui.text_field("pair-n", r(a.x, a.y, a.w, 42.0), &mut name, if dll { "DLL name, for example d3d9" } else { "Name" });
                 const ORDER: [(&str, &str); 4] =
                     [("Native, then built-in", "native,builtin"), ("Built-in, then native", "builtin,native"), ("Built-in only", "builtin"), ("Disabled", "disabled")];
-                let field = r(a.x, a.y + 54.0, a.w, 42.0);
-                if dll {
-                    let sel = ORDER.iter().position(|o| o.1 == value).unwrap_or(0);
-                    if let Some(i) = ui.dropdown("pair-v", field, &ORDER.map(|o| o.0), sel) {
-                        value = ORDER[i].1.into();
+                form(ui, a, 96.0, |ui, y| {
+                    ui.text_field("pair-n", r(a.x, y, a.w, 42.0), &mut name, if dll { "DLL name, for example d3d9" } else { "Name" });
+                    let field = r(a.x, y + 54.0, a.w, 42.0);
+                    if dll {
+                        let sel = ORDER.iter().position(|o| o.1 == value).unwrap_or(0);
+                        if let Some(i) = ui.dropdown("pair-v", field, &ORDER.map(|o| o.0), sel) {
+                            value = ORDER[i].1.into();
+                        }
+                        if value.is_empty() {
+                            value = ORDER[0].1.into();
+                        }
+                    } else {
+                        ui.text_field("pair-v", field, &mut value, "Value");
                     }
-                    if value.is_empty() {
-                        value = ORDER[0].1.into();
-                    }
-                } else {
-                    ui.text_field("pair-v", field, &mut value, "Value");
-                }
+                });
                 let clean = name.trim().trim_end_matches(".dll").to_string();
                 let ok = if dll { !clean.is_empty() && clean.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b)) } else { valid_env_name(&clean) };
                 match buttons(ui, foot, "Save", Kind::Primary, ok) {
@@ -791,6 +899,10 @@ impl App {
             Act::ResetEnv(id, keep) => self.svc.reset_env(&id, keep),
             Act::DeleteFile(p) => self.svc.delete_file(&p),
             Act::Reinstall => self.svc.install_runtime(),
+            Act::RestoreDesktop(all) => {
+                self.desk_set(|d| if all { *d = Desktop::default() } else { d.restore_icons() });
+                Ok(())
+            }
         };
         self.check(ui, r);
     }
@@ -1004,6 +1116,13 @@ impl App {
     }
 }
 
+/// Fields of a dialog. They scroll when the keyboard leaves too little room.
+fn form(ui: &mut Ui, a: R, h: f32, draw: impl FnOnce(&mut Ui, f32)) {
+    let b = a.inset(-3.0);
+    let y = ui.begin_scroll("form", b) + 3.0;
+    draw(ui, y);
+    ui.end_scroll("form", b, y + h.min(if a.h >= h { 0.0 } else { h }));
+}
 /// Says exactly what a reset deletes and what it keeps.
 pub(crate) fn reset_text(p: &Plan, erase: bool, apps: &[winos_runtime::core::model::App], env: &str) -> String {
     let line = |x: &Part| format!("\n-  {} ({} file{}, {})", x.name, x.files, if x.files == 1 { "" } else { "s" }, crate::screens::size_text(x.bytes));

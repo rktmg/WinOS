@@ -133,6 +133,8 @@ struct Scroll {
 struct Popup {
     id: u64,
     at: R,
+    /// Full name of what the menu belongs to.
+    title: String,
     items: Vec<(String, bool)>,
 }
 struct Toast {
@@ -152,12 +154,22 @@ pub struct Ui {
     ptr: (f32, f32),
     start: Option<(f32, f32)>,
     drag: bool,
+    /// Owner of the running drag, if it is not the page below the finger.
+    grabbed: Option<u64>,
+    /// When the finger went down, whether that was in this frame, and whether the touch already opened a menu.
+    down_at: f32,
+    pressed: bool,
+    long: bool,
     delta: (f32, f32),
     click: Option<(f32, f32)>,
     wheel: f32,
     typed: Vec<Event>,
     focus: Option<u64>,
     focus_seen: bool,
+    /// Frames in which the page scrolls to the focused field.
+    reveal: u8,
+    /// Scroll areas around what is drawn now.
+    stack: Vec<u64>,
     scrolls: HashMap<u64, Scroll>,
     popup: Option<Popup>,
     picked: Option<(u64, usize)>,
@@ -169,8 +181,10 @@ pub struct Ui {
     mask: Vec<R>,
     /// Height kept free for the taskbar when messages are placed.
     pub bottom: f32,
-    /// Height of the system bars at the top and at the bottom. Dialogs stay between them.
+    /// Height of the system bars at the top and at the bottom, where the soft keyboard counts. Dialogs stay between them.
     pub bars: (f32, f32),
+    /// Pages leave out their heading, because the title bar has it and the display is low.
+    pub compact: bool,
     /// Blur is on while frames are quick; slow devices get plain surfaces.
     pub glass: bool,
     began: Option<std::time::Instant>,
@@ -202,12 +216,18 @@ impl Ui {
             ptr: (-1.0, -1.0),
             start: None,
             drag: false,
+            grabbed: None,
+            down_at: 0.0,
+            pressed: false,
+            long: false,
             delta: (0.0, 0.0),
             click: None,
             wheel: 0.0,
             typed: vec![],
             focus: None,
             focus_seen: false,
+            reveal: 0,
+            stack: vec![],
             scrolls: HashMap::new(),
             popup: None,
             picked: None,
@@ -217,6 +237,7 @@ impl Ui {
             mask: vec![],
             bottom: 62.0,
             bars: (0.0, 0.0),
+            compact: false,
             glass: true,
             began: None,
             cost: 0.0,
@@ -234,6 +255,8 @@ impl Ui {
         self.cv = Canvas::new(w, h);
         self.s = s;
         (self.glass, self.cost) = (true, 0.0);
+        // Positions of the old display mean nothing on the new one. The keyboard and the text stay.
+        (self.start, self.drag, self.grabbed, self.popup, self.reveal) = (None, false, None, None, 4);
     }
     pub fn size(&self) -> (f32, f32) {
         (self.cv.w as f32 / self.s, self.cv.h as f32 / self.s)
@@ -254,9 +277,15 @@ impl Ui {
         self.anims.retain(|_, a| a.1 + 2 > now);
         self.enabled = self.popup.is_none();
         self.focus_seen = false;
+        self.pressed = false;
+        self.stack.clear();
+        self.reveal = self.reveal.saturating_sub(1);
         for e in events {
             match e {
-                Event::Down(x, y) => (self.start, self.ptr, self.drag) = (Some((*x, *y)), (*x, *y), false),
+                Event::Down(x, y) => {
+                    (self.start, self.ptr, self.drag) = (Some((*x, *y)), (*x, *y), false);
+                    (self.grabbed, self.down_at, self.pressed, self.long) = (None, self.time, true, false);
+                }
                 Event::Move(x, y) => {
                     if let Some(s) = self.start {
                         if !self.drag && (x - s.0).hypot(y - s.1) > 9.0 {
@@ -271,7 +300,7 @@ impl Ui {
                     self.ptr = (*x, *y);
                 }
                 Event::Up(x, y) => {
-                    if !self.drag && self.start.is_some() {
+                    if !self.drag && !self.long && self.start.is_some() {
                         self.click = self.start;
                     }
                     self.ptr = (*x, *y);
@@ -298,7 +327,7 @@ impl Ui {
         if self.focus.is_some() && !self.focus_seen {
             self.blur();
         }
-        if self.click.is_some() || self.start.is_some() || self.picked.is_some() {
+        if self.click.is_some() || self.start.is_some() || self.picked.is_some() || self.reveal > 0 {
             self.busy = true;
         }
     }
@@ -459,14 +488,40 @@ impl Ui {
     fn free(&self, x: f32, y: f32) -> bool {
         !self.mask.iter().any(|m| m.contains(x, y))
     }
-    /// Movement of a drag that began in `a`. The owner of the area gets it, not the page.
-    pub fn grab(&mut self, a: R) -> Option<(f32, f32)> {
-        let mine = self.enabled && self.drag && self.start.is_some_and(|(x, y)| a.contains(x, y) && self.free(x, y));
-        mine.then(|| std::mem::take(&mut self.delta))
+    /// Movement of a drag that began in `a`. The owner of the area gets it until the finger leaves the display, not the page.
+    pub fn grab(&mut self, key: &str, a: R) -> Option<(f32, f32)> {
+        let k = id(key);
+        if self.enabled && self.drag && self.grabbed.is_none() && self.start.is_some_and(|(x, y)| a.contains(x, y) && self.free(x, y)) {
+            self.grabbed = Some(k);
+        }
+        (self.drag && self.start.is_some() && self.grabbed == Some(k)).then(|| std::mem::take(&mut self.delta))
+    }
+    /// Gives the running touch to one owner, so nothing scrolls below it.
+    pub fn capture(&mut self, key: &str) {
+        self.grabbed = Some(id(key));
+        self.delta = (0.0, 0.0);
+    }
+    /// Where the finger is, and whether it still touches.
+    pub fn finger(&self) -> ((f32, f32), bool) {
+        (self.ptr, self.start.is_some())
+    }
+    /// Where a finger went down in this frame.
+    pub fn press(&self) -> Option<(f32, f32)> {
+        self.start.filter(|_| self.pressed)
+    }
+    /// True once when a finger rests on `a`. The touch no longer counts as a tap then.
+    pub fn long_press(&mut self, a: R) -> bool {
+        let hit = !self.long && self.held(a) && self.time - self.down_at > 0.45;
+        self.long |= hit;
+        hit
     }
     /// Whether a tap is waiting for a control.
     pub fn clicked(&self) -> bool {
         self.click.is_some()
+    }
+    /// Scrolls to the focused field again, for example because the keyboard changed its height.
+    pub fn show_focus(&mut self) {
+        self.reveal = 6;
     }
     /// Gives a text field the keyboard.
     pub fn focus(&mut self, key: &str) {
@@ -512,7 +567,7 @@ impl Ui {
     /// Starts a scroll area; returns the content's y offset. Pair with [`Ui::end_scroll`].
     pub fn begin_scroll(&mut self, key: &str, a: R) -> f32 {
         let mut s = self.scrolls.get(&id(key)).copied().unwrap_or_default();
-        let mine = self.enabled && self.start.is_some_and(|(x, y)| a.contains(x, y) && self.free(x, y));
+        let mine = self.enabled && self.grabbed.is_none() && self.start.is_some_and(|(x, y)| a.contains(x, y) && self.free(x, y));
         if mine && self.drag {
             s.off -= self.delta.1;
             s.vel = s.vel * 0.4 + -self.delta.1 / self.dt.max(0.004) * 0.6;
@@ -531,12 +586,14 @@ impl Ui {
             (s.off, s.vel) = (lim, 0.0);
         }
         self.scrolls.insert(id(key), s);
+        self.stack.push(id(key));
         self.cv.push_clip(a.scaled(self.s));
         a.y - s.off
     }
     /// `bottom` is the y where the content ended.
     pub fn end_scroll(&mut self, key: &str, a: R, bottom: f32) {
         self.cv.pop_clip();
+        self.stack.pop();
         let s = self.scrolls.entry(id(key)).or_default();
         let max = (bottom - (a.y - s.off) - a.h).max(0.0);
         if (max - s.max).abs() > 0.5 {
@@ -549,6 +606,13 @@ impl Ui {
             let c = self.th.text2.a(90);
             self.fill(bar, 1.5, c);
         }
+    }
+    /// Moves a scroll area, for a drag near its edge.
+    pub fn nudge(&mut self, key: &str, by: f32) {
+        if let Some(s) = self.scrolls.get_mut(&id(key)) {
+            s.off = (s.off + by).clamp(0.0, s.max);
+        }
+        self.busy = true;
     }
     pub fn scroll_top(&mut self, key: &str) {
         self.scrolls.remove(&id(key));
@@ -681,19 +745,23 @@ impl Ui {
     pub fn menu_button(&mut self, key: &str, a: R, icon: &str, items: &[(String, bool)]) -> Option<usize> {
         let c = self.th.text2;
         if self.icon_button(a, icon, false, c) {
-            self.popup = Some(Popup { id: id(key), at: a, items: items.to_vec() });
-            self.busy = true;
+            self.open_menu(key, a, "", items.to_vec());
         }
         self.take_pick(key)
     }
-    fn take_pick(&mut self, key: &str) -> Option<usize> {
+    /// Opens a menu beside `at`. [`Ui::take_pick`] with the same key returns the choice in a later frame.
+    pub fn open_menu(&mut self, key: &str, at: R, title: &str, items: Vec<(String, bool)>) {
+        self.popup = Some(Popup { id: id(key), at, title: title.into(), items });
+        self.busy = true;
+    }
+    pub fn take_pick(&mut self, key: &str) -> Option<usize> {
         let i = id(key);
         self.picked.take_if(|p| p.0 == i).map(|p| p.1)
     }
     pub fn dropdown(&mut self, key: &str, a: R, items: &[&str], sel: usize) -> Option<usize> {
         let (hit, held) = (self.tap(a), self.held(a));
         if hit {
-            self.popup = Some(Popup { id: id(key), at: a, items: items.iter().enumerate().map(|(i, s)| (s.to_string(), i == sel)).collect() });
+            self.open_menu(key, a, "", items.iter().enumerate().map(|(i, s)| (s.to_string(), i == sel)).collect());
         }
         let t = self.th;
         self.control(a, if t.dark { rgb(0x34363a) } else { t.field }, t.border, t.edge);
@@ -713,15 +781,26 @@ impl Ui {
         for i in &p.items {
             w = w.max(self.width(&i.0, T_BODY, Regular) + 48.0);
         }
+        if !p.title.is_empty() {
+            // The heading shows the full name of what was pressed when it fits the display.
+            w = w.max(self.width(&p.title, T_SMALL, Semibold) + 38.0);
+        }
         let w = w.min(sw - 16.0);
         let row = 40.0;
-        let h = (p.items.len() as f32 * row + 8.0).min(sh - 32.0);
+        let head = if p.title.is_empty() { 0.0 } else { 32.0 };
+        // Between the system bars, below its button if there is room, else above it.
+        let (top, end) = (self.bars.0 + 8.0, sh - self.bars.1.min(sh * 0.5) - 8.0);
+        let h = (p.items.len() as f32 * row + 8.0 + head).min(end - top);
         let x = (p.at.right() - w).clamp(8.0, (sw - w - 8.0).max(8.0));
-        let y = if p.at.bottom() + h + 8.0 < sh { p.at.bottom() + 4.0 } else { (p.at.y - h - 4.0).max(16.0) };
+        let y = if p.at.bottom() + h + 4.0 <= end { p.at.bottom() + 4.0 } else { (p.at.y - h - 4.0).max(top).min(end - h) };
         let a = r(x, y, w, h);
         self.glass_panel(a, RADIUS, true);
+        if head > 0.0 {
+            self.label_fit(&p.title, a.x + 18.0, a.y + 23.0, T_SMALL, Semibold, t.text2, w - 32.0);
+            self.fill(r(a.x, a.y + head, w, 1.0), 0.0, t.border);
+        }
         let key = format!("popup{}", p.id);
-        let inner = a.inset(4.0);
+        let inner = r(a.x + 4.0, a.y + 4.0 + head, w - 8.0, h - 8.0 - head);
         let mut cy = self.begin_scroll(&key, inner);
         let mut done = false;
         for (i, (s, sel)) in p.items.iter().enumerate() {
@@ -757,6 +836,7 @@ impl Ui {
         if self.tap(a) {
             self.focus = Some(i);
             self.keyboard = Some(true);
+            self.reveal = 4;
         } else if self.focus == Some(i) && self.enabled && self.click.is_some_and(|(x, y)| !a.contains(x, y)) {
             self.blur();
         }
@@ -764,6 +844,14 @@ impl Ui {
         let mut changed = false;
         if on {
             self.focus_seen = true;
+            // The keyboard makes the page smaller; the field must not end up below its edge.
+            if let (true, Some(k)) = (self.reveal > 0, self.stack.last()) {
+                let c = self.clip_dp();
+                let by = (a.bottom() + 6.0 - c.bottom()).max(0.0).min((a.y - c.y).max(0.0)) - (c.y + 6.0 - a.y).max(0.0);
+                if by.abs() > 0.5 {
+                    self.scrolls.entry(*k).or_default().off += by;
+                }
+            }
             for e in std::mem::take(&mut self.typed) {
                 match e {
                     Event::Text(s) => {
@@ -905,12 +993,23 @@ impl Ui {
         self.enabled = self.popup.is_none();
         let v = self.ease_from("dialog", 0.0, 1.0);
         self.fill(r(0.0, 0.0, sw, sh), 0.0, Color(0, 0, 0, (if self.th.dark { 130.0 } else { 80.0 } * v) as u8));
+        let t = self.th;
+        let room = sh - self.bars.0 - self.bars.1;
+        if room < 210.0 {
+            // A phone on its side with the keyboard: content on the left, buttons on the right, no title.
+            let (w, h) = ((sw - 24.0).min(760.0), (body_h + 24.0).max(62.0).min(room - 8.0));
+            let a = r((sw - w) / 2.0, self.bars.0 + (room - h) / 2.0, w, h);
+            self.cv.shadow(a.scaled(self.s), R_OVER * self.s, 28.0 * self.s, 10.0 * self.s, Color(0, 0, 0, (90.0 * v) as u8));
+            self.fill(a, R_OVER, t.popup);
+            self.stroke(a, R_OVER, t.border);
+            let bw = 216.0f32.min(w * 0.4);
+            return (r(a.x + 16.0, a.y + 8.0, w - bw - 44.0, h - 16.0), r(a.right() - bw - 14.0, a.y + (h - H_CTRL) / 2.0, bw, H_CTRL));
+        }
         let w = w.min(sw - 24.0);
         let (top, foot) = (58.0, 70.0);
         let h = (body_h + top + 16.0 + foot).min(sh - 24.0 - self.bars.0 - self.bars.1);
         let y = ((sh - h) / 2.0).min(sh - self.bars.1 - 12.0 - h).max(self.bars.0 + 12.0);
         let a = r((sw - w) / 2.0, y + (1.0 - v) * 14.0, w, h);
-        let t = self.th;
         self.cv.shadow(a.scaled(self.s), R_OVER * self.s, 28.0 * self.s, 10.0 * self.s, Color(0, 0, 0, (90.0 * v) as u8));
         self.fill(a, R_OVER, t.inset);
         // Rounded at the top, straight where the button area begins.
@@ -1015,5 +1114,61 @@ mod tests {
         u.begin(&[Event::Backspace, Event::Text("é\n".into())], 0.016);
         assert!(u.text_field("f", a, &mut v, ""));
         assert_eq!(v, "aé");
+    }
+    #[test]
+    fn a_long_press_is_not_a_tap_and_a_drag_is_neither() {
+        let mut u = ui();
+        let b = r(10.0, 10.0, 100.0, 40.0);
+        u.begin(&[Event::Down(20.0, 20.0)], 0.03);
+        assert!(!u.long_press(b));
+        let mut fired = 0;
+        for _ in 0..12 {
+            u.begin(&[], 0.1);
+            fired += u.long_press(b) as i32;
+        }
+        assert_eq!(fired, 1, "reported once");
+        u.begin(&[Event::Up(20.0, 20.0)], 0.03);
+        assert!(!u.tap(b));
+        u.begin(&[Event::Down(20.0, 20.0), Event::Move(20.0, 60.0)], 0.03);
+        u.begin(&[], 0.1);
+        u.begin(&[], 0.1);
+        u.begin(&[], 0.1);
+        u.begin(&[], 0.1);
+        u.begin(&[], 0.1);
+        assert!(!u.long_press(b));
+    }
+    #[test]
+    fn a_grabbed_drag_keeps_its_owner_when_the_area_moves_away() {
+        let mut u = ui();
+        u.begin(&[Event::Down(20.0, 20.0), Event::Move(20.0, 40.0)], 0.016);
+        assert!(u.grab("a", r(0.0, 0.0, 50.0, 50.0)).is_some());
+        u.begin(&[Event::Move(20.0, 140.0)], 0.016);
+        assert_eq!(u.grab("a", r(0.0, 100.0, 50.0, 50.0)), Some((0.0, 100.0)));
+        assert!(u.grab("b", r(0.0, 0.0, 50.0, 50.0)).is_none());
+        u.begin(&[Event::Up(20.0, 140.0)], 0.016);
+        assert!(u.grab("a", r(0.0, 0.0, 50.0, 50.0)).is_none());
+    }
+    #[test]
+    fn a_focused_field_scrolls_into_view() {
+        let mut u = ui();
+        let mut v = String::new();
+        let mut frame = |u: &mut Ui, area: R, e: &[Event]| {
+            u.begin(e, 0.016);
+            let y = u.begin_scroll("s", area);
+            let f = r(0.0, y + 300.0, 200.0, 40.0);
+            u.text_field("f", f, &mut v, "");
+            u.end_scroll("s", area, y + 500.0);
+            u.end();
+            f
+        };
+        let (tall, low) = (r(0.0, 0.0, 400.0, 390.0), r(0.0, 0.0, 400.0, 100.0));
+        frame(&mut u, tall, &[]);
+        frame(&mut u, tall, &[Event::Down(20.0, 320.0), Event::Up(20.0, 320.0)]);
+        u.show_focus();
+        let mut f = r(0.0, 0.0, 0.0, 0.0);
+        for _ in 0..5 {
+            f = frame(&mut u, low, &[]);
+        }
+        assert!(f.y >= 0.0 && f.bottom() <= 100.0, "{f:?}");
     }
 }

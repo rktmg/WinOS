@@ -51,6 +51,12 @@ The first start takes about 25 seconds in emulation. This says nothing about the
 
 On a phone the ten settings categories were a strip above every category. They are now a list one step back. The **More** panel became the Start menu. These are the only changes of position the test allows.
 
+## Desktop (0.4.0)
+
+`cargo test -p winos-ui desk_tests` drives the real interface with taps, drags and long presses, on displays from 320 x 560 to 1280 x 800 dp and with the camera, status bar and gesture bar of a 1080 x 2460 phone. It covers: no overlap of icons, Dashboard and taskbar in every size and spacing with 0, 3 and 40 programs; windows inside their area; the end of every list; turning with open, minimized and maximized windows; hidden and collapsed Dashboard; each Dashboard section; every entry of the shortcut menu, with the program's file and library compared before and after; dragging; saving; both taskbar modes with every button; moving, sizing and stacking windows; and the soft keyboard. `model.rs` tests the saved data.
+
+Drawing the desktop at 2460 x 1080 takes 8 ms on the test computer, and 10 ms with three windows.
+
 ## Android
 
 `scripts/test-android.sh` installs the APK in Android 15 (redroid, ARM64) and uses the real interface: setup, Diagnostics test, Downloads, 64-bit and 32-bit programs, a program with a missing DLL, and every section in both themes. GitHub Actions runs it on every push.

@@ -74,6 +74,9 @@
 | Feature | Status | Evidence or gap |
 |---|---|---|
 | Seven sections, light and dark | Verified | Opened in Android 15; rendered and scrolled at five sizes from 320 x 480 to 1280 x 800 dp |
+| Desktop: shortcuts, Dashboard, taskbar and their settings | Verified | `desk_tests.rs`; hide, restore, names and collapse also in Android 15, with a restart |
+| Several windows: move, size, minimize, maximize, stacking | Verified by automated test | At five display sizes |
+| Turning the display | Verified | Android 15 in a container; not on a phone |
 | Settings survive a damaged file | Verified by unit test | |
 | Log, report, crash record | Unverified | |
 | Component import with validation | Verified | Fake file refused |

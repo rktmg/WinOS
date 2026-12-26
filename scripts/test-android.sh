@@ -51,14 +51,33 @@ pid="$(s 'pidof com.winosapp')"
 close() { tap 992 143; }
 for night in no yes; do
   s "cmd uimode night $night >/dev/null"; sleep 2; shot "desktop-$night"
-  tap 375 2134; shot "apps-$night"; tap 507 2134; shot "add-$night"; tap 639 2134; shot "files-$night"
-  tap 771 2134; shot "settings-$night"; tap 540 957; shot "graphics-$night"; s 'input keyevent 4'; sleep 1; close
+  tap 320 2134; shot "apps-$night"; tap 440 2134; shot "add-$night"; tap 562 2134; shot "files-$night"
+  tap 684 2134; shot "settings-$night"; tap 540 1112; shot "graphics-$night"; s 'input keyevent 4'; sleep 1; close
   tap 410 190; shot "runtime-$night"; s 'input swipe 540 1600 540 500 300'; sleep 1; shot "runtime2-$night"; close
   tap 670 190; shot "diagnostics-$night"; close
-  tap 111 2134; shot "start-$night"; s 'input keyevent 4'; sleep 1; tap 1000 2134; shot "clock-$night"; s 'input keyevent 4'; sleep 1
+  tap 75 2134; shot "start-$night"; s 'input keyevent 4'; sleep 1; tap 1000 2134; shot "clock-$night"; s 'input keyevent 4'; sleep 1
 done
 s 'cmd uimode night no >/dev/null'; sleep 1
 check "every section opens in light and dark" "$pid" "$(s 'pidof com.winosapp')"
+
+# The desktop on a phone that is turned while windows are open, and choices that must last. Positions for landscape are
+# the same with the navigation bar below and beside the desktop.
+turn() { s "settings put system accelerometer_rotation 0; settings put system user_rotation $1"; sleep 4; }
+size() { SHOTS= shot "$1"; python3 -c "import struct; print(*struct.unpack('>II', open('$tmp/s.png','rb').read()[16:24]))"; }
+hold() { s "input swipe $1 $2 $1 $2 900"; sleep 1.5; }
+desk() { state "s['settings']['desktop']$1"; }
+tap 562 2134; tap 684 2134; turn 1
+check "landscape: the display turns and WinOS keeps running" "2340 1080 $pid" "$(size landscape-windows) $(s 'pidof com.winosapp')"
+turn 0; shot portrait-again; close; close; turn 1; shot landscape
+hold 180 190; shot landscape-menu; tap 220 575
+check "landscape: a long press hides a shortcut" "['files']" "$(desk "['hidden']")"
+turn 0; check "portrait again: same process and nothing lost" "1080 2340 $pid ['files']" "$(size portrait-hidden) $(s 'pidof com.winosapp') $(desk "['hidden']")"
+stop; open; tap 684 2134; tap 540 605; shot desktop-settings; check "after a restart the shortcut is still hidden" "['files']" "$(desk "['hidden']")"
+tap 953 1257; tap 762 1400; tap 671 496; tap 919 692; shot taskbar-names
+check "Settings brings it back and shows names in the taskbar" "[] True" "$(desk "['hidden']") $(desk "['labels']")"
+tap 919 692; close; tap 160 435; stop; open; shot dashboard-folded
+check "the Dashboard stays collapsed after a restart" "True False" "$(desk "['collapsed']") $(desk "['labels']")"
+tap 160 435; check "and opens again" "False" "$(desk "['collapsed']")"
 
 # From here every guest process runs under Android's own list of allowed system calls.
 sed 's/.*/#ifdef __NR_&\n__NR_&,\n#endif/' tests/android/allowed.txt > "$tmp/allowed.h"
@@ -71,14 +90,14 @@ check "Windows starts under Android's system-call filter" "True True" "$(state "
 # Opens one program through the interface: pick NAME SECONDS [FILE]. Android's file picker keeps showing deleted files, newest
 # first, so a program that is opened again needs a new NAME; otherwise the tap hits a file that is gone.
 pick() { stop; s "rm -f /sdcard/Download/* $F/shared/caption-result.txt; mkdir -p /sdcard/Download"; sudo docker cp -q "$w/${3:-$1}" droid:/data/local/tmp/p.exe; s "cp /data/local/tmp/p.exe /sdcard/Download/$1"
-  open; tap 507 2134; tap 540 815 4; tap 76 132 2; tap 272 604 4; tap 295 906 4; tap 247 1925 "$2"; shot "$1"; }
+  open; tap 440 2134; tap 540 815 4; tap 76 132 2; tap 272 604 4; tap 295 906 4; tap 247 1925 "$2"; shot "$1"; }
 running() { s 'ps -A -o NAME' | grep -c "^$1"; }
 for p in test64.exe test32.exe audiocaps64.exe ${EXTRA_PROGRAMS:-}; do pick $p 20; check "$p from Downloads opens and stays open" "1 True" "$(running $p) $(state "s['activity'][0]['text'].startswith('Started')")"; done
 pick missingdll.exe 15; check "a missing library is named" "True" "$(state "'nothere.dll is missing' in s['activity'][0]['text']")"
 # "Modern Window Appearance", turned on and off in Settings, with a finger on the title buttons.
 if [ -f "$w/caption64.exe" ]; then
   R=$F/shared/caption-result.txt
-  switch() { stop; open; tap 771 2134; tap 540 430; tap 900 1041 2; shot "look-$1"; }
+  switch() { stop; open; tap 684 2134; tap 540 430; tap 900 1041 2; shot "look-$1"; }
   touch() { s "tail -1 $R" >/dev/null; tap "$1" 84 2; s "tail -1 $R" | grep -o 'clicked=[A-Z]*' | tail -1; }
   stop; s "sed 's/\"pointer\": *\"trackpad\"/\"pointer\": \"direct\"/' $F/winos.json > /data/local/tmp/j; cat /data/local/tmp/j > $F/winos.json"
   pick caption64.exe 12
@@ -87,7 +106,7 @@ if [ -f "$w/caption64.exe" ]; then
   pick caption-on.exe 12 caption64.exe
   check "on: touching each title button does what it shows" "total 0 clicked=MAX clicked=MIN clicked=CLOSE" "$(s "tail -1 $R" | grep -o 'total -\?[0-9]*') $(touch 1270) $(touch 1221) $(touch 1293)"
   pick test32-on.exe 12 test32.exe; check "on: a 32-bit program opens and stays open" "1" "$(running test32-on.exe)"
-  s 'cmd uimode night yes >/dev/null'; stop; open; tap 771 2134; tap 540 430; shot look-on-dark
+  s 'cmd uimode night yes >/dev/null'; stop; open; tap 684 2134; tap 540 430; shot look-on-dark
   pick test64-on.exe 12 test64.exe; s 'cmd uimode night no >/dev/null'; check "on, dark theme: a 64-bit program opens and stays open" "1" "$(running test64-on.exe)"
   if [ -f "$w/NextStudio.exe" ]; then pick studio-on.exe 25 NextStudio.exe; check "on: NextStudio opens and stays open" "1" "$(running studio-on.exe)"; fi
   switch off; check "switching off restores the registry and removes the record" "False 18 no" "$(state "s['settings']['modern_windows']") $(look)"

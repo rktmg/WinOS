@@ -14,3 +14,5 @@
 12. **A crash in WinOS ends the whole app**, including the Windows program. The reason is saved for the next report.
 13. **Backups contain drive C: and the registry, not drive D:.** Imported files on drive D: need a copy of their own.
 14. **A reset needs space for a second environment** (about 450 MB) while it works. Files that were saved inside a program's own folder are deleted with the program, also with **Keep my files**; the question before the reset says so.
+15. **Copying from a 32-bit program** can fail now and then in the test on Linux, 2 of 24 times with 0.3.0 too. The cause is not known.
+16. **Going back to 0.3.1 or older** resets the choices of Settings > Desktop. Programs and files stay.

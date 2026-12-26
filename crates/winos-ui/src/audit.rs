@@ -81,7 +81,7 @@ type App_ = winos_runtime::core::model::App;
 
 pub struct Rig {
     pub app: App,
-    svc: Arc<Service>,
+    pub svc: Arc<Service>,
     t: f32,
 }
 impl Drop for Rig {
@@ -116,6 +116,24 @@ impl Rig {
             self.t += 0.1;
             self.app.frame(vec![], 0.1);
         }
+    }
+    /// Centre of a drawn icon, or of a text, in the part of the display that `place` accepts.
+    pub fn icon(&self, name: &str, place: impl Fn(R) -> bool) -> (f32, f32) {
+        self.mark(&format!("#{name}"), place)
+    }
+    pub fn mark(&self, name: &str, place: impl Fn(R) -> bool) -> (f32, f32) {
+        self.find(name, place).unwrap_or_else(|| panic!("{name} is not on the display"))
+    }
+    pub fn find(&self, name: &str, place: impl Fn(R) -> bool) -> Option<(f32, f32)> {
+        self.app.marks().into_iter().rev().find(|m| m.0 == name && place(m.1)).map(|m| m.1.center())
+    }
+    pub fn touch(&mut self, phase: P, x: f32, y: f32) {
+        self.frames(vec![HostEvent::Touch(Touch { finger: 0, phase, x, y, t: 0.0 })], 1);
+    }
+    /// Rests a finger long enough for a menu, without lifting it.
+    pub fn hold(&mut self, x: f32, y: f32) {
+        self.touch(P::Down, x, y);
+        self.frames(vec![], 20);
     }
     pub fn tap(&mut self, x: f32, y: f32) {
         let t = |phase| HostEvent::Touch(Touch { finger: 0, phase, x, y, t: 0.0 });
@@ -217,6 +235,8 @@ fn dialog_name(d: &Option<Dialog>) -> String {
         Some(Dialog::Start) => "dialog More".into(),
         Some(Dialog::Activity) => "dialog Activity".into(),
         Some(Dialog::Rename { id, .. }) => format!("dialog Rename {id}"),
+        Some(Dialog::RenameShortcut { key, .. }) => format!("dialog Rename shortcut {key}"),
+        Some(Dialog::Properties { title, .. }) => format!("dialog Properties {title}"),
     }
 }
 /// The task that runs or has just finished. It stays visible until the next frame.
@@ -495,6 +515,10 @@ fn home_search_finds_programs_settings_and_tools() {
         }
     }
 }
+/// Windows that wait in the taskbar.
+fn parked(r: &Rig) -> Vec<Page> {
+    r.app.wins.iter().filter(|w| w.min).map(|w| w.page.clone()).collect()
+}
 #[test]
 fn windows_minimize_restore_and_close() {
     let mut r = Rig::new(Fixture::Full, 400, 800, 1.0);
@@ -505,11 +529,10 @@ fn windows_minimize_restore_and_close() {
     let (x, y) = button(0.0);
     r.tap(x, y);
     r.settle();
-    assert_eq!((r.app.page.clone(), r.app.mini.clone()), (Page::Home, Some(Page::Settings)));
+    assert_eq!((r.app.page.clone(), parked(&r)), (Page::Home, vec![Page::Settings]));
     // The button in the taskbar brings back the category that was open.
-    let bar: Vec<R> = r.app.hits().into_iter().filter(|h| h.y > 745.0 && h.h > 50.0).collect();
-    let settings = bar.iter().copied().filter(|h| h.right() < 400.0 - 72.0).max_by(|a, b| a.x.total_cmp(&b.x)).unwrap();
-    r.tap(settings.center().0, settings.center().1);
+    let settings = r.icon("settings", |a| a.y > 745.0);
+    r.tap(settings.0, settings.1);
     r.settle();
     assert_eq!((r.app.page.clone(), r.app.settings_open, r.app.section), (Page::Settings, true, 3));
     // Maximizing uses the whole desktop.
@@ -518,12 +541,12 @@ fn windows_minimize_restore_and_close() {
     r.settle();
     let full = r.app.win.unwrap();
     assert!(full.w == 400.0 && full.y == 0.0, "{full:?}");
-    r.app.max = false;
+    r.app.wins.iter_mut().for_each(|w| w.max = false);
     r.settle();
     let (x, y) = button(2.0);
     r.tap(x, y);
     r.settle();
-    assert_eq!((r.app.page.clone(), r.app.mini.clone()), (Page::Home, None));
+    assert_eq!((r.app.page.clone(), r.app.wins.len()), (Page::Home, 0));
     // Back on the desktop leaves the app and does not open the closed window again.
     r.app.take_cmds();
     r.frames(vec![HostEvent::Back], 1);

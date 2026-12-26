@@ -1,8 +1,10 @@
 //! The seven sections and the app details page. Each draws at `(x, y)` and returns its bottom edge.
 use crate::app::{letter_icon, logo, Act, App, Dialog, HostCmd, Page, Pick, NAV};
 use crate::canvas::*;
+use crate::personalize::DESKTOP;
 use crate::text::Weight::{Regular, Semibold};
 use crate::ui::*;
+use crate::windows::scroll_key;
 use std::path::{Path, PathBuf};
 use winos_runtime::core::model::*;
 use winos_runtime::environment::{resolve_directx, windows_path};
@@ -27,17 +29,21 @@ pub(crate) fn ago(t: u64) -> String {
         _ => unit(s / 86400, "day"),
     }
 }
-fn labels<T: Copy>(all: &[T], f: impl Fn(T) -> &'static str) -> Vec<&'static str> {
+pub(crate) fn labels<T: Copy>(all: &[T], f: impl Fn(T) -> &'static str) -> Vec<&'static str> {
     all.iter().map(|x| f(*x)).collect()
 }
-fn at<T: PartialEq>(all: &[T], v: &T) -> usize {
+pub(crate) fn at<T: PartialEq>(all: &[T], v: &T) -> usize {
     all.iter().position(|x| x == v).unwrap_or(0)
 }
+/// Heading of a page. On a low display the title bar has to do.
 fn head(ui: &mut Ui, x: f32, y: f32, w: f32, s: &str) -> f32 {
+    if ui.compact {
+        return y + 4.0;
+    }
     ui.label_fit(s, x, y + 27.0, T_TITLE, Semibold, ui.th.text, w);
     y + 46.0
 }
-fn group(ui: &mut Ui, x: f32, y: f32, s: &str) -> f32 {
+pub(crate) fn group(ui: &mut Ui, x: f32, y: f32, s: &str) -> f32 {
     ui.label(s, x + 2.0, y + 18.0, T_BODY, Semibold, ui.th.text);
     y + 30.0
 }
@@ -52,7 +58,7 @@ const TOOLS: [(&str, usize, &str, &[&str]); 7] = [
     ("window", 6, "Command prompt", &["wineconsole", "cmd"]),
 ];
 /// Settings categories: icon, tile colour, name, content.
-const SECTIONS: [(&str, usize, &str, &str); 10] = [
+const CATEGORIES: [(&str, usize, &str, &str); 11] = [
     ("brush", 5, "Appearance", "Theme, list, Windows app look"),
     ("apps", 0, "Applications", "Sorting, screen stays on"),
     ("runtime", 2, "Runtime", "Wine, Box64, environments"),
@@ -63,7 +69,10 @@ const SECTIONS: [(&str, usize, &str, &str); 10] = [
     ("speed", 4, "Performance", "CPU preset, synchronization"),
     ("tune", 6, "Advanced", "Log, variables, DLL overrides"),
     ("info", 2, "About WinOS", "Version, licenses"),
+    ("home", 0, "Desktop", "Icons, Dashboard, taskbar, layout"),
 ];
+/// Order in the list. The numbers of the categories stay as they were.
+const ORDER: [usize; 11] = [0, DESKTOP, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 impl App {
     /// Matches of the search in the Start menu: programs, sections, settings and Windows tools.
@@ -94,7 +103,7 @@ impl App {
             y += 6.0;
         }
         let pages: Vec<_> = NAV.iter().filter(|n| n.0 != Page::Home && has(n.2)).collect();
-        let sections: Vec<usize> = (0..SECTIONS.len()).filter(|&i| has(SECTIONS[i].2) || has(SECTIONS[i].3)).collect();
+        let sections: Vec<usize> = (0..CATEGORIES.len()).filter(|&i| has(CATEGORIES[i].2) || has(CATEGORIES[i].3)).collect();
         if !pages.is_empty() || !sections.is_empty() {
             found = true;
             y = group(ui, x, y, "WinOS");
@@ -107,7 +116,7 @@ impl App {
                 y += 56.0 + GAP_ROW;
             }
             for i in sections {
-                let (icon, color, name, sub) = SECTIONS[i];
+                let (icon, color, name, sub) = CATEGORIES[i];
                 if row(ui, y, name, &format!("Settings: {sub}")) {
                     self.open_section(i);
                 }
@@ -135,8 +144,67 @@ impl App {
         }
         y
     }
-    pub(crate) fn svc_missing(&self) -> usize {
-        self.svc.verify_runtime().len()
+    /// The same matches as small buttons, for the short strip above the keyboard of a phone on its side.
+    /// Without a search it offers programs and sections.
+    pub(crate) fn found_strip(&mut self, ui: &mut Ui, x: f32, y: f32, w: f32) -> f32 {
+        let q = self.find.trim().to_lowercase();
+        let has = |s: &str| s.to_lowercase().contains(&q);
+        #[derive(Clone)]
+        enum To {
+            Key(String),
+            Section(usize),
+            Tool(usize),
+        }
+        let mut l: Vec<To> = vec![];
+        let mut apps: Vec<&App_> = self.snap.state.apps.iter().filter(|a| has(&a.name) || has(&a.publisher)).collect();
+        apps.sort_by_key(|a| std::cmp::Reverse((a.favorite, a.last_run)));
+        l.extend(apps.iter().take(9).map(|a| To::Key(format!("app:{}", a.id))));
+        l.extend(NAV.iter().filter(|n| n.0 != Page::Home && has(n.2)).map(|n| To::Key(crate::app::page_key(&n.0).into())));
+        if !q.is_empty() {
+            l.extend((0..CATEGORIES.len()).filter(|&i| has(CATEGORIES[i].2) || has(CATEGORIES[i].3)).map(To::Section));
+            l.extend((0..TOOLS.len()).filter(|&i| has(TOOLS[i].2)).map(To::Tool));
+        }
+        let t = ui.th;
+        if l.is_empty() {
+            ui.label("Nothing found", x + 8.0, y + 26.0, T_BODY, Regular, t.text2);
+            return y + 42.0;
+        }
+        let cols = (w / 190.0).floor().max(1.0) as usize;
+        let cw = w / cols as f32;
+        for (i, to) in l.iter().enumerate() {
+            let c = r(x + (i % cols) as f32 * cw, y + (i / cols) as f32 * 43.0, cw, 43.0);
+            let hit = ui.tap(c);
+            let b = r(c.x + 2.0, c.y + 1.0, cw - 4.0, 41.0);
+            ui.fill(b, R_CTRL, if ui.held(c) { t.hover } else { t.text.a(10) });
+            let ic = r(b.x + 8.0, b.y + 7.5, 26.0, 26.0);
+            let name = match to {
+                To::Key(k) => {
+                    self.key_icon(ui, k, ic);
+                    let app = key_app(k).and_then(|id| self.snap.state.app(id)).map(|a| a.name.clone());
+                    app.unwrap_or_else(|| self.shortcut_name(k))
+                }
+                To::Section(i) => {
+                    ui.tile(CATEGORIES[*i].0, CATEGORIES[*i].1, ic);
+                    CATEGORIES[*i].2.to_string()
+                }
+                To::Tool(i) => {
+                    ui.tile(TOOLS[*i].0, TOOLS[*i].1, ic);
+                    TOOLS[*i].2.to_string()
+                }
+            };
+            ui.label_fit(&name, b.x + 42.0, b.y + 26.0, T_BODY - 0.5, Regular, t.text, b.w - 48.0);
+            if hit {
+                match to {
+                    To::Key(k) => match key_app(k) {
+                        Some(id) => self.go(Page::App(id.into())),
+                        None => self.open_key(ui, k),
+                    },
+                    To::Section(i) => self.open_section(*i),
+                    To::Tool(i) => self.tool(ui, TOOLS[*i].2, DEFAULT_ENV, TOOLS[*i].3),
+                }
+            }
+        }
+        y + l.len().div_ceil(cols) as f32 * 43.0
     }
     pub(crate) fn activity(&mut self, ui: &mut Ui, x: f32, y: f32, w: f32, n: usize) -> f32 {
         let l: Vec<_> = self.snap.state.activity.iter().take(n).cloned().collect();
@@ -277,20 +345,30 @@ impl App {
         let t = ui.th;
         let set = self.snap.state.settings.clone();
         let list = set.list_view;
-        if ui.icon_button(r(x + w - 40.0, y - 4.0, 40.0, 40.0), if list { "grid" } else { "list" }, false, t.text) {
+        // Without a heading the search shares its line with these two buttons.
+        let line = if ui.compact { y + 1.0 } else { y - 4.0 };
+        if ui.icon_button(r(x + w - 40.0, line, 40.0, 40.0), if list { "grid" } else { "list" }, false, t.text) {
             self.svc.update(|s| s.settings.list_view = !list);
         }
         let sorts: Vec<(String, bool)> = SortBy::ALL.iter().map(|s| (s.label().to_string(), *s == set.sort)).collect();
-        if let Some(i) = ui.menu_button("sort", r(x + w - 84.0, y - 4.0, 40.0, 40.0), "sort", &sorts) {
+        if let Some(i) = ui.menu_button("sort", r(x + w - 84.0, line, 40.0, 40.0), "sort", &sorts) {
             self.svc.update(|s| s.settings.sort = SortBy::ALL[i]);
         }
-        y = head(ui, x, y, w - 96.0, "Applications");
-        let mut q = std::mem::take(&mut self.search);
-        ui.search_field("search", r(x, y, w, 42.0), &mut q, "Search apps");
-        self.search = q;
-        y += 50.0;
         let names = ["All", "Favorites", "Programs", "Installers"];
-        if let Some(i) = ui.tabs("filter", x, y, w, &names, self.filter) {
+        let mut q = std::mem::take(&mut self.search);
+        let filter = if ui.compact && w >= 640.0 {
+            // One line for everything.
+            let f = ui.tabs("filter", x, y, 360.0, &names, self.filter);
+            ui.search_field("search", r(x + 370.0, y, w - 462.0, 40.0), &mut q, "Search apps");
+            f
+        } else {
+            y = head(ui, x, y, w - 96.0, "Applications") - if ui.compact { 4.0 } else { 0.0 };
+            ui.search_field("search", r(x, y, w - if ui.compact { 92.0 } else { 0.0 }, 42.0), &mut q, "Search apps");
+            y += 50.0;
+            ui.tabs("filter", x, y, w, &names, self.filter)
+        };
+        self.search = q;
+        if let Some(i) = filter {
             self.filter = i;
         }
         y += 50.0;
@@ -317,6 +395,24 @@ impl App {
         if l.is_empty() {
             let empty = self.snap.state.apps.is_empty();
             let msg = if empty { "Your library is empty" } else { "No app matches" };
+            if ui.compact {
+                // Beside each other, so the button is in view without scrolling.
+                ui.tile(if empty { "apps" } else { "search" }, 0, r(x + 6.0, y + 18.0, 48.0, 48.0));
+                ui.label_fit(msg, x + 70.0, y + 38.0, T_HEAD, Semibold, t.text, w - 270.0);
+                ui.label_fit(
+                    if empty { "Add an EXE, MSI or ZIP file from your phone" } else { "Try another name or filter" },
+                    x + 70.0,
+                    y + 58.0,
+                    T_BODY,
+                    Regular,
+                    t.text2,
+                    w - 270.0,
+                );
+                if empty && ui.button(r(x + w - 184.0, y + 22.0, 184.0, 40.0), "add", "Add application", Kind::Primary) {
+                    self.go(Page::Add);
+                }
+                return y + 84.0;
+            }
             ui.icon(if empty { "apps" } else { "search" }, false, x + w / 2.0 - 18.0, y + 30.0, 36.0, t.text2);
             ui.label_center(msg, r(x, y + 76.0, w, 24.0), T_HEAD, Semibold, t.text2);
             if empty && ui.button(r(x + w / 2.0 - 92.0, y + 114.0, 184.0, 40.0), "add", "Add application", Kind::Primary) {
@@ -779,16 +875,21 @@ impl App {
         y = head(ui, x, y, w, "Files");
         let st = self.snap.storage;
         let used = st.runtime + st.envs + st.shared + st.backups;
-        ui.card(r(x, y, w, 96.0));
-        ui.label(&format!("{} used by WinOS", size_text(used)), x + 18.0, y + 28.0, T_BODY, Semibold, t.text);
+        // On a low display the bar lies between the two numbers.
+        let flat = ui.compact && w > 480.0;
+        let up = if flat { 30.0 } else { 0.0 };
+        ui.card(r(x, y, w, 96.0 - up));
+        let text = format!("{} used by WinOS", size_text(used));
+        ui.label(&text, x + 18.0, y + 28.0, T_BODY, Semibold, t.text);
         let free = format!("{} free", size_text(st.free));
         let fw = ui.width(&free, T_SMALL, Regular);
         ui.label(&free, x + w - 18.0 - fw, y + 28.0, T_SMALL, Regular, t.text2);
-        let bar = r(x + 18.0, y + 40.0, w - 36.0, 8.0);
+        let tw = ui.width(&text, T_BODY, Semibold);
+        let bar = if flat { r(x + 34.0 + tw, y + 19.0, w - 68.0 - tw - fw, 8.0) } else { r(x + 18.0, y + 40.0, w - 36.0, 8.0) };
         ui.fill(bar, 4.0, t.hover);
         let mut bx = bar.x;
         let parts = [("System", st.runtime, t.accent), ("Environments", st.envs, TILES[3][0]), ("Drive D:", st.shared, TILES[4][0]), ("Backups", st.backups, TILES[1][0])];
-        let mut lx = bar.x;
+        let mut lx = x + 18.0;
         for (n, v, c) in parts {
             let pw = bar.w * v as f32 / used.max(1) as f32;
             ui.fill(r(bx, bar.y, pw, 8.0), 0.0, c);
@@ -796,12 +897,12 @@ impl App {
             let text = format!("{n} {}", size_text(v));
             let tw = ui.width(&text, T_SMALL - 0.5, Regular);
             if lx + tw + 14.0 < x + w - 10.0 {
-                ui.fill(r(lx, y + 65.0, 8.0, 8.0), 4.0, c);
-                ui.label(&text, lx + 13.0, y + 73.0, T_SMALL - 0.5, Regular, t.text2);
+                ui.fill(r(lx, y + 65.0 - up, 8.0, 8.0), 4.0, c);
+                ui.label(&text, lx + 13.0, y + 73.0 - up, T_SMALL - 0.5, Regular, t.text2);
                 lx += tw + 28.0;
             }
         }
-        y += 108.0;
+        y += 108.0 - up;
         let tabs = ["Drive D:", "Drive C:", "Phone", "Backups"];
         if let Some(i) = ui.tabs("files", x, y, w, &tabs, self.file_tab) {
             self.file_tab = i;
@@ -834,11 +935,13 @@ impl App {
             }
             ui.label_fit(&rel.replace('/', " › "), x + 40.0, y + 26.0, T_BODY, Semibold, t.text, w - 50.0);
             y += 46.0;
-        } else if self.file_tab == 0 && ui.button(r(x, y, 140.0, 38.0), "download", "Import file", Kind::Secondary) {
-            self.cmds.push(HostCmd::PickFile(Pick::Program));
-        }
-        if rel.is_empty() && self.file_tab == 0 {
-            y += 50.0;
+        } else if self.file_tab == 0 {
+            // Beside the tabs where there is room.
+            let b = if w > 580.0 { r(x + w - 140.0, y - 51.0, 140.0, 38.0) } else { r(x, y, 140.0, 38.0) };
+            if ui.button(b, "download", "Import file", Kind::Secondary) {
+                self.cmds.push(HostCmd::PickFile(Pick::Program));
+            }
+            y += if w > 580.0 { 0.0 } else { 50.0 };
         }
         let mut list: Vec<(bool, String, u64, PathBuf)> = std::fs::read_dir(&self.dir)
             .into_iter()
@@ -912,7 +1015,7 @@ impl App {
                 }
                 None if hit && !is_file => {
                     self.dir = path;
-                    ui.scroll_top("page");
+                    ui.scroll_top(&scroll_key(&Page::Files));
                 }
                 None if hit && program => {
                     let env = self.add_env.clone();
@@ -942,12 +1045,13 @@ impl App {
 
     // ---- Settings --------------------------------------------------------
     pub(crate) fn settings(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32) -> f32 {
-        if self.split_settings(ui) {
+        if self.split_settings() {
             // Two columns: categories on the left, the chosen one on the right.
             let lw = 268.0;
             head(ui, x, y, w, "Settings");
             let mut ly = y + 46.0;
-            for (i, (icon, color, name, _)) in SECTIONS.iter().enumerate() {
+            for i in ORDER {
+                let (icon, color, name, _) = &CATEGORIES[i];
                 let a = r(x, ly, lw, 44.0);
                 if ui.tap(a) {
                     self.section = i;
@@ -965,34 +1069,45 @@ impl App {
             return ly.max(end);
         }
         if self.settings_open {
-            if ui.button(r(x - 12.0, y - 8.0, 116.0, H_CTRL), "back", "Settings", Kind::Subtle) {
+            if ui.button(r(x - 12.0, y - if ui.compact { 2.0 } else { 8.0 }, 116.0, H_CTRL), "back", "Settings", Kind::Subtle) {
                 self.settings_open = false;
+            }
+            if ui.compact {
+                // One line for the way back and the name of the category.
+                ui.label_fit(CATEGORIES[self.section].2, x + 112.0, y + 23.0, T_SUB, Semibold, ui.th.text, w - 116.0);
             }
             return self.settings_section(ui, x, y + 34.0, w);
         }
         y = head(ui, x, y, w, "Settings");
         let t = ui.th;
-        for (i, (icon, color, name, sub)) in SECTIONS.iter().enumerate() {
+        // Two columns where the display is wide but not high enough for the list beside its category.
+        let cols = if w >= 560.0 { 2 } else { 1 };
+        let (left, cw) = (x, (w - GAP_ROW * 2.0 * (cols - 1) as f32) / cols as f32);
+        for (n, i) in ORDER.into_iter().enumerate() {
+            let (icon, color, name, sub) = &CATEGORIES[i];
+            let (x, w) = (left + (n % cols) as f32 * (cw + GAP_ROW * 2.0), cw);
             let a = r(x, y, w, 60.0);
             if ui.tap_card(a) {
                 (self.section, self.settings_open) = (i, true);
-                ui.scroll_top("page");
+                ui.scroll_top(&scroll_key(&Page::Settings));
             }
             ui.tile(icon, *color, r(x + 14.0, y + 13.0, 34.0, 34.0));
             ui.label_fit(name, x + 62.0, y + 27.0, T_BODY, Semibold, t.text, w - 104.0);
             ui.label_fit(sub, x + 62.0, y + 45.0, T_SMALL, Regular, t.text2, w - 104.0);
             ui.icon("right", false, a.right() - 30.0, y + 22.0, 16.0, t.text2);
-            y += 60.0 + GAP_ROW;
+            if n % cols == cols - 1 || n + 1 == ORDER.len() {
+                y += 60.0 + if cols > 1 { GAP_ROW * 2.0 } else { GAP_ROW };
+            }
         }
         y
     }
-    /// Whether the display has room for the list and a category side by side. A phone on its side has not.
-    pub(crate) fn split_settings(&self, ui: &Ui) -> bool {
-        ui.size().0 >= 840.0 && ui.size().1 >= 500.0
+    /// Whether the window has room for the list and a category side by side. On a phone on its side it has not.
+    pub(crate) fn split_settings(&self) -> bool {
+        self.view.0 >= 740.0 && self.view.1 >= 400.0
     }
     fn settings_section(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32) -> f32 {
         let t = ui.th;
-        y = head(ui, x, y, w, SECTIONS[self.section].2);
+        y = head(ui, x, y, w, CATEGORIES[self.section].2);
         let old = self.snap.state.settings.clone();
         let mut s = old.clone();
         y = match self.section {
@@ -1065,6 +1180,7 @@ impl App {
                 y += ui.toggle_row(x, y, w, "doc", "Record a detailed log", "Slows apps down. Turn on only to find a problem", &mut s.logging);
                 self.pair_rows(ui, x, y, w, &mut s.run, None)
             }
+            DESKTOP => self.desktop_settings(ui, x, y, w, &mut s.desktop),
             _ => self.about(ui, x, y, w),
         };
         if s != old {

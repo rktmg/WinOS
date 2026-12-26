@@ -126,13 +126,16 @@ fn steps(s: &Session, list: &[String]) -> Res<()> {
     Ok(())
 }
 /// `winos-dev ui WIDTHxHEIGHT@SCALE [steps]`: drives the real interface without a phone.
-/// Steps: `page:NAME`, `tap:X,Y`, `swipe:X,Y,DY`, `text:T`, `back`, `launch:ID`, `dark:0|1`, `wait:MS`, `phase` (until a session runs), `shot:FILE`.
+/// Steps: `page:NAME`, `tap:X,Y`, `swipe:X,Y,DY`, `text:T`, `hold:X,Y`, `drag:X,Y,X,Y`, `resize:WxH@S`, `insets:T,R,B,L`, `kb:DP`, `settle` (animations end), `back`, `launch:ID`, `dark:0|1`, `wait:MS`, `phase` (until a session runs), `shot:FILE`.
 fn ui_run(svc: Arc<Service>, size: &str, list: &[String]) -> Res<()> {
     use winos_ui::play::{Phase as P, Touch};
     use winos_ui::{App, HostEvent, Page};
-    let (wh, k) = size.split_once('@').ok_or("WxH@S")?;
-    let (w, h) = wh.split_once('x').ok_or("WxH@S")?;
-    let (w, h, k): (i32, i32, f32) = (w.parse()?, h.parse()?, k.parse()?);
+    let parse = |size: &str| -> Res<(i32, i32, f32)> {
+        let (wh, k) = size.split_once('@').ok_or("WxH@S")?;
+        let (w, h) = wh.split_once('x').ok_or("WxH@S")?;
+        Ok((w.parse()?, h.parse()?, k.parse()?))
+    };
+    let (mut w, mut h, mut k) = parse(size)?;
     let mut app = App::new(svc.clone(), w, h, k, None);
     let mut t = 0.0;
     let mut frames = |app: &mut App, first: Vec<HostEvent>, n: usize| {
@@ -158,6 +161,24 @@ fn ui_run(svc: Arc<Service>, size: &str, list: &[String]) -> Res<()> {
                 frames(&mut app, vec![touch(P::Move, nums[0], nums[1] + nums[2], 0.0)], 8);
                 frames(&mut app, vec![touch(P::Up, nums[0], nums[1] + nums[2], 0.0)], 40);
             }
+            // Rests a finger for long enough to open a menu; `drag:X,Y,TOX,TOY` then moves it.
+            "hold" | "drag" => {
+                frames(&mut app, vec![touch(P::Down, nums[0], nums[1], 0.0)], 40);
+                let to = if c == "drag" { (nums[2], nums[3]) } else { (nums[0], nums[1]) };
+                for i in 1..=10 {
+                    let f = i as f32 / 10.0;
+                    frames(&mut app, vec![touch(P::Move, nums[0] + (to.0 - nums[0]) * f, nums[1] + (to.1 - nums[1]) * f, 0.0)], 1);
+                }
+                frames(&mut app, vec![touch(P::Up, to.0, to.1, 0.0)], 3);
+            }
+            // The display turns, as in `resize:2340x1080@2.75`. `insets` follows on its own.
+            "resize" => {
+                (w, h, k) = parse(v)?;
+                app.resize(w, h, k);
+                frames(&mut app, vec![], 3);
+            }
+            "settle" => frames(&mut app, vec![], 45),
+            "kb" => frames(&mut app, vec![HostEvent::KeyboardHeight(nums[0])], 8),
             "text" => frames(&mut app, vec![HostEvent::Text(v.into())], 2),
             "enter" => frames(&mut app, vec![HostEvent::Enter], 2),
             "ended" => {
