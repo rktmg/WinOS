@@ -18,14 +18,14 @@ except ImportError:
     b = open('$tmp/s.png', 'rb').read()
 print('SHOT $1', base64.b64encode(b).decode())"; }
 state() { s "cat $F/winos.json" | python3 -c "import json,sys; s=json.load(sys.stdin); print($1)" 2>/dev/null; }
-check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else failed=1; echo "FAIL $1: wanted '$2', got '$3'"; SHOTS=1 shot "$(tr ' ' _ <<<"failed: $1")"; state "s.get('start_check'), s['activity'][:4]"; s "tail -20 $F/logs/last-run.log"
+check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else failed=1; echo "FAIL $1: wanted '$2', got '$3'"; SHOTS=1 shot "failed_$(tr -cd 'a-z0-9 ' <<<"$1" | tr ' ' _)"; state "s.get('start_check'), s['activity'][:4]"; s "tail -20 $F/logs/last-run.log"
   [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=Android::$1: wanted '$2', got '$3'"; fi; }
 until_() { local i; for i in $(seq "$1"); do [ "$(state "$2")" = True ] && return 0; sleep 1; done; return 1; }
 # Width of Wine's title buttons in the registry, and whether WinOS keeps a record of older values.
 look() { s "sync; grep -a '^\"CaptionWidth' $F/envs/main/prefix/user.reg | tr -cd 0-9; echo; [ -e $F/envs/main/window-look.json ] && echo yes || echo no" | tr '\n' ' ' | sed 's/ $//'; }
 install() { sudo docker cp -q "$1" droid:/data/local/tmp/w.apk; s 'pm install -r /data/local/tmp/w.apk'; }
 open() { s 'am start -W -n com.winosapp/.MainActivity >/dev/null'; sleep 4; }
-stop() { s 'am force-stop com.winosapp; for p in $(ls /proc | grep -E "^[0-9]+$"); do case "$(readlink /proc/$p/exe)" in */bin/box64*) kill -9 $p;; esac; done'; sleep 1; }
+stop() { s 'am force-stop com.android.documentsui; am force-stop com.winosapp; for p in $(ls /proc | grep -E "^[0-9]+$"); do case "$(readlink /proc/$p/exe)" in */bin/box64*) kill -9 $p;; esac; done'; sleep 1; }
 
 sudo modprobe binder_linux devices=binder,hwbinder,vndbinder
 for m in ip_tables iptable_{filter,nat,mangle,raw} ip6_tables ip6table_{filter,nat,mangle,raw}; do sudo modprobe $m 2>/dev/null; done
@@ -115,15 +115,14 @@ reset() { menu 700 1906 3; }
 # Does something in the container as soon as a file or folder appears.
 when() { s "i=0; while ! ls -d $1 >/dev/null 2>&1 && [ \$i -lt 1500 ]; do i=\$((i+1)); sleep 0.02; done; $2"; }
 STOP='input tap 766 1364'; KILL='am force-stop com.winosapp'
-# Finds a text in Android's own file picker and taps it.
-find_() { local i at; for i in $(seq "${2:-8}"); do
-  at="$(s 'uiautomator dump /data/local/tmp/u.xml >/dev/null 2>&1; cat /data/local/tmp/u.xml' | python3 -c "
-import re, sys
-for n in re.findall(r'<node [^>]*>', sys.stdin.read()):
-    t = re.search(r' text=\"([^\"]*)\"', n); b = re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n)
-    if t and b and t[1].lower() == '$1'.lower(): b = [int(x) for x in b.groups()]; print((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); break")"
-  [ -z "$at" ] || { tap $at 2; return 0; }; sleep 1; done; return 1; }
-choose() { runtime; tap 822 1854 4; find_ "$1" 3 || { tap 76 132 2; find_ Downloads 3; find_ "$1"; }; }
+# Android's own file picker, opened by WinOS. The newest file is the first one.
+choose() { runtime; tap 822 1854 4; tap 76 132 2; tap 272 604 4; tap 295 906 0; }
+save() { tap 918 2141 "${1:-10}"; }
+# Taps the rightmost button of the question that Android asks: its text has the accent colour, all else is dimmed.
+yes_() { s 'screencap /data/local/tmp/s.raw'; sudo docker cp -q droid:/data/local/tmp/s.raw "$tmp/s.raw"; sudo chmod 644 "$tmp/s.raw"; tap $(python3 -c "
+import struct; b = open('$tmp/s.raw', 'rb').read(); w, h = struct.unpack_from('<II', b); o = len(b) - w * h * 4
+hit = [(x, y) for y in range(700, 1800) for x in range(w) if all(abs(b[o + (y * w + x) * 4 + k] - c) < 25 for k, c in enumerate((30, 136, 229)))]
+x = max(hit)[0]; ys = [q for p, q in hit if p > x - 60]; print(x - 20, (min(ys) + max(ys)) // 2)") 10; }
 newest() { s "ls -t $B/*.tar.gz | head -1"; }
 sum() { s "sha256sum '$1'" | cut -c1-64; }
 
@@ -138,21 +137,21 @@ check "backup: Cancel leaves no file and changes nothing" "Creating backup: Canc
 backup; when "$B/*.part" "sleep 1; $KILL"; part="$(hidden | wc -l)"; open
 check "backup: killed in the middle, the next start cleans up" "1,,same" "$part,$(hidden),$(same main)"
 backup; until_ 200 "s['activity'][0]['text'].startswith('Created and checked a backup')"; check "backup: a complete one is made and checked" "Created and checked a backup of,1" "$(said | grep -o '^Created and checked a backup of'),$(s "ls $B" | wc -l)"
-sleep 3; shot save; find_ SAVE; sleep 8; n="$(basename "$(newest)")"
+sleep 4; shot save; save; n="$(basename "$(newest)")"
 check "backup: the copy saved with Android's file picker is identical" "$(sum "$(newest)")" "$(sum "$D/$n")"
 s "head -c 300000 /dev/urandom >> $D/$n"; backup; until_ 200 "s['activity'][0]['text'].startswith('Created and checked')"
-for i in $(seq 60); do [ "$(s "ls $B" | grep -c 'gz$')" = 2 ] && break; sleep 2; done; sleep 4; find_ "$n"; find_ SAVE 3; find_ OK 4; sleep 8; shot replaced
+for i in $(seq 60); do [ "$(s "ls $B" | grep -c 'gz$')" = 2 ] && break; sleep 2; done; sleep 5; tap 295 731; save 2; shot replace; yes_; shot replaced
 check "backup: replacing a longer file leaves nothing of it" "$(sum "$(newest)")" "$(sum "$D/$n")"
 
 s "cp $D/$n $D/damaged.tar.gz; printf damage | dd of=$D/damaged.tar.gz bs=1 seek=50000000 conv=notrunc 2>/dev/null"
 envs() { state "len(s['envs'])"; }
-choose damaged.tar.gz; until_ 120 "s['activity'][0]['text'].startswith('Restoring backup')"
-check "restore: a damaged backup is refused and nothing changes" "damaged 1  same" "$(said | grep -o damaged | head -1) $(envs) $(hidden) $(same main)"; shot damaged
-choose "$n"; when "$E/.restore" "sleep 0.5; $STOP"; until_ 30 "'Cancelled' in s['activity'][0]['text']"
+choose; until_ 120 "s['activity'][0]['text'].startswith('Restoring backup')"
+check "restore: a damaged backup is refused and nothing changes" "damaged 1  same" "$(said | grep -o damaged | head -1) $(envs) $(hidden) $(same main)"; shot damaged; s "rm $D/damaged.tar.gz"
+choose; when "$E/.restore" "sleep 0.5; $STOP"; until_ 30 "'Cancelled' in s['activity'][0]['text']"
 check "restore: Cancel changes nothing" "Restoring backup: Cancelled 1  same" "$(said | grep -o '^Restoring backup: Cancelled') $(envs) $(hidden) $(same main)"
-choose "$n"; when "$E/.restore" "sleep 0.5; $KILL"; part="$(hidden)"; open; sleep 3
+choose; when "$E/.restore" "sleep 0.5; $KILL"; part="$(hidden)"; open; sleep 3
 check "restore: killed in the middle, the next start cleans up" ".restore 1  same" "$part $(envs) $(hidden) $(same main)"
-choose "$n"; until_ 200 "len(s['envs'])==2"; sleep 2; stop
+choose; until_ 200 "len(s['envs'])==2"; sleep 2; stop
 check "restore: every file has the same hash, size and mode" "Restored a backup 2 same same" "$(said) $(envs) $(same restored) $(same main)"
 check "restore: the hole of the large file takes no space" "True" "$([ "$(s "du -k $E/restored/prefix/drive_c/users/xuser/Documents/Work/large.bin" | cut -f1)" -lt 10000 ] && echo True)"
 launch() { stop; s "am start -W -n com.winosapp/.MainActivity -a android.intent.action.VIEW --es app $(state "[a['id'] for a in s['apps'] if a['env_id']=='$1' and a['path'].endswith('test64.exe')][0]") >/dev/null"; sleep 25; shot "in-$1"
@@ -165,7 +164,7 @@ for i in 1 2 3; do app_; reset; s "input tap 312 2080" & when "$E/.new-main" "sl
 check "reset: Cancel in the middle changes nothing" "Resetting environment: Cancelled. The environment was not changed old $m " "$(said) $(has_app) $(mine main) $(hidden)"
 for t in 0.1 0.6 1.2 2; do app_; reset; s "input tap 312 2080" & when "$E/.new-main" "sleep $t; $KILL"; wait; h="$(hidden | tr '\n' ' ')"; open; sleep 3
   check "reset: killed $t s after it began (left: $h), personal files and Windows are complete" "$m True " "$(mine main) $(s "[ -s $E/main/prefix/system.reg ] && [ -s $C/windows/system32/kernel32.dll ] && echo True") $(hidden)"; done
-app_; reset; tap 312 2080 1; until_ 60 "'kept personal files' in s['activity'][0]['text']"
+app_; reset; t="$(s 'date +%s')"; tap 312 2080 1; until_ 60 "s['activity'][0]['time']>=$t and 'kept personal files' in s['activity'][0]['text']"
 check "reset: keeps personal files and removes programs" "Reset an environment and kept personal files new $m " "$(said) $(has_app) $(mine main) $(hidden)"
 check "reset: a Windows program runs afterwards" "WINEPREFIX=$E/main/prefix" "$(launch main)"
 d="$(s "ls $F/shared" | sha256sum)"; stop; reset; tap 724 316; tap 920 1870; shot erase-on; tap 312 2080 1; until_ 60 "'erased drive C:' in s['activity'][0]['text']"
