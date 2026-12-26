@@ -146,9 +146,11 @@ check "restore: killed in the middle, the next start cleans up" ".restore 1  sam
 choose; until_ 200 "len(s['envs'])==2"; sleep 2; stop
 check "restore: every file has the same hash, size and mode" "Restored a backup 2 same same" "$(said) $(envs) $(same restored) $(same main)"
 check "restore: the hole of the large file takes no space" "True" "$([ "$(s "du -k $E/restored/prefix/drive_c/users/xuser/Documents/Work/large.bin" | cut -f1)" -lt 10000 ] && echo True)"
-# In a running WinOS, as from a shortcut on the home screen. (A shortcut that has to start WinOS first ends in a crash:
-# docs/KNOWN_ISSUES.md.)
-launch() { stop; open; s "am start -W -n com.winosapp/.MainActivity -a android.intent.action.VIEW --es app $(state "[a['id'] for a in s['apps'] if a['env_id']=='$1' and a['path'].endswith('test64.exe')][0]") >/dev/null"; sleep 25; shot "in-$1"
+# Opens test64.exe of an environment: the program used last is the first one on the desktop.
+launch() { stop; s "cat $F/winos.json" | python3 -c "
+import json, sys, time; s = json.load(sys.stdin)
+next(a for a in s['apps'] if a['env_id'] == '$1' and a['path'].endswith('test64.exe'))['last_run'] = int(time.time()) + 10**7; json.dump(s, sys.stdout)" > "$tmp/j"
+  sudo docker cp -q "$tmp/j" droid:/data/local/tmp/j; s "cat /data/local/tmp/j > $F/winos.json"; open; tap 928 185 0; sleep 25; shot "in-$1"
   [ -n "$(s 'pidof com.winosapp')" ] || s "dumpsys activity exit-info com.winosapp | head -14; logcat -b crash -d -t 60" >&2
   s "for p in \$(ps -A -o PID,NAME | grep 'test64.exe' | awk '{print \$1}'); do tr '\\0' '\\n' < /proc/\$p/environ | grep '^WINEPREFIX='; done" | sort -u; }
 check "restore: a Windows program runs in the restored environment" "WINEPREFIX=$E/restored/prefix" "$(launch restored)"
