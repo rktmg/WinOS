@@ -16,3 +16,4 @@
 14. **A reset needs space for a second environment** (about 450 MB) while it works. Files that were saved inside a program's own folder are deleted with the program, also with **Keep my files**; the question before the reset says so.
 15. **Copying from a 32-bit program** can fail now and then in the test on Linux, 2 of 24 times with 0.3.0 too. The cause is not known.
 16. **Going back to 0.3.1 or older** resets the choices of Settings > Desktop. Programs and files stay.
+17. **A controller** that is connected while a program starts was not found once in 17 runs of the test on ARM64 Linux. The cause is not known; the code for controllers did not change in 0.4.0.

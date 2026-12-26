@@ -68,7 +68,7 @@ hold() { s "input swipe $1 $2 $1 $2 900"; sleep 1.5; }
 desk() { state "s['settings']['desktop']$1"; }
 tap 562 2134; tap 684 2134; turn 1
 check "landscape: the display turns and WinOS keeps running" "2340 1080 $pid" "$(size landscape-windows) $(s 'pidof com.winosapp')"
-turn 0; shot portrait-again; close; close; turn 1; shot landscape
+turn 0; shot portrait-again; close; turn 1; shot landscape
 hold 180 190; shot landscape-menu; tap 220 575
 check "landscape: a long press hides a shortcut" "['files']" "$(desk "['hidden']")"
 turn 0; check "portrait again: same process and nothing lost" "1080 2340 $pid ['files']" "$(size portrait-hidden) $(s 'pidof com.winosapp') $(desk "['hidden']")"
