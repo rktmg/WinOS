@@ -5,19 +5,23 @@ Results from phones: one so far. Results in emulation are in `TESTING.md`.
 | Device | Android | GPU | WinOS | Program | Result | Notes |
 |---|---|---|---|---|---|---|
 
-## Graphics chips (0.5.0)
+## Graphics chips (0.6.0)
 
-WinOS picks the graphics path from the driver it finds. **Only the Adreno path uses the graphics chip.**
+WinOS asks the phone's Vulkan driver what it can do and picks a path from the answer, not from the brand of the chip.
 
-| Chip | OpenGL | DirectX 9 to 11 | DirectX 12, Vulkan | Tested on this chip |
+| Order | Used when | DirectX 9 to 11 | OpenGL | Verified on a phone |
 |---|---|---|---|---|
-| Adreno 6xx, 7xx | Processor (llvmpipe). Zink on Turnip can be chosen, experimental | DXVK on Turnip | VKD3D, Turnip | No |
-| Adreno, other generations | Processor | Processor | Not available | No |
-| Mali | Processor | Processor | Not available | No. Version 0.1.1 ran an installer on a Mali-G52 |
-| PowerVR | Processor | Processor | Not available | No |
-| Samsung Xclipse | Processor | Processor | Not available | No |
+| 1. Turnip | Adreno 6xx, 7xx | DXVK 2.4.1 (also DirectX 12 with VKD3D) | Processor; Zink can be chosen | No |
+| 2. Bridge to the phone's driver | The driver offers Vulkan 1.1, a swapchain and is not a software renderer | DXVK 1.10.3 | Processor; Zink can be chosen only if the driver has null descriptors and timeline semaphores | **No** |
+| 3. Processor | Everything else | WineD3D over llvmpipe | llvmpipe | Not applicable |
 
-Why there is no hardware path for Mali, PowerVR and Xclipse: Windows programs run against a GNU C Library system, which cannot load Android's graphics drivers. A bridge process written with the Android NDK is needed (Winlator uses VirGL and Vortek for this). WinOS does not have one yet. Turnip is a driver for Adreno only.
+- **Mali (including G52 MC2), PowerVR, Samsung Xclipse:** path 2 if their driver passes the checks. Nobody has seen it work on any of them. A driver can pass the checks and still fail in a game.
+- Many Mali drivers lack null descriptors. Zink is then not offered.
+- DirectX 12 and Vulkan programs are not supported over the bridge.
+- If 3D is broken on your phone, choose **Processor (OpenGL)** in Runtime > Direct3D.
+- Runtime and the diagnostics report say which path is used. "Processor only" means no graphics chip.
+
+The bridge is Winlator's Vortek (LGPL-2.1), see `third_party/vortek`. VirGL (OpenGL over OpenGL ES) is not included.
 
 ## Windows programs (0.5.0)
 
@@ -33,8 +37,8 @@ Checked by running them on an ARM64 Linux server and in emulation on an x86 comp
 
 - The first start of an environment registers .NET and takes longer. The first 3D frames can take several seconds while shaders are compiled.
 - Wine Mono is not Microsoft .NET Framework: programs that need parts it lacks (much of WPF, for example) can fail.
-- .NET 5 and newer are not included. Install Microsoft's .NET Desktop Runtime in the environment; this has not been tested.
-- Visual C++ and other Microsoft runtimes are not included. WinOS names a missing DLL when it can.
+- .NET 5 and newer are not included. A program published "self-contained" brings its own runtime; `scripts/test-dotnet.sh` tries a small one for .NET 5 to 8 in GitHub Actions, and `TESTING.md` records what happened. Installing Microsoft's .NET Desktop Runtime has not been tested.
+- Microsoft's Visual C++ Redistributables are not included. Wine has its own versions of the common DLLs (`msvcp140`, `vcruntime140`); no program built with Visual C++ has been tested. WinOS names a missing DLL when it can.
 - Programs with kernel drivers or anti-cheat do not run.
 
 | Program | Where | WinOS | Result |

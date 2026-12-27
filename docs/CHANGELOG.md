@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 (27 December 2026, not tested on a phone)
+
+- **Hardware 3D beyond Adreno (experimental, unverified):** WinOS can now use the phone's own Vulkan driver through a bridge (Winlator's Vortek, LGPL-2.1). It is chosen from what the driver reports. **Nothing shows yet that it works on Mali or any other real chip.**
+- **Zink OpenGL could never start in 0.5.0:** the bundled library was built without it and did not show its frames. Both are fixed; the library is replaced at the next program start.
+- The processor is still the fallback, and software Vulkan is never called hardware acceleration.
+
 ## 0.5.0 (27 December 2026, not tested on a phone)
 
 - **.NET Framework programs** run with Wine Mono 10.1.0, which is now included. Each environment is set up for it at its next start. .NET 5 and newer are recognized and explained.

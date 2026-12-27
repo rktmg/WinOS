@@ -48,6 +48,25 @@ fn shot(s: &Session, file: &str) -> Res<()> {
     let Some((_, (w, h, rgb))) = r else { return Err("no frame".into()) };
     save_png(file, w, h, &rgb)
 }
+/// `X,Y,RRGGBB` must be on the screen now; `xx` accepts any value of that colour.
+fn pixel(s: &Session, v: &str) -> Res<()> {
+    let mut parts = v.split(',');
+    let (Some(x), Some(y), Some(want)) = (parts.next(), parts.next(), parts.next()) else { return Err("pixel:X,Y,RRGGBB".into()) };
+    let (x, y): (usize, usize) = (x.parse()?, y.parse()?);
+    let got = s.x.with_frame(0, Duration::from_secs(1), |f| f.px.get(y * f.w as usize + x).copied());
+    let Some((_, Some(p))) = got else { return Err("no frame".into()) };
+    let got = format!("{:06x}", p & 0xff_ffff);
+    let matches = want.len() == 6
+        && (0..3).all(|i| {
+            let (w, g) = (&want[i * 2..i * 2 + 2], &got[i * 2..i * 2 + 2]);
+            w == "xx" || u8::from_str_radix(w, 16).is_ok_and(|w| u8::from_str_radix(g, 16).is_ok_and(|g| w.abs_diff(g) <= 3))
+        });
+    if !matches {
+        return Err(format!("pixel {x},{y} is {got}, not {want}").into());
+    }
+    println!("pixel {x},{y} {got}");
+    Ok(())
+}
 fn focused(s: &Session) -> Res<winos_runtime::xserver::Rect> {
     let l = s.x.windows();
     Ok(l.iter().find(|w| w.focused).or(l.first()).ok_or("no window")?.rect)
@@ -69,6 +88,15 @@ fn steps(s: &Session, list: &[String]) -> Res<()> {
         match k {
             "wait" => std::thread::sleep(Duration::from_millis(v.parse()?)),
             "shot" => shot(s, v)?,
+            "pixel" => pixel(s, v)?,
+            // The session log says which renderer this program was really given.
+            "log" => {
+                let log = std::fs::read_to_string("/data/data/com.winosapp/files/logs/last-run.log")?;
+                if !log.contains(v) {
+                    return Err(format!("the session log does not say {v}").into());
+                }
+                println!("log says {v}");
+            }
             "click" => click(v, 1)?,
             "dbl" => click(v, 2)?,
             "type" => v.chars().for_each(|c| s.x.input(Input::Char(c))),

@@ -6,6 +6,8 @@ This is a working summary, not legal advice.
 |---|---|---|
 | WinOS source code | MIT | this repository |
 | Winlator (rootfs build, glibc patch, ALSA plug-in, prefix template) | LGPL-2.1 | https://github.com/brunodev85/winlator |
+| Vortek Vulkan bridge, from Winlator (`libwinosvk.so`, guest driver) | LGPL-2.1 | `third_party/vortek`, with our changes |
+| Khronos Vulkan headers (build only) | Apache-2.0 OR MIT | https://github.com/KhronosGroup/Vulkan-Headers |
 | Wine | LGPL-2.1-or-later | https://gitlab.winehq.org/wine/wine |
 | glibc | LGPL-2.1-or-later | https://sourceware.org/glibc |
 | Box64 | MIT | https://github.com/ptitSeb/box64 |
@@ -29,7 +31,7 @@ The license texts are in `third_party/licenses` and are packed into the APK unde
 
 WinOS corrects one fault in the bundled `winealsa.so` (Wine 10.10, LGPL-2.1) on the device: requests for more than 32 sound channels are refused instead of overwriting memory. The change as source is `third_party/wine/winealsa-channel-limit.patch`, and the bytes are in `crates/winos-runtime/src/patches.rs`.
 
-While unpacking, WinOS replaces the text `com.winlator` with `com.winosapp` inside runtime files. Apart from these two changes, no file taken from Winlator is modified. The OpenGL library is our own build of Mesa with `third_party/mesa/winos-xlib-glx.patch`. From Wine Mono, build tools and reference assemblies are left out (`scripts/collect-mono.sh`).
+While unpacking, WinOS replaces the text `com.winlator` with `com.winosapp` inside runtime files. Apart from these two changes, no binary taken from Winlator is modified. The Vulkan bridge is built from Winlator source that we changed (`third_party/vortek`). The OpenGL library is our own build of Mesa with `third_party/mesa/winos-xlib-glx.patch`. From Wine Mono, build tools and reference assemblies are left out (`scripts/collect-mono.sh`).
 
 ## Before you publish WinOS
 

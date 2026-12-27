@@ -1,5 +1,29 @@
 # Testing
 
+## 0.6.0
+
+Three kinds of result, kept apart. **No physical phone and no real graphics chip was used for any of them.**
+
+### This computer (x86_64, QEMU user mode as ARM64, software Vulkan from Mesa lavapipe)
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace`, `cargo clippy` | passed, no warnings |
+| `tests/vulkan/run.sh` (both halves of the bridge) | passed: 30 frames with the expected colours |
+| `scripts/test-runtime.sh`, earlier checks | passed, except 64-bit OpenGL and processor Direct3D 9, which ran out of time in emulation and passed with a longer wait |
+| Direct3D 9 (32 and 64-bit) and 11 through the bridge | passed: DXVK 1.10.3, picture checked |
+| OpenGL through Zink over the bridge (32 and 64-bit) | passed: OpenGL 3.3, picture checked |
+
+The bridge results show that the path works against a software driver. They say nothing about a Mali, PowerVR, Xclipse or Adreno driver.
+
+### GitHub Actions
+
+See the runs of the 0.6.0 commits. ARM64 Linux server and Android 15 in a container; no graphics chip.
+
+### Real device
+
+None for 0.6.0. To verify a chip: install, open Runtime and note the Vulkan line, run a Direct3D 9 and 11 program and, if offered, an OpenGL program with Zink, and send the diagnostics report with screenshots.
+
 ## Results for 0.3.0
 
 | Check | Result |

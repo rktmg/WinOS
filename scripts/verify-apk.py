@@ -37,6 +37,7 @@ def field(k):
     return m and m.group(1)
 with zipfile.ZipFile(apk) as z:
     lib = z.read("lib/arm64-v8a/libwinos.so")
+    bridge = z.read("lib/arm64-v8a/libwinosvk.so")
     dex = z.read("classes.dex")
 machine, kind = struct.unpack_from("<H", lib, 18)[0], struct.unpack_from("<H", lib, 16)[0]
 checks = {
@@ -46,8 +47,9 @@ checks = {
     "not debuggable": "application-debuggable" not in badging,
     "only ARM64 native code": {f.split("/")[1] for f in files if f.startswith("lib/")} == {"arm64-v8a"},
     "libwinos.so is an AArch64 shared library": lib[:4] == b"\x7fELF" and machine == 183 and kind == 3,
+    "Vulkan bridge is an AArch64 shared library": bridge[:4] == b"\x7fELF" and struct.unpack_from("<H", bridge, 18)[0] == 183,
     "classes.dex is valid": dex[:4] == b"dex\n" and struct.unpack_from("<I", dex, 32)[0] == len(dex),
-    "runtime archives are included": all(f"assets/runtime/{f}.tzst" in files for f in ("rootfs", "prefix", "box64-0.4.4", "dxvk-2.4.1", "turnip-26.2.0", "mesa-25.2.8", "mono-10.1.0")),
+    "runtime archives are included": all(f"assets/runtime/{f}.tzst" in files for f in ("rootfs", "prefix", "box64-0.4.4", "dxvk-2.4.1", "turnip-26.2.0", "mesa-25.2.8", "mono-10.1.0", "vkbridge-1")),
     "license texts are included": "assets/licenses/LGPL-2.1.txt" in files,
     "no signing keys inside": not any(re.search(r"\.(keystore|jks|p12|pem|pk8)$", f) for f in files),
 }

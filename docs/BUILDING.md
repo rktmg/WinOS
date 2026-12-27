@@ -3,7 +3,7 @@
 Tested on Ubuntu 24.04 (x86_64) with Rust 1.100.1. Neither Android Studio, the SDK manager nor the NDK is needed.
 
 ```bash
-sudo apt install clang lld llvm aapt apksigner zipalign dalvik-exchange libandroid-23-java \
+sudo apt install clang lld llvm aapt apksigner zipalign dalvik-exchange libandroid-23-java git libvulkan-dev libx11-dev mesa-vulkan-drivers \
      openjdk-21-jdk zstd fonts-liberation python3
 rustup component add rust-src
 
@@ -12,6 +12,10 @@ scripts/build-apk.sh            # writes target/apk/WinOS.apk
 ```
 
 The same through Gradle: `./gradlew assembleRelease`, `./gradlew check`, `./gradlew release`. Gradle only starts the scripts. There is no Android Gradle plug-in, so Android Studio's own Run button does not work.
+
+## The Vulkan bridge
+
+`build-apk.sh` builds `libwinosvk.so` against Android's C library headers, which it fetches into `target/bionic` (or set `BIONIC` to the `libc` folder of a checkout). `tests/vulkan/run.sh` tests both halves against this computer's Vulkan driver. The guest driver is committed as `resources/runtime/vkbridge-1.tzst`; rebuild it with `scripts/build-vkguest.sh` (needs `aarch64-linux-gnu-gcc` and ARM64 X11 headers).
 
 ## Signing
 

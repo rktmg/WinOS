@@ -11,7 +11,7 @@ rm -rf "${data:?}"; mkdir -p "$data"; failed=0; tmp="$(mktemp -d)"; log="$tmp/lo
 cp resources/runtime/box64-0.4.4.tzst "$tmp/box64-0.4.4-copy.tzst"
 check() { # name, texts that must appear (separated by |), command
   local name="$1" want="$2" t ok=1; shift 2
-  timeout 300 "$dev" "$@" > "$log" 2>&1 || ok=0
+  timeout ${CHECK_TIMEOUT:-300} "$dev" "$@" > "$log" 2>&1 || ok=0
   while IFS= read -r t; do grep -qF -- "$t" "$log" || { ok=0; echo "     missing: $t"; }; done < <(tr '|' '\n' <<<"$want")
   if [ "$ok" = 1 ]; then echo "ok   $name"; else
     failed=1; echo "FAIL $name"; tail -40 "$log"
@@ -36,5 +36,18 @@ check "missing library is named" "reason: nothere.dll is missing" run "$w/missin
 check "crash is reported" "reason: The program crashed" run "$w/crash.exe"
 check "NSIS installer" 'Sample App\\sample.exe' run "$w/SampleSetup.exe" wait:4000 key:36 wait:8000 key:36 wait:4000
 check "MSI installer" 'Sample MSI\\msisample.exe' run "$w/sample.msi"
+# The Vulkan bridge, against this computer's software Vulkan driver: it tests the path a phone GPU
+# would take, not any GPU. WINOS_VKBRIDGE is the server built by build-vkbridge.sh host.
+if [ -n "${WINOS_VKBRIDGE:-}" ]; then
+  export WINOS_VK_SOFTWARE=1
+  for n in 64 32; do check "bridge, software Vulkan: Direct3D 9, $n-bit" "log says directx=Dxvk1|pixel 60,100" run "$w/d3dtest$n.exe" wait:90000 log:directx=Dxvk1 pixel:60,100,203040 windows; done
+  check "bridge, software Vulkan: Direct3D 11" "log says directx=Dxvk1|pixel 60,100" tool 'D:\\d3dtest64.exe 11' wait:90000 log:directx=Dxvk1 pixel:60,100,xx9933 windows
+  export WINOS_OPENGL=zink
+  for n in 64 32; do check "bridge, software Vulkan: OpenGL through Zink, $n-bit" "GL 3.3 zink|pixel 60,100" run "$w/gltest$n.exe" wait:60000 pixel:60,100,1a3366 windows; done
+  WINOS_OPENGL=software check "OpenGL set back to the processor" "llvmpipe centre 6" run "$w/gltest64.exe" wait:20000 windows
+  unset WINOS_OPENGL WINOS_VK_SOFTWARE
+else
+  echo "skip Vulkan bridge checks: set WINOS_VKBRIDGE"
+fi
 check "environments, backup, restore, components" "backup restores as a new environment|component imported|a fake component is refused" selftest "$tmp/box64-0.4.4-copy.tzst"
 rm -rf "$tmp"; exit "$failed"

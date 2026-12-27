@@ -1,8 +1,8 @@
 # Known issues
 
 1. **Little phone testing.** On a Xiaomi 2404ARN45A (Mali-G52, Android 16) setup works and the NextStudio 0.06 installer has run. Most tests run in Android 15 in a container, which has no SELinux, sound hardware or vendor battery rules.
-2. **Hardware 3D only on Adreno.** Mali, PowerVR and Xclipse phones draw 3D on the processor. That is slow and warms the phone.
-3. **OpenGL is drawn by the processor.** Zink on Turnip (Adreno) can be chosen but has never been run.
+2. **Hardware 3D without Adreno is unverified.** The bridge to the phone's Vulkan driver has only run against a software driver on a computer. On a phone it may show a black or wrong picture, or crash. Choose **Processor (OpenGL)** then.
+3. **OpenGL is drawn by the processor** unless Zink is chosen. Zink has never run on a real graphics chip.
 4. **3D frames are copied by the CPU.** Large screen sizes will cost speed. Winlator uses GPU buffers here.
 5. **.NET:** Wine Mono covers .NET Framework partly. .NET 5 and newer need Microsoft's runtime, installed by hand.
 6. **Windows are not Android windows.** Programs share one screen.

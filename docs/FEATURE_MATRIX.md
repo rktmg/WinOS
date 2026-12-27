@@ -28,9 +28,12 @@
 | Direct3D 12 | Unverified | |
 | Fallback without Vulkan | Verified | Program gets a normal Direct3D error |
 | Screen sizes, scaling | Verified | Scaling in the harness; hardware scaling needs a phone |
-| OpenGL programs | Verified in emulation | Mesa llvmpipe on the processor; Zink on Adreno is untested |
+| OpenGL programs | Verified in emulation | Mesa llvmpipe on the processor |
 | Direct3D 9 to 11 without Vulkan | Verified in emulation | WineD3D over llvmpipe |
-| Vulkan on Mali and other GPUs (Vortek), VirGL, Zink | Not implemented | |
+| Bridge to the phone's Vulkan driver: Direct3D 9 to 11 | Unverified on phones | Passed against software Vulkan on a computer |
+| Zink OpenGL over Vulkan | Unverified on any chip | Passed through the bridge against software Vulkan |
+| DirectX 12, Vulkan programs over the bridge | Not implemented | |
+| VirGL | Not implemented | |
 | Screen effects, magnifier, frame counter, picture in picture | Not implemented | |
 
 ## Sound and input

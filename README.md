@@ -2,12 +2,12 @@
 
 An Android app that installs and runs Windows programs with Wine and Box64. The app logic, display server, sound bridge and interface are written in Rust. About 680 lines of Java connect it to Android.
 
-**Status: 0.5.0, not tested on a phone. On one phone (Mali-G52, Android 16) a Windows installer has run with 0.1.1.** Windows programs were run in Android 15 in a container on an ARM64 server. See [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) and [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) before relying on anything.
+**Status: 0.6.0, not tested on a phone. On one phone (Mali-G52, Android 16) a Windows installer has run with 0.1.1.** Windows programs were run in Android 15 in a container on an ARM64 server. See [docs/FEATURE_MATRIX.md](docs/FEATURE_MATRIX.md) and [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) before relying on anything.
 
 ## Requirements
 
 - 64-bit ARM phone, Android 8 or newer, about 1.5 GB of free storage
-- Graphics on the chip: Qualcomm Adreno 6xx or 7xx only. Every other phone draws OpenGL and DirectX 9 to 11 on the processor, which is too slow for most games. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)
+- Graphics on the chip: Qualcomm Adreno 6xx or 7xx through Turnip. Other chips may work through the phone's Vulkan driver, which is experimental and unverified; otherwise the processor draws, which is too slow for most games. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)
 
 ## Layout
 

@@ -11,6 +11,10 @@ want="$(cat toolchain/rust-version.txt)"; have="$(rustc -V | cut -d' ' -f2)"
 cargo build --release -p winos-android --target aarch64-linux-android -Zbuild-std=std,panic_abort
 lib=target/aarch64-linux-android/release/libwinos.so
 [ -z "${BIONIC_MAPS:-}" ] || python3 scripts/check-symbols.py "$lib" 26 "$BIONIC_MAPS"
+# The Vulkan bridge is C (third_party/vortek) and is built against the Android headers.
+if [ -z "${BIONIC:-}" ]; then scripts/fetch-bionic.sh target/bionic; BIONIC="$root/target/bionic/libc"; fi
+BIONIC="$BIONIC" scripts/build-vkbridge.sh android target/libwinosvk.so
+[ -z "${BIONIC_MAPS:-}" ] || python3 scripts/check-symbols.py target/libwinosvk.so 26 "$BIONIC_MAPS"
 rm -rf "$out"; mkdir -p "$out"/{gen,classes,res,pkg/lib/arm64-v8a,pkg/assets/runtime}
 aapt2 compile --dir android/res -o "$out/res.zip"
 aapt2 link -I "$jar" --manifest android/AndroidManifest.xml --java "$out/gen" --min-sdk-version 26 --target-sdk-version 28 -o "$out/base.apk" "$out/res.zip"
@@ -18,6 +22,7 @@ javac -nowarn -source 8 -target 8 -bootclasspath "$jar" -d "$out/classes" $(find
 [ -f "$out/classes/com/winosapp/MainActivity.class" ] || { echo "javac failed"; exit 1; }
 dalvik-exchange --dex --min-sdk-version=26 --output="$out/pkg/classes.dex" "$out/classes" 2>&1 | grep -v 'Picked up' || true
 llvm-strip --strip-unneeded -o "$out/pkg/lib/arm64-v8a/libwinos.so" "$lib"
+cp target/libwinosvk.so "$out/pkg/lib/arm64-v8a/"
 cp resources/runtime/*.tzst resources/runtime/*.json resources/runtime/*.box64rc "$out/pkg/assets/runtime/"
 cp -r third_party/licenses "$out/pkg/assets/licenses"; cp docs/LICENSES.md LICENSE "$out/pkg/assets/licenses/"
 cp "$out/base.apk" "$out/raw.apk"

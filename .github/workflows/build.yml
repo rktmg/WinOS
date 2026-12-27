@@ -22,7 +22,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -qy clang lld llvm aapt apksigner zipalign dalvik-exchange libandroid-23-java openjdk-21-jdk-headless \
-            zstd gcc-mingw-w64 g++-mingw-w64 nsis wixl mono-mcs libmono-system-windows-forms4.0-cil
+            zstd libx11-dev libvulkan-dev mesa-vulkan-drivers gcc-mingw-w64 g++-mingw-w64 nsis wixl mono-mcs libmono-system-windows-forms4.0-cil
           echo /usr/lib/jvm/java-21-openjdk-amd64/bin >> "$GITHUB_PATH"
           rust="$(cat toolchain/rust-version.txt)"
           rustup toolchain install "$rust" --profile minimal -c rust-src -c clippy -c rustfmt
@@ -33,6 +33,8 @@ jobs:
         run: cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Unit and protocol tests
         run: cargo test --workspace --locked
+      - name: Vulkan bridge against software Vulkan
+        run: tests/vulkan/run.sh
       - name: Build APK
         run: |
           mkdir -p "$RUNNER_TEMP/bionic"
@@ -78,10 +80,17 @@ jobs:
           rustup toolchain install "$rust" --profile minimal && rustup default "$rust"
           cargo build --release --locked -p winos-dev
           sudo install -d -o "$USER" /data/data/com.winosapp
+          sudo apt-get update -q && sudo apt-get install -qy clang libvulkan1 mesa-vulkan-drivers
+          scripts/build-vkbridge.sh host /tmp/libwinosvk.so
       - name: Run Windows programs
         run: |
-          scripts/test-runtime.sh out/WinOS.apk out/wtest | tee result.txt
+          WINOS_VKBRIDGE=/tmp/libwinosvk.so scripts/test-runtime.sh out/WinOS.apk out/wtest | tee result.txt
           echo "::notice title=Windows programs on $(uname -m)::$(grep -E '^(Processor|ok|FAIL)' result.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
+      - name: .NET 5 to 8 programs (reported, not required)
+        continue-on-error: true
+        run: |
+          scripts/test-dotnet.sh out/WinOS.apk | tee dotnet.txt
+          echo "::notice title=.NET on $(uname -m)::$(grep -E '^(ok|FAIL|skip)' dotnet.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
   android:
     needs: build
     runs-on: ubuntu-24.04-arm
