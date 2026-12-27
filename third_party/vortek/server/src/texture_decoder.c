@@ -9,12 +9,11 @@
 #include "file_utils.h"
 
 /* WinOS: the cache directory is chosen at run time. */
-static const char* cacheDir(const char* name) {
-    static __thread char path[320];
-    snprintf(path, sizeof(path), "%s/vortek%s", wvk_cache_dir, name);
+static const char* cacheDir(const char* name, char path[320]) {
+    snprintf(path, 320, "%s/vortek%s", wvk_cache_dir, name);
     return path;
 }
-#define CACHE_DIR cacheDir("")
+#define CACHE_DIR cacheDir("", (char[320]){0})
 #define CACHE_MIN_IMAGE_WIDTH 1024
 
 #define VK_FORMAT_BC_FLAG(f) (1 << (f - VK_FORMAT_BC1_RGB_UNORM_BLOCK))
@@ -97,7 +96,7 @@ static void writeImageToCache(TextureDecoder* textureDecoder, TextureDecoder_Ima
     if (textureDecoder->imageCacheSize == 0) return;
     createDirectory(CACHE_DIR);
 
-    char* content = fileGetContents(cacheDir("/.cache-size"), NULL, NULL);
+    char* content = fileGetContents(cacheDir("/.cache-size", (char[320]){0}), NULL, NULL);
     uint64_t currentCacheSize = 0;
     if (content) {
         currentCacheSize = strtoll(content, NULL, 10);
@@ -122,7 +121,7 @@ static void writeImageToCache(TextureDecoder* textureDecoder, TextureDecoder_Ima
         currentCacheSize += size;
         char value[32] = {0};
         sprintf(value, "%ld", currentCacheSize);
-        success = filePutContents(cacheDir("/.cache-size"), value, strlen(value));
+        success = filePutContents(cacheDir("/.cache-size", (char[320]){0}), value, strlen(value));
     }
 
     if (!success) remove(filename);

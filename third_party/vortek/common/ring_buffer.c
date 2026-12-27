@@ -9,6 +9,9 @@
 #include <sys/mman.h>
 
 #include "ring_buffer.h"
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
 #include "time_utils.h"
 #include "events.h"
 
