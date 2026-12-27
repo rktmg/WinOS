@@ -407,7 +407,8 @@ void checkDeviceProperties(VkContext* context, VkPhysicalDeviceProperties* prope
     char deviceName[VK_MAX_PHYSICAL_DEVICE_NAME_SIZE] = {0};
     sprintf(deviceName, DEVICE_NAME, properties->deviceName);
     strcpy(properties->deviceName, deviceName);
-    properties->apiVersion = context->vkMaxVersion;
+    /* WinOS: never claim a newer Vulkan than the driver has. */
+    if (properties->apiVersion > context->vkMaxVersion) properties->apiVersion = context->vkMaxVersion;
 
     VkPhysicalDeviceVulkan12Properties* vulkan12Properties = findNextVkStructure(pNext, VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES);
     if (vulkan12Properties) {

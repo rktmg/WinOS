@@ -20,8 +20,10 @@ typedef struct XWindowSwapchain {
     short windowSize[2];
     VkQueue queue;
     JMethods* jmethods;
-    VkImage windowImage;
+    VkBuffer windowBuffer;
     VkDeviceMemory windowMemory;
+    void* windowPixels;
+    bool rgbaOrder;
     VkCommandPool commandPool;
     VkCommandBuffer* commandBuffers;
     uint64_t lastIdleTime;

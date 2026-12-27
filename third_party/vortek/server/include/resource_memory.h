@@ -1,7 +1,11 @@
 #ifndef VORTEK_RESOURCE_MEMORY_H
 #define VORTEK_RESOURCE_MEMORY_H
 
+#ifdef __ANDROID__
 #include <android/hardware_buffer.h>
+#else
+typedef struct AHardwareBuffer AHardwareBuffer;
+#endif
 
 #include "vortek.h"
 
@@ -18,6 +22,8 @@ typedef struct ResourceMemory {
     VkBuffer buffer;
     VkDeviceMemory memory;
     VkDeviceSize allocationSize;
+    void* hostMapping; /* WinOS: shared pages imported as host memory */
+    size_t hostSize;
 } ResourceMemory;
 
 extern ResourceMemory* ResourceMemory_allocate(VkContext* context, VkDevice device, VkMemoryAllocateInfo* memoryInfo);

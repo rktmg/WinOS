@@ -5,7 +5,8 @@
 #define MEMORY_POOL_MAX_SIZE 65536
 #define SERVER_RING_BUFFER_SIZE 4194304
 #define CLIENT_RING_BUFFER_SIZE 262144
-#define VORTEK_SERVER_PATH "/data/data/com.winlator/files/rootfs/tmp/.vortek/V0"
+/* WinOS: the launcher passes the socket in WINOS_VK_SOCKET. */
+#define VORTEK_SERVER_PATH (getenv("WINOS_VK_SOCKET") ? getenv("WINOS_VK_SOCKET") : "/tmp/.winos-vk")
 #define VK_HANDLE_BYTE_COUNT 8
 #define THREAD_POOL_NUM_THREADS 8
 #define SWAPCHAIN_STATUS_SUBOPTIMAL (1u<<3)

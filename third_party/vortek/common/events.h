@@ -91,7 +91,11 @@ static inline int waitForEvents(int* fds, int numFds, bool waitAll, int timeoutM
 }
 
 static inline uint32_t busyWait(uint32_t iter) {
+#ifdef __aarch64__
 #define CPU_PAUSE() __asm__ __volatile__("yield" : : : "memory")
+#else
+#define CPU_PAUSE() __asm__ __volatile__("" : : : "memory")
+#endif
     iter++;
     if (iter < BUSY_WAIT_MAX_CPU_PAUSE_ITER) {
         CPU_PAUSE();

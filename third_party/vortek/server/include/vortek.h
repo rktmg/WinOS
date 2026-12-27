@@ -119,20 +119,14 @@ typedef struct VkContext VkContext;
 
 #ifdef VT_SERVER
 
-#include <jni.h>
-#include <android/log.h>
+#include "winos_vk.h"
 
 #include "resource_memory.h"
 #include "shader_inspector.h"
 
+/* WinOS: the window system is reached through C callbacks instead of JNI. */
 typedef struct JMethods {
-    JavaVM* jvm;
-    JNIEnv* env;
-    jobject obj;
-    jmethodID getWindowWidth;
-    jmethodID getWindowHeight;
-    jmethodID getWindowHardwareBuffer;
-    jmethodID updateWindowContent;
+    WinosVkHost host;
 } JMethods;
 
 #else // VT_SERVER

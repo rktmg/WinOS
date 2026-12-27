@@ -3,19 +3,6 @@
 #include "request_handler.h"
 #include "sysvshared_memory.h"
 #include "string_utils.h"
-#include "jni_utils.h"
-
-static void loadJMethods(JMethods* jmethods) {
-    JNIEnv* env;
-    (*jmethods->jvm)->AttachCurrentThread(jmethods->jvm, &env, NULL);
-    jmethods->env = env;
-
-    jclass cls = (*env)->GetObjectClass(env, jmethods->obj);
-    jmethods->getWindowWidth = (*env)->GetMethodID(env, cls, "getWindowWidth", "(I)S");
-    jmethods->getWindowHeight = (*env)->GetMethodID(env, cls, "getWindowHeight", "(I)S");
-    jmethods->getWindowHardwareBuffer = (*env)->GetMethodID(env, cls, "getWindowHardwareBuffer", "(IZ)J");
-    jmethods->updateWindowContent = (*env)->GetMethodID(env, cls, "updateWindowContent", "(I)V");
-}
 
 static ExtraDataRequest* waitForExtraDataRequest(VkContext* context, uint16_t requestId) {
     ExtraDataRequest* result = NULL;
@@ -43,7 +30,6 @@ static ExtraDataRequest* waitForExtraDataRequest(VkContext* context, uint16_t re
 
 static void* requestHandlerThread(void* param) {
     VkContext* context = param;
-    loadJMethods(&context->jmethods);
     ExtraDataRequest* extraDataRequest = NULL;
 
     while (context->status >= 0) {
@@ -84,7 +70,6 @@ static void* requestHandlerThread(void* param) {
         context->inputBufferSize = 0;
     }
 
-    (*context->jmethods.jvm)->DetachCurrentThread(context->jmethods.jvm);
     mp_free(&context->memoryPool);
     return NULL;
 }
@@ -116,24 +101,16 @@ static bool setupRingBuffers(VkContext* context) {
     return true;
 }
 
-VkContext* createVkContext(JNIEnv* env, jobject obj, int clientFd, jobject options) {
-    jobjectArray exposedDeviceExtensions = getJFieldByName(env, options, "exposedDeviceExtensions", JSIGNATURE_ARRAY_STRING).l;
-
+VkContext* createVkContext(int clientFd, const WinosVkOptions* options, const WinosVkHost* host) {
     VkContext* context = calloc(1, sizeof(VkContext));
     context->clientFd = clientFd;
-    context->vkMaxVersion = getJFieldByName(env, options, "vkMaxVersion", "I").i;
-    context->maxDeviceMemory = getJFieldByName(env, options, "maxDeviceMemory", "S").s;
-    context->imageCacheSize = getJFieldByName(env, options, "imageCacheSize", "S").s;
-    context->resourceMemoryType = getJFieldByName(env, options, "resourceMemoryType", "B").b;
-    context->presentMode = getJFieldByName(env, options, "presentMode", "B").b;
-    context->exposedDeviceExtensions = jstringArrayToCharArray(env, exposedDeviceExtensions);
-    context->maxFramerate = getJFieldByName(env, options, "maxFramerate", "S").s;
-    context->asyncPipelineCreation = getJFieldByName(env, options, "asyncPipelineCreation", "Z").b;
+    context->vkMaxVersion = VK_MAKE_VERSION(1, 3, 128);
+    context->imageCacheSize = 256;
+    context->presentMode = indexOfPresentMode(VK_PRESENT_MODE_MAILBOX_KHR);
+    context->maxFramerate = options ? options->max_framerate : 0;
+    context->asyncPipelineCreation = true;
 
     if (context->maxFramerate > 0) context->presentMode = indexOfPresentMode(VK_PRESENT_MODE_FIFO_KHR);
-    if (context->presentMode == indexOfPresentMode(VK_PRESENT_MODE_FIFO_KHR) && context->maxFramerate == 0) {
-        context->maxFramerate = 60;
-    }
 
     pthread_mutex_init(&context->extraDataRequestsMutex, NULL);
     pthread_mutex_init(&context->asyncPipelineManager.pendingPipelinesMutex, NULL);
@@ -141,18 +118,17 @@ VkContext* createVkContext(JNIEnv* env, jobject obj, int clientFd, jobject optio
     mp_init(&context->memoryPool, MEMORY_POOL_MAX_SIZE);
     context->threadPool = ThreadPool_init(THREAD_POOL_NUM_THREADS);
 
-    (*env)->GetJavaVM(env, &context->jmethods.jvm);
-    context->jmethods.obj = (*env)->NewGlobalRef(env, obj);
+    context->jmethods.host = *host;
 
     if (!setupRingBuffers(context)) {
-        destroyVkContext(env, context);
+        destroyVkContext(context);
         return NULL;
     }
 
     return context;
 }
 
-void destroyVkContext(JNIEnv* env, VkContext* context) {
+void destroyVkContext(VkContext* context) {
     context->status = VK_ERROR_DEVICE_LOST;
 
     if (context->requestHandlerThread) {
@@ -175,11 +151,6 @@ void destroyVkContext(JNIEnv* env, VkContext* context) {
         for (int i = 0; i < RING_POOL_ARRAY_LEN; i++) {
             RingBuffer_free(context->ringPool[i].ring);
         }
-    }
-
-    if (context->jmethods.obj) {
-        (*env)->DeleteGlobalRef(env, context->jmethods.obj);
-        context->jmethods.obj = NULL;
     }
 
     context->graphicsQueueIndex = 0;

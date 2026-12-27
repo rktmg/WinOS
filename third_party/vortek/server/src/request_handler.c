@@ -159,9 +159,23 @@ void vt_handle_vkCreateDevice(VkContext* context) {
 
     disableUnsupportedDeviceFeatures(physicalDevice, &createInfo);
 
-    const char* extraExtensions[] = {"VK_KHR_get_memory_requirements2", "VK_KHR_dedicated_allocation", "VK_KHR_external_memory", "VK_KHR_external_memory_fd", "VK_ANDROID_external_memory_android_hardware_buffer", "VK_EXT_queue_family_foreign"};
+    const char* wantedExtensions[] = {"VK_KHR_get_memory_requirements2", "VK_KHR_dedicated_allocation", "VK_KHR_external_memory", "VK_KHR_external_memory_fd", "VK_ANDROID_external_memory_android_hardware_buffer", "VK_EXT_queue_family_foreign", "VK_EXT_external_memory_host"};
+    /* WinOS: enabling an extension the driver lacks fails device creation, so ask first. */
+    const char* extraExtensions[ARRAY_SIZE(wantedExtensions)];
+    uint32_t extraExtensionCount = 0, availableCount = 0;
+    vulkanWrapper.vkEnumerateDeviceExtensionProperties(physicalDevice, NULL, &availableCount, NULL);
+    VkExtensionProperties* available = mp_alloc(&context->memoryPool, (availableCount ? availableCount : 1) * sizeof(VkExtensionProperties));
+    vulkanWrapper.vkEnumerateDeviceExtensionProperties(physicalDevice, NULL, &availableCount, available);
+    for (int i = 0; i < ARRAY_SIZE(wantedExtensions); i++) {
+        for (uint32_t j = 0; j < availableCount; j++) {
+            if (strcmp(wantedExtensions[i], available[j].extensionName) == 0) {
+                extraExtensions[extraExtensionCount++] = wantedExtensions[i];
+                break;
+            }
+        }
+    }
     injectExtensions(context, (char***)&createInfo.ppEnabledExtensionNames, &createInfo.enabledExtensionCount,
-                     extraExtensions, ARRAY_SIZE(extraExtensions),
+                     extraExtensions, extraExtensionCount,
                      globalImplementedDeviceExtensions, ARRAY_SIZE(globalImplementedDeviceExtensions));
 
     VkDevice device;
