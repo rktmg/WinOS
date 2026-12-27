@@ -180,6 +180,7 @@ int winos_vk_probe(const char* vulkan_library, char* out, size_t len) {
     LOAD(vkEnumeratePhysicalDevices);
     LOAD(vkGetPhysicalDeviceProperties2);
     LOAD(vkGetPhysicalDeviceFeatures);
+    LOAD(vkGetPhysicalDeviceFeatures2);
     LOAD(vkEnumerateDeviceExtensionProperties);
 
     uint32_t count = 1;
@@ -202,7 +203,17 @@ int winos_vk_probe(const char* vulkan_library, char* out, size_t len) {
         vkEnumerateDeviceExtensionProperties(device, NULL, &n, NULL);
         VkExtensionProperties* ext = calloc(n ? n : 1, sizeof(*ext));
         vkEnumerateDeviceExtensionProperties(device, NULL, &n, ext);
-        for (uint32_t i = 0; i < n && at < len; i++) at += snprintf(out + at, len - at, "%s ", ext[i].extensionName);
+        int robustness = 0, timeline = v >= VK_API_VERSION_1_2;
+        for (uint32_t i = 0; i < n && at < len; i++) {
+            if (!strcmp(ext[i].extensionName, "VK_EXT_robustness2")) robustness = 1;
+            if (!strcmp(ext[i].extensionName, "VK_KHR_timeline_semaphore")) timeline = 1;
+            at += snprintf(out + at, len - at, "%s ", ext[i].extensionName);
+        }
+        /* What Mesa's Zink (OpenGL over Vulkan) refuses to start without. */
+        VkPhysicalDeviceRobustness2FeaturesEXT robust = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
+        VkPhysicalDeviceFeatures2 features = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &robust};
+        if (robustness && vkGetPhysicalDeviceFeatures2) vkGetPhysicalDeviceFeatures2(device, &features);
+        if (at < len) snprintf(out + at, len - at, "\nzink=%d\n", robust.nullDescriptor && timeline);
         free(ext);
         result = 0;
     }

@@ -36,6 +36,16 @@ pub enum Input {
     Clipboard(String),
     CloseWindow(u32),
     ActivateWindow(u32),
+    /// Asks for a window's size. Answers `None` when there is no such window.
+    WindowSize(u32, mpsc::Sender<Option<(i32, i32)>>),
+    /// A frame drawn by the graphics chip, as `0x00RRGGBB`. Answered once it is on the window.
+    Present {
+        window: u32,
+        w: i32,
+        h: i32,
+        px: Vec<u32>,
+        done: mpsc::Sender<()>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -110,6 +120,17 @@ impl XServer {
         if self.tx.send(i).is_ok() {
             let _ = self.wake.lock().unwrap().write(&[1]);
         }
+    }
+    pub fn window_size(&self, window: u32) -> Option<(i32, i32)> {
+        let (tx, rx) = mpsc::channel();
+        self.input(Input::WindowSize(window, tx));
+        rx.recv_timeout(Duration::from_secs(1)).ok().flatten()
+    }
+    /// Draws one frame into a window and waits for it, so a fast renderer cannot queue without limit.
+    pub fn present(&self, window: u32, w: i32, h: i32, px: Vec<u32>) {
+        let (done, wait) = mpsc::channel();
+        self.input(Input::Present { window, w, h, px, done });
+        let _ = wait.recv_timeout(Duration::from_secs(1));
     }
     pub fn set_cursor_visible(&self, v: bool) {
         self.shared.show_cursor.store(v, Ordering::Relaxed);

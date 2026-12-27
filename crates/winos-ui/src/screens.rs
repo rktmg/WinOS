@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use winos_runtime::core::model::*;
 use winos_runtime::environment::{resolve_directx, windows_path};
 use winos_runtime::install;
+use winos_runtime::probe::Graphics;
 use winos_runtime::service::Draft;
 
 pub(crate) fn size_text(b: u64) -> String {
@@ -562,22 +563,23 @@ impl App {
             (c.width, c.height) = RESOLUTIONS[i];
         }
         y += h;
-        let turnip = self.snap.device.turnip();
-        let sub = if turnip {
-            format!("Automatic uses {}", resolve_directx(DirectX::Auto, true).label())
-        } else {
-            "No Vulkan driver for this chip: Direct3D 9 to 11 is drawn by the processor".into()
+        let graphics = self.snap.device.graphics();
+        let zink = self.snap.device.zink();
+        let sub = match graphics {
+            Graphics::Turnip => format!("Automatic uses {}", resolve_directx(DirectX::Auto, graphics).label()),
+            Graphics::Bridge => format!("Automatic uses {} with this phone's Vulkan driver. Experimental", resolve_directx(DirectX::Auto, graphics).label()),
+            Graphics::Software => "No usable Vulkan driver: Direct3D 9 to 11 is drawn by the processor".into(),
         };
         let (a, h) = ui.row(x, y, w, "speed", "Direct3D", &sub, 250.0);
-        // The last entry is what WinOS picks by itself on devices without Vulkan, not a choice.
-        let choices = &DirectX::ALL[..DirectX::ALL.len() - 1];
+        // The last entry draws on the processor. It is offered where the phone's own driver might fail.
+        let choices = if graphics == Graphics::Bridge { DirectX::ALL } else { &DirectX::ALL[..DirectX::ALL.len() - 1] };
         if let Some(i) = ui.dropdown("dx", a, &labels(choices, DirectX::label), at(choices, &c.directx)) {
             c.directx = DirectX::ALL[i];
         }
         y += h;
-        // Zink needs the Vulkan driver, so there is a choice only on devices that have one.
-        if turnip {
-            let (a, h) = ui.row(x, y, w, "puzzle", "OpenGL", "Zink draws with the graphics chip and is not tested yet", 250.0);
+        // There is a choice only where the Vulkan driver can run Zink.
+        if zink {
+            let (a, h) = ui.row(x, y, w, "puzzle", "OpenGL", "Zink draws with the graphics chip and is not tested on phones yet", 250.0);
             if let Some(i) = ui.dropdown("gl", a, &labels(OpenGl::ALL, OpenGl::label), at(OpenGl::ALL, &c.opengl)) {
                 c.opengl = OpenGl::ALL[i];
             }
@@ -767,12 +769,21 @@ impl App {
         }
         let snap = self.snap.clone();
         let miss = self.svc.verify_runtime();
-        let dx = resolve_directx(snap.state.settings.run.directx, snap.device.turnip());
+        let dx = resolve_directx(snap.state.settings.run.directx, snap.device.graphics());
         let facts = [
             ("window", 0, "Wine", install::WINE_VERSION.to_string()),
             ("runtime", 2, "Box64", snap.state.settings.box64.clone()),
             ("speed", 1, "Direct3D", dx.label().to_string()),
-            ("puzzle", 3, "Vulkan", if snap.device.turnip() { format!("Turnip {}", install::TURNIP_VERSION) } else { "No supported driver".into() }),
+            (
+                "puzzle",
+                3,
+                "Vulkan",
+                match (snap.device.graphics(), &snap.device.vulkan) {
+                    (Graphics::Turnip, _) => format!("Turnip {}", install::TURNIP_VERSION),
+                    (Graphics::Bridge, Some(v)) => format!("Phone driver {}.{}", v.api.0, v.api.1),
+                    _ => "No supported driver".into(),
+                },
+            ),
             ("speaker", 5, "Sound", if snap.state.settings.run.audio { "On".into() } else { "Off".into() }),
             ("box", 6, "Processor", format!("{} ({} cores)", if snap.device.arch == "aarch64" { "ARM64" } else { snap.device.arch }, snap.device.cores)),
         ];
@@ -1207,7 +1218,7 @@ impl App {
         ui.label("WinOS", x + 84.0, y + 40.0, T_HEAD, Semibold, t.text);
         ui.label(&format!("Version {}", env!("CARGO_PKG_VERSION")), x + 84.0, y + 62.0, T_SMALL, Regular, t.text2);
         y += 100.0;
-        let text = "WinOS is an independent app. It is not made or endorsed by Microsoft or by the Winlator project.\n\nIt runs Windows programs with these open-source components:\n\nWine 10.10 (LGPL 2.1) · Box64 (MIT) · GNU C Library (LGPL 2.1) · Mesa Turnip and llvmpipe (MIT) · LLVM (Apache 2.0 with exceptions) · Wine Mono (LGPL, GPL, MIT, MS-PL, MPL) · DXVK (zlib) · VKD3D (LGPL 2.1) · GStreamer, GnuTLS, X.Org and other libraries · Liberation fonts (OFL 1.1) · Inter (OFL 1.1) · Fluent UI System Icons (MIT)\n\nThe builds of Wine, Box64 and the libraries come from the Winlator project (LGPL 2.1). WinOS builds the OpenGL library itself. License texts and source links are in docs/LICENSES.md of the WinOS source code.";
+        let text = "WinOS is an independent app. It is not made or endorsed by Microsoft or by the Winlator project.\n\nIt runs Windows programs with these open-source components:\n\nWine 10.10 (LGPL 2.1) · Box64 (MIT) · GNU C Library (LGPL 2.1) · Mesa Turnip and llvmpipe (MIT) · Vortek Vulkan bridge (LGPL 2.1) · LLVM (Apache 2.0 with exceptions) · Wine Mono (LGPL, GPL, MIT, MS-PL, MPL) · DXVK (zlib) · VKD3D (LGPL 2.1) · GStreamer, GnuTLS, X.Org and other libraries · Liberation fonts (OFL 1.1) · Inter (OFL 1.1) · Fluent UI System Icons (MIT)\n\nThe builds of Wine, Box64 and the libraries come from the Winlator project (LGPL 2.1). WinOS builds the OpenGL library and the Vulkan bridge itself. License texts and source links are in docs/LICENSES.md of the WinOS source code.";
         let h = ui.para_height(text, w - 36.0, T_BODY) + 32.0;
         ui.card(r(x, y, w, h));
         ui.para(text, x + 18.0, y + 14.0, w - 36.0, T_BODY, t.text2);
@@ -1246,12 +1257,17 @@ impl App {
                 },
             ),
             (
-                if d.turnip() { 0 } else { 1 },
+                if d.graphics() == Graphics::Turnip { 0 } else { 1 },
                 "3D graphics",
-                if d.turnip() {
-                    format!("{gpu}. DirectX 9 to 12 through Vulkan")
-                } else {
-                    format!("{gpu}. OpenGL and DirectX 9 to 11 are drawn by the processor, which is slow. No DirectX 12 or Vulkan")
+                match (d.graphics(), &d.vulkan) {
+                    (Graphics::Turnip, _) => format!("{gpu}. DirectX 9 to 12 through Vulkan"),
+                    (Graphics::Bridge, Some(v)) => {
+                        format!("{}. DirectX 9 to 11 use this phone's Vulkan {}.{} driver. Experimental: check a program really draws correctly", v.name, v.api.0, v.api.1)
+                    }
+                    (_, v) => format!(
+                        "{gpu}. OpenGL and DirectX 9 to 11 are drawn by the processor, which is slow. No DirectX 12 or Vulkan{}",
+                        v.as_ref().and_then(|v| v.unusable()).map_or(String::new(), |why| format!(". {why}"))
+                    ),
                 },
             ),
             (

@@ -36,5 +36,7 @@ tinfo="$(aarch64-linux-gnu-gcc -print-file-name=libtinfo.a)"
 (cd "$tmp/build" && bash -c "$(ninja -t commands src/gallium/targets/libgl-xlib/libGL.so.1.5.0 | tail -1 | sed "s| -ltinfo | $tinfo |g")")
 mkdir -p "$tmp/pkg/usr/lib"
 aarch64-linux-gnu-strip -o "$tmp/pkg/usr/lib/libGL.so.1.7.0" "$tmp/build/src/gallium/targets/libgl-xlib/libGL.so.1.5.0"
+# Marks this build, so that an existing installation knows to replace its older libGL.
+echo 2 > "$tmp/pkg/usr/lib/winos-mesa-r2"
 tar -C "$tmp/pkg" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode=u+rwX,go+rX,go-w -cf - usr | zstd -19 -T0 -qf -o "$root/resources/runtime/mesa-$v.tzst"
 (cd "$root/resources/runtime" && sha256sum *.tzst *.json *.box64rc > SHA256SUMS)

@@ -14,6 +14,10 @@ pub const DEFAULT_BOX64: &str = "0.4.4";
 pub const TURNIP_VERSION: &str = "26.2.0";
 /// OpenGL library built by `scripts/build-mesa.sh`: llvmpipe, softpipe and Zink.
 pub const MESA_VERSION: &str = "25.2.8";
+/// Present only with the current build of that library; 0.5.0 and older had one without Zink in it.
+pub const MESA_MARK: &str = "usr/lib/winos-mesa-r2";
+/// Guest half of the Vulkan bridge, built by `scripts/build-vkguest.sh`.
+pub const VKBRIDGE_VERSION: &str = "1";
 /// The Wine Mono release that Wine 10.10 asks for.
 pub const MONO_VERSION: &str = "10.1.0";
 const NEED_MB: u64 = 1200;

@@ -8,6 +8,7 @@ use crate::wallpaper;
 use crate::windows::Desk;
 use winos_runtime::core::model::*;
 use winos_runtime::install;
+use winos_runtime::probe::Graphics;
 
 /// Room for the clock at the right end of the taskbar, with and without the date.
 const CLOCK: f32 = 72.0;
@@ -513,11 +514,21 @@ impl App {
             Some(_) => ("Programs do not start".into(), t.bad),
             None => ("Not tested yet".into(), t.warn),
         };
-        let (turnip, free) = (snap.device.turnip(), snap.storage.free);
+        let (graphics, free) = (snap.device.graphics(), snap.storage.free);
         let wine = format!("Wine {}", install::WINE_VERSION);
         let rows = [
             ("box", 0, wine.as_str(), support, Page::Runtime),
-            ("speed", 1, "3D graphics", if turnip { ("Vulkan available".into(), t.ok) } else { ("Processor only".into(), t.warn) }, Page::Diagnostics),
+            (
+                "speed",
+                1,
+                "3D graphics",
+                match graphics {
+                    Graphics::Turnip => ("Vulkan available".into(), t.ok),
+                    Graphics::Bridge => ("Phone Vulkan driver".into(), t.warn),
+                    Graphics::Software => ("Processor only".into(), t.warn),
+                },
+                Page::Diagnostics,
+            ),
             ("storage", 7, "Storage", (format!("{} free", size_text(free)), if free > 2_000_000_000 { t.ok } else { t.warn }), Page::Files),
         ];
         let h = show.iter().filter(|s| **s).count() as f32 * rh + 8.0;

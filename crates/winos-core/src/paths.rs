@@ -58,6 +58,9 @@ impl Paths {
     pub fn shm_socket(&self) -> PathBuf {
         self.tmp().join(".sysvshm/SM0")
     }
+    pub fn vulkan_socket(&self) -> PathBuf {
+        self.tmp().join(".winosvk/V0")
+    }
     pub fn audio_socket(&self) -> PathBuf {
         self.tmp().join(".sound/AS0")
     }

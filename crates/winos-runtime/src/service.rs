@@ -1,10 +1,10 @@
 //! The only entry point the interface uses. Slow work runs as one background job at a time.
 use crate::audio::Output;
 use crate::install::{self, Component};
-use crate::probe::Device;
+use crate::probe::{Device, Graphics, Vulkan};
 use crate::session::{self, Launch, Phase, Session};
 use crate::window_look::{self, Look};
-use crate::{environment, process, reset};
+use crate::{environment, process, reset, vkbridge};
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -138,9 +138,12 @@ fn free_name(dir: &Path, name: &str) -> PathBuf {
 }
 
 impl Service {
-    pub fn new(files: PathBuf, assets: Assets, audio: Arc<dyn Output>, device: Device) -> Arc<Self> {
+    pub fn new(files: PathBuf, assets: Assets, audio: Arc<dyn Output>, mut device: Device) -> Arc<Self> {
         let paths = Paths::new(files);
         let _ = std::fs::create_dir_all(&paths.files);
+        if device.vulkan.is_none() {
+            device.vulkan = vkbridge::probe_guarded(&paths.files.join("vulkan-probe")).map(|t| Vulkan::parse(&t));
+        }
         let store = Store::new(paths.state());
         let (mut state, how) = store.load();
         match how {
@@ -383,6 +386,7 @@ impl Service {
             dir: None,
             config: RunConfig { audio: false, ..RunConfig::default() },
             directx: DirectX::Gdi,
+            graphics: Graphics::Software,
             logging: false,
             utc_offset: 0,
         };
@@ -631,6 +635,7 @@ impl Service {
             dir: host.parent().map(Path::to_path_buf),
             config: snap.state.config_for(&app),
             directx: DirectX::Auto,
+            graphics: Graphics::Software,
             logging: snap.state.settings.logging,
             utc_offset: 0,
         })
@@ -646,6 +651,7 @@ impl Service {
             dir: None,
             config: s.run,
             directx: DirectX::Auto,
+            graphics: Graphics::Software,
             logging: s.logging,
             utc_offset: 0,
         })
@@ -667,14 +673,26 @@ impl Service {
             (i.phone.clone(), i.utc_offset)
         };
         l.utc_offset = off;
-        l.directx = environment::resolve_directx(l.config.directx, snap.device.turnip());
-        if !snap.device.turnip() {
+        l.graphics = snap.device.graphics();
+        l.directx = environment::resolve_directx(l.config.directx, l.graphics);
+        if !snap.device.zink() {
             l.config.opengl = OpenGl::Software;
         }
         environment::create(&self.paths, &self.assets, &env.id)?;
         install::select_box64(&self.paths, &self.assets, &snap.state.settings.box64)?;
-        if (!matches!(l.directx, DirectX::Gdi | DirectX::WineGl) || l.config.opengl == OpenGl::Zink) && !self.paths.rootfs().join("usr/lib/libvulkan_freedreno.so").is_file() {
-            install::apply_component(&self.paths, &self.assets, "turnip", install::TURNIP_VERSION, &self.paths.rootfs())?;
+        let vulkan = !matches!(l.directx, DirectX::Gdi | DirectX::WineGl) || l.config.opengl == OpenGl::Zink;
+        if !self.paths.rootfs().join(install::MESA_MARK).is_file() {
+            install::apply_component(&self.paths, &self.assets, "mesa", install::MESA_VERSION, &self.paths.rootfs())?;
+        }
+        let driver = match l.graphics {
+            Graphics::Turnip if vulkan => Some(("turnip", install::TURNIP_VERSION, "usr/lib/libvulkan_freedreno.so")),
+            Graphics::Bridge if vulkan => Some(("vkbridge", install::VKBRIDGE_VERSION, "usr/lib/libvulkan_winos_bridge.so")),
+            _ => None,
+        };
+        if let Some((kind, version, file)) = driver {
+            if !self.paths.rootfs().join(file).is_file() {
+                install::apply_component(&self.paths, &self.assets, kind, version, &self.paths.rootfs())?;
+            }
         }
         let marker = environment::apply_directx(&self.paths, &self.assets, &env, l.directx)?;
         environment::link_drives(&self.paths, &env.id, phone.as_deref())?;
@@ -745,7 +763,7 @@ impl Service {
         let reason = (!ok).then(|| {
             let host = s.launch.argv.first().and_then(|p| environment::host_path(&self.paths, env_id, p));
             let info = host.as_deref().and_then(|h| pe::inspect(h).ok()).unwrap_or_default();
-            failure(s, &info, host.as_deref(), self.snapshot().device.turnip())
+            failure(s, &info, host.as_deref(), self.snapshot().device.graphics() != Graphics::Software)
         });
         *s.failure.lock().unwrap() = reason.clone();
         self.update(|st| {
@@ -992,9 +1010,19 @@ impl Service {
         let s = self.snapshot();
         let d = &s.device;
         let mut o = format!(
-            "WinOS {}\nDevice: {} (Android {})\nCPU: {} x{} {}\nMemory: {} MB, page size {}\nGPU: {} (Turnip: {})\nRuntime: {} Wine {} Box64 {}\nMissing files: {:?}\nEnvironments: {}  Apps: {}\n",
+            "WinOS {}\nDevice: {} (Android {})\nCPU: {} x{} {}\nMemory: {} MB, page size {}\nGPU: {} (3D: {})\nVulkan: {}\nRuntime: {} Wine {} Box64 {}\nMissing files: {:?}\nEnvironments: {}  Apps: {}\n",
             env!("CARGO_PKG_VERSION"), d.model, d.android, d.cpu, d.cores, d.arch, d.memory_mb, d.page_size,
-            if d.gpu.is_empty() { "unknown" } else { &d.gpu }, d.turnip(),
+            if d.gpu.is_empty() { "unknown" } else { &d.gpu },
+            match d.graphics() {
+                Graphics::Turnip => "bundled Turnip driver",
+                Graphics::Bridge => "phone's Vulkan driver through the bridge",
+                Graphics::Software => "processor only",
+            },
+            d.vulkan.as_ref().map_or_else(|| "not checked".into(), |v| match &v.error {
+                Some(e) => e.clone(),
+                None => format!("{} ({}) {}.{}, BC textures {}, geometry shader {}{}", v.name, v.driver, v.api.0, v.api.1, v.bc_textures, v.geometry_shader,
+                    v.unusable().map_or(String::new(), |why| format!(" - not used: {why}"))),
+            }),
             if s.ready { "installed" } else { "not installed" }, install::WINE_VERSION, s.state.settings.box64,
             if s.ready { self.verify_runtime() } else { vec![] }, s.state.envs.len(), s.state.apps.len(),
         );

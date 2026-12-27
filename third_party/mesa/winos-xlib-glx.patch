@@ -27,3 +27,98 @@
  }
  
  
+--- a/src/gallium/targets/libgl-xlib/meson.build
++++ b/src/gallium/targets/libgl-xlib/meson.build
+@@ -25,7 +25,7 @@
+   link_depends : gallium_xlib_link_depends,
+   link_whole : [libxlib, libglapi_bridge],
+   link_with : [libgalliumvl_stub, libws_xlib, libglapi, libgallium, libmesa],
+-  dependencies : [dep_x11, idep_mesautil, dep_thread, dep_clock, dep_unwind, driver_swrast, driver_virgl, driver_asahi],
++  dependencies : [dep_x11, idep_mesautil, dep_thread, dep_clock, dep_unwind, driver_swrast, driver_virgl, driver_asahi, driver_zink, idep_xmlconfig],
+   install : true,
+   version : '1.5.0',
+   darwin_versions: '4.0.0',
+--- a/src/gallium/auxiliary/target-helpers/inline_sw_helper.h
++++ b/src/gallium/auxiliary/target-helpers/inline_sw_helper.h
+@@ -25,6 +25,10 @@
+ #include "virgl/vtest/virgl_vtest_public.h"
+ #endif
+ 
++#ifdef GALLIUM_ZINK
++#include "zink/zink_public.h"
++#endif
++
+ #ifdef GALLIUM_D3D12
+ #include "d3d12/d3d12_public.h"
+ #endif
+--- a/src/gallium/frontends/glx/xlib/xm_st.c
++++ b/src/gallium/frontends/glx/xlib/xm_st.c
+@@ -33,6 +33,10 @@
+ #include "util/u_memory.h"
+ 
+ #include "state_tracker/st_context.h"
++#include "frontend/api.h"
++
++#include <string.h>
++#include <X11/Xutil.h>
+ 
+ struct xmesa_st_framebuffer {
+    struct pipe_frontend_drawable base;
+@@ -61,6 +65,45 @@
+ /**
+  * Display (present) an attachment to the xlib_drawable of the framebuffer.
+  */
++/* Zink without a Vulkan swapchain has no way to show a frame here
++ * (its flush_frontbuffer does nothing), so copy the pixels to the window.
++ */
++static void
++winos_put_texture(struct xmesa_st_framebuffer *xstfb, struct st_context *st,
++                  struct pipe_resource *ptex)
++{
++   Display *dpy = xstfb->buffer->xm_visual->display;
++   struct pipe_context *pipe;
++   struct pipe_transfer *xfer = NULL;
++   struct pipe_box box;
++   void *map;
++
++   if (!st)
++      st = st_api_get_current();
++   if (!st || !xstfb->buffer->ws.drawable)
++      return;
++   pipe = st->pipe;
++
++   u_box_2d(0, 0, ptex->width0, ptex->height0, &box);
++   map = pipe->texture_map(pipe, ptex, 0, PIPE_MAP_READ, &box, &xfer);
++   if (!map)
++      return;
++
++   XImage *image = XCreateImage(dpy, xstfb->buffer->ws.visual, xstfb->buffer->ws.depth,
++                                ZPixmap, 0, map, ptex->width0, ptex->height0,
++                                32, xfer->stride);
++   if (image) {
++      GC gc = XCreateGC(dpy, xstfb->buffer->ws.drawable, 0, NULL);
++      XPutImage(dpy, xstfb->buffer->ws.drawable, gc, image, 0, 0, 0, 0,
++                ptex->width0, ptex->height0);
++      XFreeGC(dpy, gc);
++      XFlush(dpy);
++      image->data = NULL;
++      XDestroyImage(image);
++   }
++   pipe->texture_unmap(pipe, xfer);
++}
++
+ static bool
+ xmesa_st_framebuffer_display(struct pipe_frontend_drawable *drawable,
+                              struct st_context *st,
+@@ -83,6 +126,11 @@
+       pres = xstfb->display_resource;
+    }
+ 
++   if (strncmp(xstfb->screen->get_name(xstfb->screen), "zink", 4) == 0) {
++      winos_put_texture(xstfb, st, pres);
++      return true;
++   }
++
+    xstfb->screen->flush_frontbuffer(xstfb->screen, pctx, pres, 0, 0, &xstfb->buffer->ws, nboxes, box);
+    return true;
+ }

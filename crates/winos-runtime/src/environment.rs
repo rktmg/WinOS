@@ -1,5 +1,6 @@
 //! Windows environments (Wine prefixes): creation, configuration, drives, backup.
 use crate::install::{apply_component, copy_common_dlls, restore_builtin};
+use crate::probe::Graphics;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -160,13 +161,15 @@ pub fn windows_path(p: &Paths, id: &str, host: &Path) -> Option<String> {
 }
 
 /// What `DirectX::Auto` means on this device.
-pub fn resolve_directx(d: DirectX, vulkan: bool) -> DirectX {
-    match d {
-        DirectX::Auto if vulkan => DirectX::Dxvk2,
-        DirectX::Gdi => DirectX::Gdi,
-        // Without a Vulkan driver, Direct3D goes through OpenGL drawn by the processor.
-        _ if !vulkan => DirectX::WineGl,
-        d => d,
+pub fn resolve_directx(d: DirectX, graphics: Graphics) -> DirectX {
+    match (d, graphics) {
+        (DirectX::Gdi, _) => DirectX::Gdi,
+        // Without a usable Vulkan driver, Direct3D goes through OpenGL drawn by the processor.
+        (_, Graphics::Software) => DirectX::WineGl,
+        (DirectX::Auto, Graphics::Turnip) => DirectX::Dxvk2,
+        // Phone makers' drivers rarely have what DXVK 2 needs; 1.10 asks for much less.
+        (DirectX::Auto, Graphics::Bridge) => DirectX::Dxvk1,
+        (d, _) => d,
     }
 }
 /// Installs the matching Direct3D DLLs. Returns the marker to store when something changed.
@@ -321,10 +324,14 @@ mod tests {
     }
     #[test]
     fn no_vulkan_means_no_3d() {
-        assert_eq!(resolve_directx(DirectX::Auto, true), DirectX::Dxvk2);
-        assert_eq!(resolve_directx(DirectX::Dxvk1, false), DirectX::WineGl);
-        assert_eq!(resolve_directx(DirectX::Auto, false), DirectX::WineGl);
-        assert_eq!(resolve_directx(DirectX::Gdi, false), DirectX::Gdi);
-        assert_eq!(resolve_directx(DirectX::WineD3D, true), DirectX::WineD3D);
+        use Graphics::{Bridge, Software, Turnip};
+        assert_eq!(resolve_directx(DirectX::Auto, Turnip), DirectX::Dxvk2);
+        assert_eq!(resolve_directx(DirectX::Auto, Bridge), DirectX::Dxvk1);
+        assert_eq!(resolve_directx(DirectX::Dxvk2, Bridge), DirectX::Dxvk2);
+        assert_eq!(resolve_directx(DirectX::WineGl, Bridge), DirectX::WineGl);
+        assert_eq!(resolve_directx(DirectX::Dxvk1, Software), DirectX::WineGl);
+        assert_eq!(resolve_directx(DirectX::Auto, Software), DirectX::WineGl);
+        assert_eq!(resolve_directx(DirectX::Gdi, Software), DirectX::Gdi);
+        assert_eq!(resolve_directx(DirectX::WineD3D, Turnip), DirectX::WineD3D);
     }
 }

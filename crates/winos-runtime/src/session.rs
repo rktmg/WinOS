@@ -1,6 +1,8 @@
 //! One running Windows app: display, sound, controllers and the guest process.
 use crate::audio::{self, AudioStats, Output};
 use crate::gamepad::Gamepads;
+use crate::probe::Graphics;
+use crate::vkbridge::Bridge;
 use crate::{environment, process};
 use std::collections::VecDeque;
 use std::io::{Read, Write};
@@ -34,6 +36,7 @@ pub struct Launch {
     pub dir: Option<PathBuf>,
     pub config: RunConfig,
     pub directx: DirectX,
+    pub graphics: Graphics,
     pub logging: bool,
     pub utc_offset: i32,
 }
@@ -60,7 +63,8 @@ pub fn split_args(s: &str) -> Vec<String> {
 }
 
 /// Builds a `box64 <program>` command with the complete guest environment.
-pub fn guest_command(p: &Paths, env_id: &str, program: &str, c: &RunConfig, directx: DirectX, logging: bool, utc_offset: i32) -> Command {
+#[allow(clippy::too_many_arguments)]
+pub fn guest_command(p: &Paths, env_id: &str, program: &str, c: &RunConfig, directx: DirectX, graphics: Graphics, logging: bool, utc_offset: i32) -> Command {
     let root = p.rootfs();
     let r = |s: &str| root.join(s).into_os_string();
     let home = p.env(env_id).join("home");
@@ -94,8 +98,22 @@ pub fn guest_command(p: &Paths, env_id: &str, program: &str, c: &RunConfig, dire
     cmd.env("MESA_SHADER_CACHE_DIR", home.join(".cache")).env("MESA_SHADER_CACHE_MAX_SIZE", "512MB");
     let vulkan = !matches!(directx, DirectX::Gdi | DirectX::WineGl);
     if vulkan || zink {
-        cmd.env("VK_ICD_FILENAMES", r("usr/share/vulkan/icd.d/freedreno_icd.aarch64.json"));
-        cmd.env("MESA_NO_ERROR", "1").env("TU_DEBUG", "noconform,deck_emu").env("MESA_VK_WSI_PRESENT_MODE", "mailbox");
+        if graphics == Graphics::Bridge {
+            cmd.env("VK_ICD_FILENAMES", r("usr/share/vulkan/icd.d/winos_bridge_icd.aarch64.json"));
+            cmd.env("WINOS_VK_SOCKET", p.vulkan_socket());
+            if zink {
+                // Phone drivers lack a few features Mesa insists on before it offers OpenGL 3.
+                cmd.env("MESA_GL_VERSION_OVERRIDE", "3.3").env("ZINK_CONTEXT_THREADED", "1");
+                // Test computers only: Mesa refuses a processor Vulkan driver unless told otherwise.
+                if std::env::var("WINOS_VK_SOFTWARE").as_deref() == Ok("1") {
+                    cmd.env("LIBGL_ALWAYS_SOFTWARE", "true");
+                }
+            }
+        } else {
+            cmd.env("VK_ICD_FILENAMES", r("usr/share/vulkan/icd.d/freedreno_icd.aarch64.json"));
+            cmd.env("TU_DEBUG", "noconform,deck_emu");
+        }
+        cmd.env("MESA_NO_ERROR", "1").env("MESA_VK_WSI_PRESENT_MODE", "mailbox");
     }
     match directx {
         DirectX::Gdi => {
@@ -124,6 +142,8 @@ pub struct Session {
     pub x: Arc<XServer>,
     pub pads: Option<Gamepads>,
     pub audio: Arc<AudioStats>,
+    /// Kept while the programs run; stopping it ends their access to the graphics chip.
+    _bridge: Option<Bridge>,
     paths: Paths,
     phase: Mutex<Phase>,
     pub started: Instant,
@@ -173,7 +193,15 @@ impl Session {
         if c.audio {
             audio::spawn(&p.audio_socket(), out, c.audio_latency_ms, stats.clone(), stop.clone()).ctx("Could not start sound")?;
         }
-        let mut cmd = guest_command(p, &launch.env_id, "wine", c, launch.directx, launch.logging, launch.utc_offset);
+        let needs_vulkan = !matches!(launch.directx, DirectX::Gdi | DirectX::WineGl) || c.opengl == OpenGl::Zink;
+        let bridge = (launch.graphics == Graphics::Bridge && needs_vulkan)
+            .then(|| {
+                let socket = p.vulkan_socket();
+                std::fs::create_dir_all(socket.parent().unwrap_or(&socket)).ctx("Could not create the graphics folder")?;
+                Bridge::start(&socket, &p.rootfs().join("tmp"), x.clone())
+            })
+            .transpose()?;
+        let mut cmd = guest_command(p, &launch.env_id, "wine", c, launch.directx, launch.graphics, launch.logging, launch.utc_offset);
         cmd.args(["explorer", &format!("/desktop=winos,{}x{}", c.width, c.height)]).args(&launch.argv);
         cmd.current_dir(launch.dir.clone().unwrap_or_else(|| p.prefix(&launch.env_id).join("drive_c")));
         cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -195,6 +223,7 @@ impl Session {
             x,
             pads: Gamepads::start().ok(),
             audio: stats,
+            _bridge: bridge,
             paths: p.clone(),
             phase: Mutex::new(Phase::Starting),
             started: Instant::now(),
@@ -288,7 +317,7 @@ impl Session {
         }
         process::suspend_all(&self.paths.rootfs(), false);
         let l = &self.launch;
-        let mut cmd = guest_command(&self.paths, &l.env_id, "wineserver", &l.config, DirectX::Gdi, false, 0);
+        let mut cmd = guest_command(&self.paths, &l.env_id, "wineserver", &l.config, DirectX::Gdi, Graphics::Software, false, 0);
         cmd.arg("-k").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         let root = self.paths.rootfs();
         let _ = std::thread::Builder::new().name("winos-close".into()).spawn(move || {
@@ -336,7 +365,7 @@ fn dotnet_setup(p: &Paths, l: &Launch) -> Option<Command> {
     if done || !p.rootfs().join(&msi).is_file() {
         return None;
     }
-    let mut cmd = guest_command(p, &l.env_id, "wine", &l.config, DirectX::Gdi, l.logging, l.utc_offset);
+    let mut cmd = guest_command(p, &l.env_id, "wine", &l.config, DirectX::Gdi, Graphics::Software, l.logging, l.utc_offset);
     cmd.args(["msiexec", "/i", &format!("Z:\\{}", msi.replace('/', "\\")), "/qn"]);
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     Some(cmd)
@@ -357,7 +386,7 @@ pub fn run_tool(p: &Paths, env_id: &str, argv: &[&str], timeout: Duration) -> Re
     let x = XServer::start(&p.x_socket(), &p.shm_socket(), 800, 600).ctx("Could not start the display")?;
     environment::link_drives(p, env_id, None)?;
     let c = RunConfig { audio: false, ..RunConfig::default() };
-    let mut cmd = guest_command(p, env_id, "wine", &c, DirectX::Gdi, false, 0);
+    let mut cmd = guest_command(p, env_id, "wine", &c, DirectX::Gdi, Graphics::Software, false, 0);
     let out = p.logs().join("tool.log");
     std::fs::create_dir_all(p.logs()).ctx("Could not create the log folder")?;
     let f = std::fs::File::create(&out).ctx("Could not create the log")?;
@@ -399,7 +428,7 @@ mod tests {
         let mut c = RunConfig::default();
         c.env.insert("LD_PRELOAD".into(), "bad".into());
         c.env.insert("FOO".into(), "1".into());
-        let cmd = guest_command(&p, "main", "wine", &c, DirectX::Gdi, false, 20700);
+        let cmd = guest_command(&p, "main", "wine", &c, DirectX::Gdi, Graphics::Software, false, 20700);
         let get = |k: &str| cmd.get_envs().find(|e| e.0 == k).and_then(|e| e.1).map(|v| v.to_string_lossy().into_owned());
         assert_eq!(get("TZ").unwrap(), "<+0545>-5:45");
         assert_eq!(get("WINEPREFIX").unwrap(), "/data/data/com.winosapp/files/envs/main/prefix");

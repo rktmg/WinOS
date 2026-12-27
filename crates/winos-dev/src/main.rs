@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use winos_runtime::audio::NullOutput;
 use winos_runtime::core::assets::Assets;
+use winos_runtime::core::model::OpenGl;
 use winos_runtime::probe::Device;
 use winos_runtime::service::{Job, Outcome};
 use winos_runtime::session::{Phase, Session};
@@ -263,10 +264,15 @@ fn main() -> Res<()> {
         device.kgsl = true;
         device.set_gpu(&g);
     }
+    // Tests on a computer without a graphics chip run the bridge on its software Vulkan driver.
+    device.allow_software_vulkan = std::env::var("WINOS_VK_SOFTWARE").as_deref() == Ok("1");
     let svc = Service::new(PathBuf::from(files), assets, Arc::new(NullOutput), device);
     svc.set_host(None, 9 * 3600);
     if let Ok(v) = std::env::var("WINOS_BOX64") {
         svc.update(|s| s.settings.box64 = v);
+    }
+    if let Ok(v) = std::env::var("WINOS_OPENGL") {
+        svc.update(|s| s.settings.run.opengl = if v == "zink" { OpenGl::Zink } else { OpenGl::Software });
     }
     if let Ok(v) = std::env::var("WINOS_MODERN") {
         println!("modern: {:?}", svc.set_modern_windows(v == "1"));

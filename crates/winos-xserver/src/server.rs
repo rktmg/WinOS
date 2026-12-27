@@ -646,6 +646,17 @@ impl Server {
                     self.send_event(c, &Out::event(29, 0).u32(t).u32(w).u32(a));
                 }
             }
+            Input::WindowSize(id, reply) => {
+                let _ = reply.send(self.win(id).ok().map(|w| (w.rect.w, w.rect.h)));
+            }
+            Input::Present { window, w, h, px, done } => {
+                let fits = w > 0 && h > 0 && px.len() == w as usize * h as usize;
+                if fits && self.win(window).is_ok() {
+                    let gc = Gc { function: 3, fg: 0, bg: 0, exposures: false, clip: None, clip_x: 0, clip_y: 0 };
+                    let _ = self.blit(window, &gc, Rect::new(0, 0, w, h), &px);
+                }
+                let _ = done.send(());
+            }
             Input::CloseWindow(w) => self.client_message(w, "WM_DELETE_WINDOW"),
             Input::ActivateWindow(w) => {
                 self.client_message(w, "WM_TAKE_FOCUS");

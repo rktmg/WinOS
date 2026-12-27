@@ -11,6 +11,7 @@ pub mod process;
 pub mod reset;
 pub mod service;
 pub mod session;
+pub mod vkbridge;
 pub mod window_look;
 
 pub use service::{Service, Snapshot};
