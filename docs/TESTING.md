@@ -18,7 +18,11 @@ The bridge results show that the path works against a software driver. They say 
 
 ### GitHub Actions
 
-See the runs of the 0.6.0 commits. ARM64 Linux server and Android 15 in a container; no graphics chip.
+Run 52064077003 (27 December 2026), every job passed. No graphics chip in either machine.
+
+- **ARM64 Linux server:** all program checks, including Direct3D 9 and 11 and Zink OpenGL through the bridge against software Vulkan.
+- **Android 15 in a container:** all checks. It has no Vulkan GPU, so the bridge did not draw anything on Android.
+- **.NET:** one small self-contained program each for .NET 5, 6, 7 and 8 (x64) started and showed its message box. This is not a claim for other .NET programs, Windows Forms or WPF on these versions, or an installed .NET runtime.
 
 ### Real device
 

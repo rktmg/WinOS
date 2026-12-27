@@ -37,7 +37,7 @@ Checked by running them on an ARM64 Linux server and in emulation on an x86 comp
 
 - The first start of an environment registers .NET and takes longer. The first 3D frames can take several seconds while shaders are compiled.
 - Wine Mono is not Microsoft .NET Framework: programs that need parts it lacks (much of WPF, for example) can fail.
-- .NET 5 and newer are not included. A program published "self-contained" brings its own runtime; `scripts/test-dotnet.sh` tries a small one for .NET 5 to 8 in GitHub Actions, and `TESTING.md` records what happened. Installing Microsoft's .NET Desktop Runtime has not been tested.
+- .NET 5 and newer are not included. A program published "self-contained" brings its own runtime; in GitHub Actions a small x64 one for each of .NET 5 to 8 started (`scripts/test-dotnet.sh`). Real applications have not been tried. Installing Microsoft's .NET Desktop Runtime has not been tested.
 - Microsoft's Visual C++ Redistributables are not included. Wine has its own versions of the common DLLs (`msvcp140`, `vcruntime140`); no program built with Visual C++ has been tested. WinOS names a missing DLL when it can.
 - Programs with kernel drivers or anti-cheat do not run.
 

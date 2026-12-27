@@ -34,3 +34,4 @@ google-services.json
 
 # Too large for GitHub (over 100 MB): delivered outside the repository.
 release/WinOS-0.5.0-arm64.apk
+release/WinOS-0.6.0-arm64.apk
