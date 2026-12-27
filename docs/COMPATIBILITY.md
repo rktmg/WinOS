@@ -21,7 +21,7 @@ Why there is no hardware path for Mali, PowerVR and Xclipse: Windows programs ru
 
 ## Windows programs (0.5.0)
 
-Checked by running them in emulation (x86 computer, QEMU, Box64, no graphics chip). Not checked on a phone.
+Checked by running them on an ARM64 Linux server and in emulation on an x86 computer, both without a graphics chip. Not checked on a phone.
 
 | Kind | Result |
 |---|---|
@@ -29,7 +29,7 @@ Checked by running them in emulation (x86 computer, QEMU, Box64, no graphics chi
 | .NET Framework 4 console and Windows Forms programs, 32-bit and 64-bit | Run with Wine Mono 10.1.0 |
 | OpenGL through WGL | llvmpipe: OpenGL 4.5 in 64-bit programs, 4.3 in 32-bit programs |
 | Direct3D 9 (32-bit and 64-bit), Direct3D 11 (64-bit) | Draw through WineD3D and llvmpipe |
-| NSIS and MSI installers | See `TESTING.md` |
+| NSIS and MSI installers | Install their files |
 
 - The first start of an environment registers .NET and takes longer. The first 3D frames can take several seconds while shaders are compiled.
 - Wine Mono is not Microsoft .NET Framework: programs that need parts it lacks (much of WPF, for example) can fail.

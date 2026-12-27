@@ -31,6 +31,8 @@ Environment for the table: x86_64 Linux, QEMU 8.2 user mode as ARMv8 processor, 
 | `d3dtest.exe` | Direct3D 9 | x86 Wine 10.10, DXVK 2.4.1, llvmpipe | Rotating triangle, 14,070 frames in 35 s |
 | `d3dtest.exe 11` | Direct3D 11 | same | 14,220 frames in 35 s |
 
+**0.5.0 in GitHub Actions** (27 December 2026): 19 of 19 program checks passed on an ARM64 Linux server, and 43 of 43 checks in Android 15 in a container. One Android run failed from the third file opened through the file picker onwards; the same build passed all checks when run again. The cause is not known.
+
 The first start takes about 25 seconds in emulation. This says nothing about the speed on a phone.
 
 ## First test on a phone
