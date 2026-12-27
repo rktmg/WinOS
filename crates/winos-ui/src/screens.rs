@@ -773,8 +773,6 @@ impl App {
             ("runtime", 2, "Box64", snap.state.settings.box64.clone()),
             ("speed", 1, "Direct3D", dx.label().to_string()),
             ("puzzle", 3, "Vulkan", if snap.device.turnip() { format!("Turnip {}", install::TURNIP_VERSION) } else { "No supported driver".into() }),
-            ("puzzle", 4, "OpenGL", format!("Mesa {}", install::MESA_VERSION)),
-            ("box", 2, ".NET", format!("Wine Mono {}", install::MONO_VERSION)),
             ("speaker", 5, "Sound", if snap.state.settings.run.audio { "On".into() } else { "Off".into() }),
             ("box", 6, "Processor", format!("{} ({} cores)", if snap.device.arch == "aarch64" { "ARM64" } else { snap.device.arch }, snap.device.cores)),
         ];

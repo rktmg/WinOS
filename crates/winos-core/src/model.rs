@@ -28,7 +28,7 @@ choice!(
         WineD3D = "WineD3D (built into Wine)",
         Gdi = "Software only (no 3D)",
         // Never stored: what the choices above become on a device without a Vulkan driver.
-        WineGl = "WineD3D over software OpenGL"
+        WineGl = "Processor (OpenGL)"
     }
 );
 choice!(
