@@ -31,7 +31,7 @@ pub(crate) fn minute() -> i64 {
     now() as i64 / 60
 }
 /// Height of the taskbar.
-fn bar_height(d: &Desktop, stack: bool, low: bool) -> f32 {
+pub(crate) fn bar_height(d: &Desktop, stack: bool, low: bool) -> f32 {
     let i = d.bar_size as usize;
     match (low, stack && d.labels) {
         (true, _) => [40.0, 46.0, 52.0][i],
@@ -127,12 +127,15 @@ impl App {
         let (left, right) = (self.insets[3] + 6.0, a.w - self.insets[1] - 6.0);
         let room = right - left - clock;
         let mut list = self.buttons(&set);
+        // With names beside the icons, Start and More get room for their names too.
+        let beside_w = |ui: &mut Ui, name: &str| (ui.width(name, T_SMALL, Regular) + is + 28.0).min(136.0);
+        let (start_w, more_w) = if beside { (beside_w(ui, "Start"), beside_w(ui, "More")) } else { (cap, cap) };
         let wide = |ui: &mut Ui, b: &Button| if beside { (ui.width(&b.name, T_SMALL, Regular) + is + 28.0).min(136.0) } else { cap };
         // How many buttons fit beside Start, Search and the button for the rest.
         let sum = |ui: &mut Ui, l: &[Button]| l.iter().map(|b| wide(ui, b)).sum::<f32>();
         let all = sum(ui, &list);
         let mut search = if phone { cap } else { 148.0 };
-        if !phone && cap + search + all > room {
+        if !phone && start_w + search + all > room {
             search = cap;
         }
         let mut n = list.len();
@@ -143,7 +146,7 @@ impl App {
                 n = most.saturating_sub(1);
             }
         } else {
-            while n > 0 && cap + search + sum(ui, &list[..n]) + if n < list.len() { cap } else { 0.0 } > room {
+            while n > 0 && start_w + search + sum(ui, &list[..n]) + if n < list.len() { more_w } else { 0.0 } > room {
                 n -= 1;
             }
         }
@@ -156,7 +159,8 @@ impl App {
         if phone {
             search = bw;
         }
-        let total = bw + search + if phone { bw * n as f32 } else { sum(ui, &list[..n]) } + if more { bw } else { 0.0 };
+        let (sw, mw) = if phone { (bw, bw) } else { (start_w, more_w) };
+        let total = sw + search + if phone { bw * n as f32 } else { sum(ui, &list[..n]) } + if more { mw } else { 0.0 };
         // Centred on the display when the clock leaves room for it.
         let mut x = ((a.w - total) / 2.0).clamp(left, (right - clock - total).max(left));
         if phone {
@@ -177,17 +181,26 @@ impl App {
             }
             r(b.x + (b.w - is) / 2.0, b.y + (b.h - is) / 2.0 - if under { 9.0 } else { 0.5 }, is, is)
         };
-        let b = r(x, a.y, bw, a.h);
+        // Icon and name side by side on a wide display, as the list buttons show them.
+        let named = |ui: &mut Ui, b: R, name: &str| {
+            if beside {
+                ui.label_fit(name, b.x + is + 18.0, b.y + b.h / 2.0 + 4.5, T_SMALL, Regular, t.text, b.w - is - 24.0);
+                r(b.x + 10.0, b.y + (b.h - is) / 2.0 - 0.5, is, is)
+            } else {
+                face(ui, b, name)
+            }
+        };
+        let b = r(x, a.y, sw, a.h);
         let hit = ui.tap(b);
         back(ui, b, start && self.find.is_empty());
-        let i = face(ui, b, "Start");
+        let i = named(ui, b, "Start");
         logo(ui, i.inset(-0.5));
         if hit {
             self.find.clear();
             self.dialog = (!start).then_some(Dialog::Start);
             ui.blur();
         }
-        x += bw;
+        x += sw;
         let b = r(x, a.y, search, a.h);
         let hit = ui.tap(b);
         if search < 100.0 {
@@ -235,10 +248,10 @@ impl App {
             x += cw;
         }
         if more {
-            let b = r(x, a.y, bw, a.h);
+            let b = r(x, a.y, mw, a.h);
             let hit = ui.tap(b);
             back(ui, b, false);
-            let i = face(ui, b, "More");
+            let i = named(ui, b, "More");
             ui.icon("more", false, i.x + (is - I_M) / 2.0, i.y + (is - I_M) / 2.0, I_M, t.text);
             if hit {
                 self.dialog = None;

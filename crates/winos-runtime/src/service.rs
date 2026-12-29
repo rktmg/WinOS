@@ -81,6 +81,10 @@ struct Inner {
     storage: Storage,
     components: Vec<Component>,
     session: Option<Arc<Session>>,
+    /// Title of the program whose start is being prepared in the background.
+    starting: Option<String>,
+    /// Pixels of the phone's screen, as the interface reports them. Zero until it does.
+    display: (i32, i32),
     phone: Option<PathBuf>,
     utc_offset: i32,
 }
@@ -163,6 +167,8 @@ impl Service {
                 storage: Storage::default(),
                 components: install::components(&paths),
                 session: None,
+                starting: None,
+                display: (0, 0),
                 phone: None,
                 utc_offset: 0,
             }),
@@ -205,6 +211,17 @@ impl Service {
     pub fn snapshot(&self) -> Snapshot {
         let i = self.inner.lock().unwrap();
         Snapshot { state: i.state.clone(), job: i.job.clone(), ready: i.ready, device: i.device.clone(), storage: i.storage, components: i.components.clone() }
+    }
+    /// Pixel size of the phone's screen, used for the Native desktop size.
+    pub fn set_display(&self, w: i32, h: i32) {
+        self.inner.lock().unwrap().display = (w, h);
+    }
+    pub fn display(&self) -> (i32, i32) {
+        self.inner.lock().unwrap().display
+    }
+    /// Whether a program is being prepared to start.
+    pub fn starting(&self) -> bool {
+        self.inner.lock().unwrap().starting.is_some()
     }
     pub fn session(&self) -> Option<Arc<Session>> {
         self.inner.lock().unwrap().session.clone()
@@ -254,6 +271,9 @@ impl Service {
         {
             let mut i = self.inner.lock().unwrap();
             if i.job.as_ref().is_some_and(|j| !j.done) {
+                return invalid("Please wait until the current task finishes");
+            }
+            if i.starting.is_some() {
                 return invalid("Please wait until the current task finishes");
             }
             if i.session.as_ref().is_some_and(|s| s.phase() != Phase::Ended) {
@@ -656,6 +676,8 @@ impl Service {
             utc_offset: 0,
         })
     }
+    /// Checks what can be checked at once, then prepares and starts the program in the background,
+    /// so the screen answers the tap straight away.
     fn start(self: &Arc<Self>, mut l: Launch) -> Result<()> {
         let snap = self.snapshot();
         if !snap.ready {
@@ -673,13 +695,53 @@ impl Service {
             (i.phone.clone(), i.utc_offset)
         };
         l.utc_offset = off;
+        (l.config.width, l.config.height) = l.config.desktop_size(self.display());
         l.graphics = snap.device.graphics();
         l.directx = environment::resolve_directx(l.config.directx, l.graphics);
         if !snap.device.zink() {
             l.config.opengl = OpenGl::Software;
         }
+        // A missing runtime file is reported at once. Building a new environment happens in the background.
+        if !self.paths.prefix(&env.id).join("system.reg").is_file() {
+            self.assets.open("runtime/prefix.tzst").map(|_| ())?;
+        }
+        // Claimed before the thread starts, so a second tap cannot start a second program.
+        {
+            let mut i = self.inner.lock().unwrap();
+            if i.starting.is_some() {
+                return invalid("Another app is still starting");
+            }
+            i.starting = Some(l.title.clone());
+        }
+        let (me, box64, modern) = (self.clone(), snap.state.settings.box64.clone(), snap.state.settings.modern_windows);
+        let title = l.title.clone();
+        let app_id = l.app_id.clone();
+        let spawned = std::thread::Builder::new().name("winos-start".into()).spawn(move || {
+            let r = me.start_now(l, &env, phone.as_deref(), &box64, modern);
+            me.inner.lock().unwrap().starting = None;
+            if let Err(e) = &r {
+                let msg = e.to_string();
+                me.update(|s| {
+                    if let Some(a) = app_id.as_deref().and_then(|i| s.app_mut(i)) {
+                        a.last_error = Some(msg.clone());
+                    }
+                    s.log(now(), false, format!("Could not start {title}: {msg}"));
+                });
+            }
+            me.touch();
+        });
+        if let Err(e) = spawned {
+            self.inner.lock().unwrap().starting = None;
+            return Err(winos_core::Error::Io("Could not start a background task".into(), e));
+        }
+        self.touch();
+        Ok(())
+    }
+    /// The work a start needs. Runs in its own thread, never on the screen's thread.
+    fn start_now(self: &Arc<Self>, l: Launch, env: &Environment, phone: Option<&Path>, box64: &str, modern: bool) -> Result<()> {
+        let phone = phone.map(Path::to_path_buf);
         environment::create(&self.paths, &self.assets, &env.id)?;
-        install::select_box64(&self.paths, &self.assets, &snap.state.settings.box64)?;
+        install::select_box64(&self.paths, &self.assets, box64)?;
         let vulkan = !matches!(l.directx, DirectX::Gdi | DirectX::WineGl) || l.config.opengl == OpenGl::Zink;
         if !self.paths.rootfs().join(install::MESA_MARK).is_file() {
             install::apply_component(&self.paths, &self.assets, "mesa", install::MESA_VERSION, &self.paths.rootfs())?;
@@ -694,12 +756,12 @@ impl Service {
                 install::apply_component(&self.paths, &self.assets, kind, version, &self.paths.rootfs())?;
             }
         }
-        let marker = environment::apply_directx(&self.paths, &self.assets, &env, l.directx)?;
+        let marker = environment::apply_directx(&self.paths, &self.assets, env, l.directx)?;
         environment::link_drives(&self.paths, &env.id, phone.as_deref())?;
         environment::apply_registry(&self.paths, &env.id, &l.config, l.directx)?;
-        self.apply_windows_version(&env)?;
+        self.apply_windows_version(env)?;
         // Decoration must not keep a program from starting, but a failure is not hidden.
-        if let Err(e) = window_look::apply(&self.paths, &env.id, snap.state.settings.modern_windows) {
+        if let Err(e) = window_look::apply(&self.paths, &env.id, modern) {
             self.update(|s| s.log(now(), false, format!("Window appearance was not changed: {e}")));
         }
         let before = environment::programs(&self.paths, &env.id);
@@ -717,14 +779,16 @@ impl Service {
         let env_id = env.id.clone();
         let s = Session::start(&self.paths, l, self.audio.clone(), Arc::new(move || a.touch()), Box::new(move |s| b.ended(s, &env_id, before)))?;
         self.inner.lock().unwrap().session = Some(s);
-        self.touch();
         Ok(())
     }
     /// Turns "Modern Window Appearance" on or off and returns what to tell the user. While something
     /// runs only the setting is stored; the registry follows before the next program starts.
     pub fn set_modern_windows(&self, on: bool) -> Result<&'static str> {
         let snap = self.snapshot();
-        let busy = snap.job.is_some_and(|j| !j.done) || self.session().is_some_and(|s| s.phase() != Phase::Ended) || !process::list(&self.paths.rootfs()).is_empty();
+        let busy = snap.job.is_some_and(|j| !j.done)
+            || self.session().is_some_and(|s| s.phase() != Phase::Ended)
+            || self.inner.lock().unwrap().starting.is_some()
+            || !process::list(&self.paths.rootfs()).is_empty();
         if busy {
             self.update(|s| s.settings.modern_windows = on);
             return Ok("This applies when the next Windows app starts");
@@ -1133,6 +1197,32 @@ mod tests {
         assert!(s.launch(&id).unwrap_err().to_string().contains("missing"));
         assert!(s.launch_tool("Registry", "main", &["regedit"]).unwrap_err().to_string().contains("not set up"));
         assert!(s.session().is_none());
+        end(s);
+    }
+    #[test]
+    fn a_start_is_prepared_in_the_background_and_reports_its_failure() {
+        // Ready only when the runtime version is recorded before the service is created.
+        let first = with_windows("bgstart");
+        let dir = first.paths.files.clone();
+        std::fs::create_dir_all(first.paths.rootfs()).unwrap();
+        std::fs::write(first.paths.rootfs().join(".winos-version"), install::RUNTIME_VERSION).unwrap();
+        let s = Service::new(dir.clone(), Assets::dir(dir.join("assets")), Arc::new(NullOutput), Device::default());
+        drop(first);
+        let id = s.add_app(&Draft { name: "Ghost".into(), path: "C:\\ghost.exe".into(), env_id: "main".into(), ..Draft::default() }).unwrap();
+        put(c(&s, "main", "ghost.exe"), "x");
+        // Returns before Box64 is installed: the start continues in its own thread.
+        s.launch(&id).unwrap();
+        for _ in 0..500 {
+            if !s.starting() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!s.starting(), "the background start did not finish");
+        assert!(s.session().is_none());
+        let snap = s.snapshot();
+        assert!(snap.state.app(&id).unwrap().last_error.is_some());
+        assert!(snap.state.activity.iter().any(|a| !a.ok && a.text.contains("Could not start Ghost")));
         end(s);
     }
     #[test]

@@ -555,14 +555,85 @@ impl App {
     }
 
     // ---- shared configuration rows ---------------------------------------
+    /// Width and height typed by the user. Only a supported size is kept in the configuration.
+    fn custom_size_rows(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32, c: &mut RunConfig) -> f32 {
+        let (mut tw, mut th) = self.size_draft.clone().unwrap_or((c.width.to_string(), c.height.to_string()));
+        let range = format!("{} to {} pixels", SIZE_MIN.0, SIZE_MAX.0);
+        let (a, h) = ui.row(x, y, w, "window", "Width", &range, 120.0);
+        ui.text_field("size-w", a, &mut tw, "Width");
+        y += h;
+        let range = format!("{} to {} pixels", SIZE_MIN.1, SIZE_MAX.1);
+        let (a, h) = ui.row(x, y, w, "window", "Height", &range, 120.0);
+        ui.text_field("size-h", a, &mut th, "Height");
+        y += h;
+        match (tw.trim().parse::<i32>(), th.trim().parse::<i32>()) {
+            (Ok(nw), Ok(nh)) if size_supported(nw, nh) => {
+                (c.width, c.height) = (nw, nh);
+            }
+            _ => {
+                let text = format!("Enter a width from {} to {} and a height from {} to {}", SIZE_MIN.0, SIZE_MAX.0, SIZE_MIN.1, SIZE_MAX.1);
+                y += ui.info_bar(x, y, w, "warning", ui.th.warn, &text) + 8.0;
+            }
+        }
+        self.size_draft = Some((tw, th));
+        y
+    }
     fn graphics_rows(&mut self, ui: &mut Ui, x: f32, mut y: f32, w: f32, c: &mut RunConfig) -> f32 {
-        let names: Vec<String> = RESOLUTIONS.iter().map(|r| format!("{} × {}", r.0, r.1)).collect();
-        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
-        let (a, h) = ui.row(x, y, w, "window", "Screen size", "Smaller sizes run faster. The picture is scaled to fill the screen", 190.0);
-        if let Some(i) = ui.dropdown("res", a, &refs, at(RESOLUTIONS, &(c.width, c.height))) {
-            (c.width, c.height) = RESOLUTIONS[i];
+        // Mode first. Presets keep their own list, as they always had, and show only in Preset mode.
+        let modes = ["Native", "Custom", "Preset"];
+        let shown = match c.screen_mode() {
+            ScreenMode::Native => 0,
+            _ if self.size_custom => 1,
+            ScreenMode::Custom => 1,
+            ScreenMode::Preset => 2,
+        };
+        let display = self.svc.display();
+        let sub = match shown {
+            0 if display.0 > 0 => format!("This phone's screen, {} × {}", display.0.max(display.1), display.0.min(display.1)),
+            0 => "This phone's screen, when the program starts".into(),
+            1 => "Type your own width and height".into(),
+            _ => "Choose one of the fixed sizes below".into(),
+        };
+        let (a, h) = ui.row(x, y, w, "window", "Screen size", &sub, 190.0);
+        if let Some(i) = ui.dropdown("screen-mode", a, &modes, shown) {
+            match i {
+                0 => {
+                    self.size_custom = false;
+                    (c.width, c.height) = (0, 0);
+                }
+                1 => {
+                    self.size_custom = true;
+                    self.size_draft = None;
+                    if c.screen_mode() == ScreenMode::Native {
+                        (c.width, c.height) = (1280, 720);
+                    }
+                }
+                _ => {
+                    self.size_custom = false;
+                    if c.screen_mode() != ScreenMode::Preset {
+                        (c.width, c.height) = (1280, 720);
+                    }
+                }
+            }
         }
         y += h;
+        match shown {
+            0 => {
+                let (desk_w, desk_h) = c.desktop_size(display);
+                let text = format!("The program starts at {desk_w} × {desk_h}. The picture is scaled to fill the screen");
+                y += ui.info_bar(x, y, w, "info", ui.th.accent, &text) + 8.0;
+            }
+            1 => y = self.custom_size_rows(ui, x, y, w, c),
+            _ => {
+                let names: Vec<String> = RESOLUTIONS.iter().map(|r| format!("{} × {}", r.0, r.1)).collect();
+                let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+                let (a, h) = ui.row(x, y, w, "window", "Size", "Smaller sizes run faster. The picture is scaled to fill the screen", 190.0);
+                if let Some(i) = ui.dropdown("res", a, &refs, at(RESOLUTIONS, &(c.width, c.height))) {
+                    (c.width, c.height) = RESOLUTIONS[i];
+                }
+                y += h;
+            }
+        }
         let graphics = self.snap.device.graphics();
         let zink = self.snap.device.zink();
         let sub = match graphics {
@@ -1230,7 +1301,14 @@ impl App {
         let t = ui.th;
         let d = self.snap.device.clone();
         y = head(ui, x, y, w, "Diagnostics");
-        let miss = if self.snap.ready { self.svc.verify_runtime() } else { vec![] };
+        // Read again only when the state changes, not on every frame.
+        if self.diag.as_ref().is_none_or(|c| c.rev != self.rev) {
+            let miss = if self.snap.ready { self.svc.verify_runtime() } else { vec![] };
+            let tail = log_tail(&self.svc.paths.logs().join("last-run.log"), 3000);
+            self.diag = Some(DiagCache { rev: self.rev, miss, tail });
+        }
+        let cache = self.diag.as_ref().map(|c| (c.miss.clone(), c.tail.clone())).unwrap_or_default();
+        let miss = cache.0;
         let check = self.snap.state.start_check.clone();
         let free = self.snap.storage.free;
         let arm = d.arch == "aarch64";
@@ -1331,10 +1409,9 @@ impl App {
             y = group(ui, x, y, "Activity");
             y = self.activity(ui, x, y, w, 12) + 14.0;
         }
-        let log = std::fs::read(self.svc.paths.logs().join("last-run.log")).unwrap_or_default();
-        if !log.is_empty() {
+        let text = cache.1;
+        if !text.is_empty() {
             y = group(ui, x, y, "Last log");
-            let text = String::from_utf8_lossy(&log[log.len().saturating_sub(3000)..]).into_owned();
             let h = ui.para_height(&text, w - 32.0, 11.5) + 24.0;
             ui.card(r(x, y, w, h));
             ui.para(&text, x + 16.0, y + 12.0, w - 32.0, 11.5, t.text2);
@@ -1347,4 +1424,24 @@ type App_ = winos_runtime::core::model::App;
 
 fn program_file(p: &Path) -> bool {
     p.extension().is_some_and(|e| ["exe", "msi", "bat", "cmd", "zip"].iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+/// Diagnostics facts read from disk, kept until the app state changes.
+pub(crate) struct DiagCache {
+    pub rev: u64,
+    pub miss: Vec<String>,
+    pub tail: String,
+}
+
+/// The last `n` bytes of a log file, without reading the rest of it.
+pub(crate) fn log_tail(path: &Path, n: u64) -> String {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut f) = std::fs::File::open(path) else { return String::new() };
+    let len = f.metadata().map_or(0, |m| m.len());
+    let mut buf = Vec::new();
+    if f.seek(SeekFrom::Start(len.saturating_sub(n))).is_ok() && f.read_to_end(&mut buf).is_ok() {
+        String::from_utf8_lossy(&buf).into_owned()
+    } else {
+        String::new()
+    }
 }

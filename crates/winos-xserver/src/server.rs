@@ -212,6 +212,7 @@ pub struct Server {
     default_cursor: Cursor,
     cursor_rect: Rect,
     canvas: Surface,
+    backdrop: Surface,
 }
 
 fn arrow_cursor() -> Cursor {
@@ -305,6 +306,7 @@ impl Server {
             default_cursor: arrow_cursor(),
             cursor_rect: Rect::default(),
             canvas: Surface::new(w, h, 24),
+            backdrop: crate::backdrop::render(w, h),
         }
     }
 
@@ -734,7 +736,11 @@ impl Server {
         let d = std::mem::take(&mut self.damage);
         if !d.is_empty() {
             let mut canvas = std::mem::replace(&mut self.canvas, Surface::new(1, 1, 24));
-            canvas.fill(d, 0x1b_1f_27, 3);
+            // Paint the colorful backdrop behind Windows apps first; anything mapped draws over it.
+            for y in d.y..d.y + d.h {
+                let (a, b) = (d.x as usize, (d.x + d.w) as usize);
+                canvas.row_mut(y)[a..b].copy_from_slice(&self.backdrop.row(y)[a..b]);
+            }
             self.paint(ROOT, 0, 0, d, &mut canvas);
             if self.shared.show_cursor.load(Ordering::Relaxed) {
                 let c = place.intersect(&d);

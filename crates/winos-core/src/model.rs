@@ -104,6 +104,21 @@ impl CpuPreset {
 
 /// Screen sizes offered in the interface.
 pub const RESOLUTIONS: &[(i32, i32)] = &[(800, 600), (1024, 768), (1280, 720), (1280, 800), (1600, 900), (1920, 1080)];
+/// Smallest and largest Windows desktop that can be chosen, Native and Custom included.
+pub const SIZE_MIN: (i32, i32) = (640, 480);
+pub const SIZE_MAX: (i32, i32) = (3840, 2160);
+/// How the Windows desktop size is chosen. Native is stored as 0 x 0, so the saved settings
+/// keep their shape: a size that is not a preset is a custom one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScreenMode {
+    Native,
+    Custom,
+    Preset,
+}
+/// Whether a width and height are inside the supported range.
+pub fn size_supported(w: i32, h: i32) -> bool {
+    (SIZE_MIN.0..=SIZE_MAX.0).contains(&w) && (SIZE_MIN.1..=SIZE_MAX.1).contains(&h)
+}
 
 /// Settings that apply to a running app. An app may override the global ones.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -135,6 +150,29 @@ impl Default for RunConfig {
             esync: true,
             env: BTreeMap::new(),
             dll_overrides: BTreeMap::new(),
+        }
+    }
+}
+impl RunConfig {
+    pub fn screen_mode(&self) -> ScreenMode {
+        if (self.width, self.height) == (0, 0) {
+            ScreenMode::Native
+        } else if RESOLUTIONS.contains(&(self.width, self.height)) {
+            ScreenMode::Preset
+        } else {
+            ScreenMode::Custom
+        }
+    }
+    /// The Windows desktop size for a display of `display` pixels. Native takes the display's own
+    /// size, its longer side as the width, and falls back to 1280 x 720 when the size is not known.
+    pub fn desktop_size(&self, display: (i32, i32)) -> (i32, i32) {
+        match self.screen_mode() {
+            ScreenMode::Native if display.0 > 0 && display.1 > 0 => {
+                let (long, short) = (display.0.max(display.1), display.0.min(display.1));
+                (long.clamp(SIZE_MIN.0, SIZE_MAX.0), short.clamp(SIZE_MIN.1, SIZE_MAX.1))
+            }
+            ScreenMode::Native => (1280, 720),
+            ScreenMode::Preset | ScreenMode::Custom => (self.width, self.height),
         }
     }
 }
@@ -255,7 +293,7 @@ impl Default for Desktop {
             icons: true,
             icon_size: IconSize::Medium,
             spacing: IconSpacing::Normal,
-            labels: false,
+            labels: true,
             bar_size: IconSize::Medium,
             marks: true,
             pins: SECTIONS.map(String::from).into(),
@@ -447,8 +485,11 @@ impl State {
     pub fn normalize(&mut self) {
         self.schema = SCHEMA;
         let fix = |c: &mut RunConfig| {
-            c.width = c.width.clamp(320, 3840);
-            c.height = c.height.clamp(200, 2160);
+            // 0 x 0 is Native: the size comes from the phone at launch.
+            if (c.width, c.height) != (0, 0) {
+                c.width = c.width.clamp(320, 3840);
+                c.height = c.height.clamp(200, 2160);
+            }
             c.audio_latency_ms = c.audio_latency_ms.clamp(10, 500);
             c.env.retain(|k, _| valid_env_name(k));
         };
@@ -579,5 +620,41 @@ mod tests {
         assert_eq!(back.settings, s.settings);
         let old: State = serde_json::from_str(r#"{"settings":{"theme":"dark"}}"#).unwrap();
         assert_eq!((old.settings.theme, old.settings.desktop), (Theme::Dark, Desktop::default()));
+    }
+
+    #[test]
+    fn desktop_size_follows_the_chosen_mode() {
+        let mut c = RunConfig::default();
+        assert_eq!(c.screen_mode(), ScreenMode::Preset);
+        assert_eq!(c.desktop_size((2400, 1080)), (1280, 720), "a preset ignores the screen");
+        (c.width, c.height) = (0, 0);
+        assert_eq!(c.screen_mode(), ScreenMode::Native);
+        assert_eq!(c.desktop_size((1080, 2400)), (2400, 1080), "native takes the longer side as the width");
+        assert_eq!(c.desktop_size((0, 0)), (1280, 720), "native falls back when the screen is not known");
+        assert_eq!(c.desktop_size((8000, 4000)), (3840, 2160), "native stays inside the supported range");
+        (c.width, c.height) = (1000, 700);
+        assert_eq!(c.screen_mode(), ScreenMode::Custom);
+        assert_eq!(c.desktop_size((2400, 1080)), (1000, 700));
+    }
+    #[test]
+    fn supported_sizes_have_limits() {
+        assert!(size_supported(640, 480) && size_supported(3840, 2160));
+        assert!(!size_supported(639, 480) && !size_supported(640, 2161) && !size_supported(0, 0));
+    }
+    /// Fresh installs show taskbar names; a saved choice, including Off, is kept on update.
+    #[test]
+    fn taskbar_names_are_on_for_fresh_installs_and_saved_choices_stay() {
+        assert!(Desktop::default().labels);
+        let mut saved = serde_json::to_value(Settings::default()).unwrap();
+        saved["desktop"]["labels"] = serde_json::json!(false);
+        let back: Settings = serde_json::from_value(saved).unwrap();
+        assert!(!back.desktop.labels);
+        let old: Settings = serde_json::from_value(serde_json::json!({ "desktop": { "dashboard": true } })).unwrap();
+        assert!(old.desktop.labels && old.desktop.dashboard);
+    }
+    #[test]
+    fn saved_presets_keep_working_without_the_new_field() {
+        let old: RunConfig = serde_json::from_str(r#"{"width":1600,"height":900}"#).unwrap();
+        assert_eq!((old.screen_mode(), old.width, old.height), (ScreenMode::Preset, 1600, 900));
     }
 }

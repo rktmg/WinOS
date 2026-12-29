@@ -3,6 +3,8 @@
 pub mod app;
 #[cfg(test)]
 mod audit;
+#[cfg(test)]
+mod bench_tests;
 pub mod canvas;
 #[cfg(test)]
 mod desk_tests;

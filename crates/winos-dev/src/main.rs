@@ -397,10 +397,24 @@ fn main() -> Res<()> {
                 println!("draft: {} | {:?} | {} | {} | icon {:?}", d.name, d.kind, d.arch, d.path, d.icon.as_ref().map(|i| (i.w, i.h)));
                 let id = svc.add_app(&d)?;
                 svc.launch(&id)?;
+                // The heavy part of starting now runs in the background: wait for the session
+                // to appear, or for the background attempt to fail, instead of assuming either
+                // one has already happened by the time `launch` returns.
+                while svc.session().is_none() && svc.starting() && t.elapsed() < Duration::from_secs(20) {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                if svc.session().is_none() {
+                    if let Some(e) = svc.snapshot().state.app(&id).and_then(|a| a.last_error.clone()) {
+                        return Err(e.into());
+                    }
+                }
             } else {
                 svc.launch_tool(&args[1], &std::env::var("WINOS_ENV").unwrap_or("main".into()), &args[1].split(' ').collect::<Vec<_>>())?;
+                while svc.session().is_none() && svc.starting() && t.elapsed() < Duration::from_secs(20) {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
             }
-            let s = svc.session().ok_or("no session")?;
+            let s = svc.session().ok_or("no session (preparing the environment failed; pass WINOS_LOG=1 and check the log above)")?;
             while s.phase() == Phase::Starting && t.elapsed() < Duration::from_secs(180) {
                 std::thread::sleep(Duration::from_millis(50));
             }

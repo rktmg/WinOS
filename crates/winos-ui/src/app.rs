@@ -216,8 +216,16 @@ pub(crate) enum Dialog {
 }
 pub struct App {
     pub(crate) svc: Arc<Service>,
+    /// App id (empty for a Wine tool) whose start is being prepared in the background.
+    launching: Option<String>,
+    /// What the Diagnostics page shows from disk, kept until the state changes.
+    pub(crate) diag: Option<crate::screens::DiagCache>,
+    /// Custom screen size as typed, while the user edits it.
+    pub(crate) size_draft: Option<(String, String)>,
+    /// The user picked Custom, so the size is kept even while it matches a preset.
+    pub(crate) size_custom: bool,
     pub(crate) snap: Snapshot,
-    rev: u64,
+    pub(crate) rev: u64,
     ui: Option<Ui>,
     pub(crate) page: Page,
     pub(crate) back: Vec<Page>,
@@ -287,6 +295,10 @@ impl App {
             snap,
             rev: 0,
             ui: Some(Ui::new(w, h, scale)),
+            launching: None,
+            diag: None,
+            size_draft: None,
+            size_custom: false,
             page: Page::Home,
             back: vec![],
             dialog: None,
@@ -344,6 +356,7 @@ impl App {
         }
     }
     pub fn resize(&mut self, w: i32, h: i32, scale: f32) {
+        self.svc.set_display(w, h);
         self.ui.as_mut().unwrap().resize(w, h, scale);
     }
     pub fn canvas(&self) -> &Canvas {
@@ -401,13 +414,16 @@ impl App {
     pub(crate) fn launch(&mut self, ui: &mut Ui, id: &str) {
         let r = self.svc.launch(id);
         if self.check(ui, r).is_some() {
-            self.session_started();
+            let name = self.snap.state.app(id).map(|a| a.name.clone()).unwrap_or_default();
+            ui.toast(format!("Starting {name}"), true);
+            self.launching = Some(id.to_string());
         }
     }
     pub(crate) fn tool(&mut self, ui: &mut Ui, title: &str, env: &str, argv: &[&str]) {
         let r = self.svc.launch_tool(title, env, argv);
         if self.check(ui, r).is_some() {
-            self.session_started();
+            ui.toast(format!("Starting {title}"), true);
+            self.launching = Some(String::new());
         }
     }
     fn session_started(&mut self) {
@@ -474,6 +490,17 @@ impl App {
             self.cmds.push(HostCmd::Bars { dark: theme.dark, top });
         }
         let session = self.svc.session().filter(|s| s.phase() != Phase::Ended);
+        // A start in the background takes the session over when it is ready, or says why it failed.
+        if let Some(id) = self.launching.clone() {
+            if session.is_some() {
+                self.launching = None;
+                self.session_started();
+            } else if !self.svc.starting() {
+                self.launching = None;
+                let why = self.snap.state.app(&id).and_then(|a| a.last_error.clone());
+                ui.toast(why.unwrap_or_else(|| "The program did not start".into()), false);
+            }
+        }
         let mut evs = vec![];
         let mut out = vec![];
         for e in events {

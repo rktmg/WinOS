@@ -4,6 +4,8 @@ pub mod diagnose;
 pub mod environment;
 pub mod gamepad;
 pub mod install;
+#[cfg(test)]
+mod launch_bench;
 pub mod lnk;
 pub mod patches;
 pub mod probe;

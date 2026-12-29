@@ -68,6 +68,25 @@ fn wait(c: &RustConnection, mut f: impl FnMut(&Event) -> bool) -> Event {
 }
 
 #[test]
+fn backdrop_shows_through_and_windows_still_paint_over_it() {
+    let e = Env::new("backdrop");
+    let c = e.connect();
+    let root = c.setup().roots[0].root;
+    // A small window leaves most of the 640x480 screen uncovered.
+    let w = window(&c, root, Rect::new(10, 10, 50, 50), EventMask::NO_EVENT);
+    // The window's own background still paints normally over the backdrop.
+    e.pixel(20, 20, 0x102030);
+    // Far from any window, two points should show the colorful backdrop, not the
+    // flat dark fill it replaced, and it should vary across the screen.
+    let top_left = e.x().with_frame(0, Duration::ZERO, |f| f.px[(200 * f.w + 200) as usize]).unwrap().1;
+    let bottom_right = e.x().with_frame(0, Duration::ZERO, |f| f.px[(470 * f.w + 630) as usize]).unwrap().1;
+    assert_ne!(top_left, 0x1b_1f_27, "the plain dark fill should be gone");
+    assert_ne!(bottom_right, 0x1b_1f_27, "the plain dark fill should be gone");
+    assert_ne!(top_left, bottom_right, "the backdrop should vary across the screen");
+    c.destroy_window(w).unwrap().check().unwrap();
+}
+
+#[test]
 fn drawing_and_stacking() {
     let e = Env::new("draw");
     let c = e.connect();

@@ -459,7 +459,9 @@ fn every_screen_fits_and_scrolls_on_every_display() {
                     seen.insert(format!("{} on {w}: {hit:?} leaves the display", s.0));
                 }
                 // Rows at the end of the visible part are cut off until the page scrolls.
-                let desk = h - if h < 480.0 { 46.0 } else { 54.0 };
+                // The taskbar is as tall as the app draws it, which depends on its names.
+                let single = w < if w > h { 480.0 } else { 600.0 };
+                let desk = h - crate::desktop::bar_height(&r.app.snap.state.settings.desktop, single, h < 480.0);
                 let ends = [desk, r.app.win.map_or(desk, |w| w.bottom() - 1.0)];
                 let cut = hit.y < 1.0 || ends.iter().any(|e| (hit.bottom() - e).abs() < 1.5) || r.app.dialog.is_some();
                 if hit.w < 32.0 || hit.h < 32.0 && !cut {

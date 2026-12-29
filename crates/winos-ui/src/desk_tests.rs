@@ -36,10 +36,14 @@ fn show(r: &mut Rig) {
 }
 /// The part of the display that belongs to the desktop, without system bars and taskbar.
 fn room(r: &Rig, d: (i32, i32)) -> R {
-    let bar = d.1 as f32 - 20.0 - if d.1 < 480 { 46.0 } else { 54.0 };
+    // The taskbar is as tall as the app draws it, with names under the icons on a phone when they are on.
+    let (w, h) = (d.0 as f32, d.1 as f32);
+    let s = &r.app.snap.state.settings.desktop;
+    let single = (w - r.app.insets[1] - r.app.insets[3]) < if d.0 > d.1 { 480.0 } else { 600.0 };
+    let bar = h - 20.0 - crate::desktop::bar_height(s, single, d.1 < 480);
     let left = if d.0 > d.1 { 44.0 } else { 0.0 };
     assert!(r.app.kb == 0.0);
-    R { x: left, y: 44.0, w: d.0 as f32 - left, h: bar - 44.0 }
+    R { x: left, y: 44.0, w: w - left, h: bar - 44.0 }
 }
 fn inside(a: &R, b: &R) -> bool {
     a.x >= b.x - 0.6 && a.y >= b.y - 0.6 && a.right() <= b.right() + 0.6 && a.bottom() <= b.bottom() + 0.6
@@ -88,11 +92,18 @@ fn icons_dashboard_and_taskbar_never_overlap() {
                     }
                     // Icons are cells of one size; the Dashboard's heading is the wide one with its two buttons.
                     let is = [40.0, 48.0, 60.0][size as usize];
-                    let icon = |h: &&R| h.h > is && h.w < 160.0 && h.h < 130.0 && h.w > is;
-                    let cells: Vec<&R> = hits.iter().filter(icon).collect();
+                    // A row at the bottom of the desktop may be cut by the taskbar, and is still an icon.
+                    let icon = |h: &&R| h.h > is - 4.0 && h.w < 160.0 && h.h < 130.0 && h.w > is;
+                    // One control can register the same place twice; that is one button, not two overlapping ones.
+                    let mut cells: Vec<&R> = Vec::new();
+                    for h in hits.iter().filter(icon) {
+                        if !cells.iter().any(|c| (c.x, c.y, c.w, c.h) == (h.x, h.y, h.w, h.h)) {
+                            cells.push(h);
+                        }
+                    }
                     assert!(cells.len() >= 4, "{at}: {hits:?}");
                     for (i, a) in cells.iter().enumerate() {
-                        assert!(!cells[..i].iter().any(|b| meet(a, b)), "{at}: icons overlap");
+                        assert!(!cells[..i].iter().any(|b| meet(a, b)), "{at}: icons overlap {a:?} {:?}", cells[..i].iter().filter(|b| meet(a, b)).collect::<Vec<_>>());
                     }
                     if let Some((x, y)) = r.find("Dashboard", |_| true) {
                         let head = R { x: x - 1.0, y: y - 8.0, w: 120.0, h: 16.0 };
@@ -419,6 +430,15 @@ fn the_taskbar_shows_icons_or_icons_with_names_and_every_button_works() {
                 if labels && d.0 > 800 {
                     assert_eq!(shown, 6, "{at}");
                 }
+                // Start, Search and More keep their names beside the icons on a wide display.
+                if labels && d.0 > 800 {
+                    assert!(has(&r, "Start"), "{at}: no Start");
+                    // The search field shrinks to its icon when the names need the room.
+                    assert!(has(&r, "Search") || r.find("#search", |a| a.y > bar).is_some(), "{at}: no search");
+                    if r.find("#more", |a| a.y > bar).is_some() {
+                        assert!(has(&r, "More"), "{at}");
+                    }
+                }
                 // Every section opens, from its button or from the menu for the rest.
                 for (key, name) in SECTIONS.iter().zip(names) {
                     let icon = ["apps", "add", "folder", "settings", "runtime", "pulse"][SECTIONS.iter().position(|s| s == key).unwrap()];
@@ -569,7 +589,7 @@ fn all_desktop_settings_can_be_changed_and_restored() {
             }
         }
         let now = desk(&r);
-        assert!(!now.icons && !now.dashboard && now.collapsed && now.labels && !now.marks);
+        assert!(!now.icons && !now.dashboard && now.collapsed && !now.labels && !now.marks);
         r.app.desk_tab = 3;
         r.app.dialog = Some(Dialog::Confirm { title: String::new(), body: String::new(), yes: "Yes".into(), act: crate::app::Act::RestoreDesktop(true) });
         show(&mut r);
@@ -595,4 +615,32 @@ fn a_fixed_layout_and_maximized_windows_are_respected() {
     set(&mut r, |d| d.layout = DeskLayout::Landscape);
     let room = room(&r, TALL);
     assert!(r.app.hits().iter().filter(|h| h.y < room.bottom() - 1.0).all(|h| inside(h, &room)));
+}
+
+/// Screen size in Settings > Graphics: Native stores 0 x 0, a preset stores its size, and Custom is kept while it is chosen.
+#[test]
+fn screen_size_modes_change_the_saved_size() {
+    let mut r = phone(Fixture::Full, TALL);
+    r.app.open_section(3);
+    show(&mut r);
+    assert!(has(&r, "Screen size"), "the Graphics row is on the page");
+    // Preset is the default, so its name is on the mode control.
+    let at = r.mark("Preset", |_| true);
+    tap(&mut r, at);
+    choose(&mut r, "Native");
+    let run = |r: &Rig| r.svc.snapshot().state.settings.run;
+    assert_eq!((run(&r).width, run(&r).height), (0, 0), "Native is stored as 0 x 0");
+    r.svc.set_display(2400, 1080);
+    show(&mut r);
+    assert!(has(&r, "The program starts at 2400 × 1080. The picture is") && has(&r, "This phone's screen, 2400 × 1080"), "Native shows the phone's own size");
+    let at = r.mark("Native", |_| true);
+    tap(&mut r, at);
+    choose(&mut r, "Custom");
+    assert!(has(&r, "Type your own width and height"), "Custom shows its own rows");
+    assert_eq!((run(&r).width, run(&r).height), (1280, 720), "Custom starts from a usable size");
+    let at = r.mark("Custom", |_| true);
+    tap(&mut r, at);
+    choose(&mut r, "Preset");
+    assert_eq!((run(&r).width, run(&r).height), (1280, 720));
+    assert!(has(&r, "1280 × 720"), "the preset list shows its size again");
 }

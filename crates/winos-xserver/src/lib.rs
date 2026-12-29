@@ -1,5 +1,6 @@
 //! A small X11 server written for WinOS. Wine connects to it as to any X display; the
 //! composed screen is exposed as a plain pixel buffer that Android copies to a surface.
+mod backdrop;
 mod ext;
 pub mod keys;
 mod requests;
